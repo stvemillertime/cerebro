@@ -1,0 +1,24 @@
+{
+  "name": "@cerebro/cli",
+  "version": "2.0.0-alpha.0",
+  "description": "Cerebro CLI: generate validated YARA-X rules from string mutations",
+  "type": "module",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "bin": {
+    "cerebro": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/main.ts",
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@cerebro/core": "2.0.0-alpha.0",
+    "@virustotal/yara-x": "1.21.0"
+  }
+}

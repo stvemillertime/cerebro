@@ -2,16 +2,51 @@
 
 ! Note ! This is a (slightly enhanced) project based on previous work here https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations.
 
-**Cerebro** is a collection of scripts and lists to help you brute force YARA friendly string mutations.
+**Cerebro** brute-forces YARA-friendly string mutations. Give it a string, a list or a
+wordlist bucket. It generates the common encodings and mutations of each value and
+emits **YARA-X** rules that compile, are de-duplicated and documented, and have been
+validated: every pattern is scanned against a planted sample that contains its encoded form.
 
 - Reference Blog: https://stairwell.com/news/hunting-with-weak-signals/
+- Plan: [PLAN.md](PLAN.md) · Credits: [CREDITS.md](CREDITS.md)
 
+## Cerebro 2 (TypeScript, YARA-X only)
 
-There are two scripts here, one to help you process files with string lists, and one to help you do one off strings in multiple mutation forms.
+```
+npm install
+npm run cerebro -- gen -s VirtualAlloc -t flipflop,fallchill,"reverse|wide|base64"
+printf 'kernel32.dll\nVirtualAlloc\n' | npm run -s cerebro -- gen -t flipflop -F json
+npm run cerebro -- gen --spec examples/stairwell-classic.json
+npm run cerebro -- transforms        # what's available (--json for tools)
+npm run cerebro -- check rules.yar   # compile with YARA-X
+```
 
-- legacy/cerebro-file-basic.py
-- legacy/cerebro-string-basic.py
+- **Pipelines** chain steps with `|`: byte transforms first, native modifiers last.
+  Order matters where YARA-X semantics do: `wide | base64` → `wide base64` (PowerShell
+  `-EncodedCommand`), `base64 | wide` → `base64wide`.
+- **Validation**: rules are compiled with `yr check` when installed (else the pinned
+  YARA-X WASM), then every pattern is scanned against planted samples (real base64 at
+  each alignment, real XOR keys, case flips) with the WASM build.
+- **Automation**: `--spec job.json` ([schema/spec.v1.json](schema/spec.v1.json)), stdin
+  input, `--format yar|json|jsonl`. Exit codes: `0` ok, `1` YARA-X compile errors, `2`
+  validation failures (bad spec/pipeline, incompatible modifiers, planted-sample misses,
+  warnings with `--strict`).
+- **Library**: `@cerebro/core` (`packages/core`) exposes `generate(spec, {validator, scanner})`.
+  It has no DOM or Node dependency; YARA-X is injected.
 
+Development: `npm run check` (typecheck + tests + `yr check` on all .yar). Tests run on
+the TS sources directly with Node ≥ 22.18 (`node --test`). They compile every generated
+rule with YARA-X and run planted-sample scans and round-trip decodes.
+
+### Transforms (Phase 1)
+
+- Tier 0, native modifiers: `ascii`, `wide`, `nocase`, `fullword`, `private`, `xor(key)`,
+  `base64(alphabet)`, `base64wide(alphabet)`
+- Tier 1, rearrangements: `reverse`, `flipflop`, `swap4`, `swap8`, `utf16swap`,
+  `fallchill`, `rot13`, `rot47`, `atbash`, `caesar(n)`, `add(k)`, `sub(k)`, `rol(n)`,
+  `ror(n)` (keys can be ranges such as `add(k=1-16)`), `lower`, `upper`, `title`, `alternate`
+
+The original Python scripts (bug-fixed) live in [legacy/](legacy/).
 
 ## Mutations
 
@@ -28,7 +63,7 @@ We compiled a couple of lists of Windows DLL and function names by cherry pickin
 
 We recommend evaluating these, breaking them into sensible buckets (such as by their associated utility), and experimenting to find out which sets work well in rules. Add additional ones, or other file or function names that may not be listed here. 
 
-## Cerebro File Usage Example
+## Legacy Cerebro File Usage Example
 
 Use the script take the list of newline separated strings and mutate those using the flipflop function and print them into YARA terms. You can jam these into YARA rules, or expand the script to print them out in different ways or forms that are most easily useful for you. Have fun fiddling!
 
@@ -67,25 +102,25 @@ steve@CFO-MBP % python3 legacy/cerebro-file-basic.py --mutation flipflop --file 
 ```
 
 
-## Cerebro String Usage Example
+## Legacy Cerebro String Usage Example
 
 ```
 steve:~$ python3 legacy/cerebro-string-basic.py -s kernel32.dll --mut all
 
-        $kernel32dll_flipflop = "eknrle23d.ll" nocase
-        $kernel32dll_reverse = "lld.23lenrek" nocase
-        $kernel32dll_hex_enc_str = "6b65726e656c33322e646c6c" nocase
-        $kernel32dll_decimal = "107 101 114 110 101 108 51 50 46 100 108 108" nocase
-        $kernel32dll_fallchill = "pvimvo32.woo" nocase
-        $kernel32dll_stackpush = "h.dllhel32hkern" nocase
-        $kernel32dll_stackpushnull = "h.dll\x00hel32hkern" nocase
-        $kernel32dll_stackpushdoublenull = "h.dll\x00\x00hel32hkern" nocase
-        $kernel32dll_hex_movebp = {c645??6bc645??65c645??72c645??6ec645??65c645??6cc645??33c645??32c645??2ec645??64c645??6cc645??6c}
+	$kernel32dll_flipflop = "eknrle23d.ll" nocase
+	$kernel32dll_reverse = "lld.23lenrek" nocase
+	$kernel32dll_hex_enc_str = "6b65726e656c33322e646c6c" nocase
+	$kernel32dll_decimal = "107 101 114 110 101 108 51 50 46 100 108 108" nocase
+	$kernel32dll_fallchill = "pvimvo32.woo" nocase
+	$kernel32dll_stackpush = "h.dllhel32hkern" ascii
+	$kernel32dll_stackpushnull = "j\x00h.dllhel32hkern" ascii
+	$kernel32dll_hex_movebp = {c645??6bc645??65c645??72c645??6ec645??65c645??6cc645??33c645??32c645??2ec645??64c645??6cc645??6c}
+	$kernel32dll_rot13 = "xreary32.qyy" nocase
 ```
 
 
 ## TO DO
 
-- Add some simplified wildcard stack strings
-- Add functions for api hashing
+- Add some simplified wildcard stack strings (Cerebro 2, Phase 2)
+- Add functions for api hashing (Cerebro 2, Phase 4)
 - Add shortened DLL and function name lists

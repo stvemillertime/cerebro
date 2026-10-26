@@ -1,0 +1,215 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { TRANSFORMS, build, exitCode, latin1, report, validate } from '../src/index.ts';
+import type { BytesTransform } from '../src/index.ts';
+import { DATE, errors, gen, scanMatches, wasmScanner, wasmValidator } from './helpers.ts';
+
+const AWKWARD_INPUTS = [
+  'VirtualAlloc',
+  'kernel32.dll',
+  'kernel32dll',
+  'kernel32_dll',
+  'abcz.dll',
+  'a"b\\c d',
+  'IsDebuggerPresent',
+  { value: 'Wöx_ünï', encoding: 'utf8' },
+  { value: 'VirtualAlloc', encoding: 'utf16le', name: 'VirtualAlloc_u16' },
+  { hex: '4d5a900003000000' },
+];
+
+const ALPHABET = 'ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponmlkjihgfedcba9876543210+/';
+
+const bytesIds = TRANSFORMS.filter((t): t is BytesTransform => t.kind === 'bytes').map((t) => {
+  const required = t.params.filter((p) => p.required);
+  return required.length ? `${t.id}(${required.map((p) => `${p.name}=${p.min}`).join(',')})` : t.id;
+});
+
+const MODIFIER_COMBOS = [
+  'ascii | wide',
+  'nocase',
+  'nocase | ascii | wide',
+  'wide | base64',
+  'base64 | wide',
+  'ascii | wide | base64 | base64wide',
+  `base64(alphabet="${ALPHABET}")`,
+  'xor',
+  'xor(0x20)',
+  'wide | xor',
+  'fullword',
+  'xor | fullword',
+  'ascii | wide | fullword',
+  'private',
+];
+
+const COMPOSED = ['reverse | wide | base64', 'flipflop | xor', 'fallchill | ascii | wide | fullword', 'add(k=1-3) | wide', 'utf16swap | reverse', 'rot13 | base64wide', 'alternate | xor(1-16)'];
+
+describe('kitchen sink', () => {
+  it('every transform and modifier combo compiles in YARA-X and passes planted-sample scans', async () => {
+    const r = await gen({ inputs: AWKWARD_INPUTS, pipelines: [...bytesIds, ...MODIFIER_COMBOS, ...COMPOSED] });
+    // Expected per-input failures: utf16swap needs even length.
+    const unexpected = errors(r).filter((d) => !(d.code === 'pipeline/apply' && d.pipeline === 'utf16swap | reverse') && !(d.code === 'pipeline/apply' && d.pipeline === 'utf16swap'));
+    assert.deepEqual(unexpected, []);
+    assert.equal(r.validation?.compiled, true);
+    const st = r.validation!.selfTest!;
+    assert.deepEqual(st.failed, []);
+    assert.ok(st.samples > 1000, `only ${st.samples} planted samples`);
+    assert.ok(r.patterns.length > 300);
+    // Identifiers are unique per rule.
+    for (const rule of r.rules) assert.equal(new Set(rule.patterns.map((p) => p.toLowerCase())).size, rule.patterns.length);
+  });
+});
+
+describe('planted-sample self-test', () => {
+  it('catches a renderer/modifier bug', async () => {
+    const r = await build({ version: 1, inputs: ['VirtualAlloc'], pipelines: ['wide | base64', 'xor(0x41)'], rules: { date: DATE } });
+    // Sabotage what gets compiled, the way a renderer bug would: drop `wide`, shift the xor key.
+    for (const rr of r.renderRules) {
+      for (const s of rr.strings) {
+        s.pattern = { ...s.pattern, mods: s.pattern.mods.filter((m) => m.kind !== 'wide').map((m) => (m.kind === 'xor' ? { ...m, min: 0x42, max: 0x42 } : m)) } as typeof s.pattern;
+      }
+    }
+    await validate(r, { scanner: wasmScanner });
+    const missed = new Set(r.validation!.selfTest!.failed.map((f) => f.pattern));
+    assert.deepEqual([...missed].sort(), ['$VirtualAlloc_wide_base64', '$VirtualAlloc_xor65']);
+    assert.ok(r.diagnostics.some((d) => d.code === 'selftest/miss'));
+    assert.equal(exitCode(r), 2);
+  });
+
+  it('matches real base64 of UTF-16LE text (PowerShell -EncodedCommand)', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc'], pipelines: ['wide | base64'] });
+    const b64 = latin1(btoa(String.fromCharCode(...new Uint8Array(Uint16Array.from('$x = VirtualAlloc(0)', (c) => c.charCodeAt(0)).buffer))));
+    assert.deepEqual(scanMatches(r.source, b64), ['cerebro_wide_base64:$VirtualAlloc_wide_base64']);
+  });
+});
+
+describe('dedupe', () => {
+  it('merges identical patterns and records every source (legacy bug #7 class)', async () => {
+    const r = await gen({ inputs: ['aaaa', 'Kernel32', 'kernel32'], pipelines: ['reverse', 'flipflop', 'nocase'], rules: { grouping: 'combined', date: DATE } });
+    const aaaa = r.patterns.find((p) => p.input.value === 'aaaa')!;
+    assert.deepEqual(aaaa.sources.map((s) => s.pipeline), ['reverse', 'flipflop']);
+    const nocase = r.patterns.filter((p) => p.pipeline === 'nocase');
+    assert.equal(nocase.filter((p) => /kernel32/i.test(p.input.value)).length, 1, 'nocase case-variants merge');
+    assert.ok(r.diagnostics.some((d) => d.code === 'pattern/duplicate'));
+    assert.match(r.source, /\(\+1 merged\)/);
+  });
+
+  it('can be disabled', async () => {
+    const r = await build({ version: 1, inputs: ['aaaa'], pipelines: ['reverse', 'flipflop'], rules: { grouping: 'combined', date: DATE }, options: { dedupe: false } });
+    assert.equal(r.patterns.length, 2);
+  });
+});
+
+describe('naming and grouping', () => {
+  it('sanitizes and de-collides identifiers (legacy bug #6)', async () => {
+    const r = await gen({ inputs: ['kernel32.dll', 'kernel32_dll', 'kernel32dll'], pipelines: ['flipflop'] });
+    assert.deepEqual(r.rules[0]!.patterns, ['$kernel32_dll_flipflop', '$kernel32_dll_flipflop_2', '$kernel32dll_flipflop']);
+  });
+
+  it('per-pipeline (default), per-input and combined', async () => {
+    const spec = { inputs: ['VirtualAlloc', 'kernel32.dll'], pipelines: ['flipflop', 'reverse'] };
+    assert.deepEqual((await gen(spec)).rules.map((r) => r.name), ['cerebro_flipflop', 'cerebro_reverse']);
+    assert.deepEqual((await gen({ ...spec, rules: { grouping: 'per-input', prefix: 'Methodology_Mutation', date: DATE } })).rules.map((r) => r.name), [
+      'Methodology_Mutation_VirtualAlloc',
+      'Methodology_Mutation_kernel32_dll',
+    ]);
+    const combined = await gen({ ...spec, rules: { grouping: 'combined', name: 'Methodology_Mutation_Sample', date: DATE } });
+    assert.deepEqual(combined.rules.map((r) => r.name), ['Methodology_Mutation_Sample']);
+    assert.equal(combined.rules[0]!.patterns.length, 4);
+  });
+
+  it('rule name collisions get a suffix', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc'], pipelines: ['xor', 'xor(1-255)'], options: { dedupe: true } });
+    assert.deepEqual(r.rules.map((x) => x.name), ['cerebro_xor', 'cerebro_xor_2']);
+  });
+
+  it('named pipelines name their rule', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc'], pipelines: [{ name: 'PowerShell_Enc', steps: ['wide', { id: 'base64' }] }] });
+    assert.equal(r.rules[0]!.name, 'cerebro_PowerShell_Enc');
+    assert.match(r.source, /"VirtualAlloc" wide base64/);
+  });
+});
+
+describe('conditions and meta', () => {
+  it('condition templates', async () => {
+    const spec = { inputs: ['VirtualAlloc', 'kernel32.dll'], pipelines: ['reverse'] };
+    const cond = async (c: unknown) => (await gen({ ...spec, rules: { condition: c, date: DATE } })).rules[0]!.condition;
+    assert.equal(await cond({ template: 'any' }), 'any of them');
+    assert.equal(await cond({ template: 'all' }), 'all of them');
+    assert.equal(await cond({ template: 'n_of', n: 2 }), '2 of them');
+    assert.equal(await cond({ template: 'raw', expr: 'uint16(0) == 0x5a4d and any of them' }), 'uint16(0) == 0x5a4d and any of them');
+    // N > pattern count: both Cerebro and YARA-X (invariant_expr) flag it.
+    const r = await validate(await build({ version: 1, ...spec, rules: { condition: { template: 'n_of', n: 3 }, date: DATE } }), { validator: wasmValidator });
+    assert.ok(r.diagnostics.some((d) => d.code === 'rule/condition'));
+    assert.ok(r.diagnostics.some((d) => d.code === 'invariant_expr' && d.rule === 'cerebro_reverse'));
+  });
+
+  it('meta carries author, date, references, user meta, version and pipeline', async () => {
+    const r = await gen({
+      inputs: ['VirtualAlloc'],
+      pipelines: ['fallchill'],
+      rules: { author: 'Steve', date: '2026-01-02', tags: ['methodology'], meta: { tlp: 'clear', score: 50, beta: true } },
+    });
+    const meta = Object.fromEntries(r.rules[0]!.meta.filter(([k]) => k !== 'reference'));
+    assert.equal(meta['author'], 'Steve');
+    assert.equal(meta['date'], '2026-01-02');
+    assert.equal(meta['tlp'], 'clear');
+    assert.equal(meta['score'], 50);
+    assert.equal(meta['cerebro_pipeline'], 'fallchill');
+    assert.ok(r.rules[0]!.meta.filter(([k]) => k === 'reference').length >= 1);
+    assert.match(r.source, /rule cerebro_fallchill : methodology \{/);
+  });
+
+  it('report() is JSON-safe and carries what automation needs', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc'], pipelines: ['reverse | wide'] });
+    const json = JSON.parse(JSON.stringify(report(r)));
+    const p = json.patterns[0];
+    assert.equal(p.id, '$VirtualAlloc_reverse_wide');
+    assert.equal(p.bytesHex, '636f6c6c416c617574726956');
+    assert.deepEqual(p.sources, [{ input: 'VirtualAlloc', pipeline: 'reverse | wide' }]);
+    assert.equal(p.noise.quality, 'good');
+    assert.equal(typeof p.line, 'number');
+    assert.equal(json.validation.compiled, true);
+    assert.equal(json.exitCode, 0);
+  });
+});
+
+describe('inputs', () => {
+  it('rejects non-ASCII under the ascii encoding', async () => {
+    const r = await build({ version: 1, inputs: ['Wöx', 'ok_value'], pipelines: ['reverse'] });
+    assert.ok(errors(r).some((d) => d.code === 'input/encoding' && d.input === 'Wöx'));
+    assert.equal(r.patterns.length, 1);
+  });
+
+  it('resolves list refs through the injected resolver, skipping blanks and comments', async () => {
+    const r = await build({ version: 1, inputs: [{ list: 'pipes' }], pipelines: ['reverse'] }, { resolveList: (ref) => (ref === 'pipes' ? ['CreatePipe', '', '# comment', '  PeekNamedPipe  '] : []) });
+    assert.deepEqual(r.patterns.map((p) => p.input.value), ['CreatePipe', 'PeekNamedPipe']);
+    const none = await build({ version: 1, inputs: [{ list: 'pipes' }], pipelines: ['reverse'] });
+    assert.ok(errors(none).some((d) => d.code === 'input/list-unresolved'));
+  });
+
+  it('hex inputs and utf16 encodings', async () => {
+    const r = await gen({ inputs: [{ hex: '4d 5a 90 00' }, { value: 'AB', encoding: 'utf16be', name: 'ab16' }], pipelines: ['reverse'] });
+    assert.deepEqual(r.patterns.map((p) => p.bytesHex), ['00905a4d', '42004100']);
+  });
+});
+
+describe('exit codes', () => {
+  it('0 ok, 1 compile error, 2 validation failure, strict warnings', async () => {
+    assert.equal(exitCode(await gen({ inputs: ['VirtualAlloc'], pipelines: ['reverse'] })), 0);
+    const compileErr = await build({ version: 1, inputs: ['VirtualAlloc'], pipelines: ['reverse'], rules: { condition: { template: 'raw', expr: '$nope' } } });
+    await validate(compileErr, { validator: wasmValidator, scanner: wasmScanner });
+    assert.equal(exitCode(compileErr), 1);
+    assert.ok(compileErr.diagnostics.some((d) => d.origin === 'yara-x' && d.rule === 'cerebro_reverse'));
+    assert.equal(compileErr.validation?.selfTest, undefined, 'no self-test when compile fails');
+    assert.equal(exitCode(await build({ version: 1, inputs: ['VirtualAlloc'], pipelines: ['nocase | base64'] })), 2);
+    assert.equal(exitCode(await build({ version: 2, inputs: [], pipelines: [] })), 2);
+    const short = await gen({ inputs: ['abc'], pipelines: ['reverse'] });
+    assert.equal(exitCode(short), 0);
+    assert.equal(exitCode(short, { strict: true }), 2);
+  });
+
+  it('warns past maxPatternsPerRule', async () => {
+    const r = await build({ version: 1, inputs: ['VirtualAlloc'], pipelines: ['add(k=1-20)'], options: { maxPatternsPerRule: 10 } });
+    assert.ok(r.diagnostics.some((d) => d.code === 'rule/too-many-patterns'));
+  });
+});

@@ -1,0 +1,13 @@
+{
+  "$schema": "../schema/spec.v1.json",
+  "version": 1,
+  "inputs": [{ "list": "windows_pipe_functions" }, "kernel32.dll", "VirtualAlloc"],
+  "pipelines": ["flipflop", "reverse", "fallchill", "rot13", "wide | base64"],
+  "rules": {
+    "grouping": "per-pipeline",
+    "prefix": "Methodology_Mutation",
+    "author": "Cerebro",
+    "condition": { "template": "any" },
+    "date": "2026-10-26"
+  }
+}
