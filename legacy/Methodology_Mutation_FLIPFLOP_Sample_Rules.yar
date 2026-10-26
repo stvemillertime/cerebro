@@ -97,9 +97,7 @@ rule Methodology_Mutation_FLIPFLOP_Common_PE_Strings {
     $a24_HeapAlloc = "eHpalAolc" ascii nocase
     $a25_HeapFree = "eHparFee" ascii nocase
     $a26_GetProcessHeap = "eGPtorecsseHpa" ascii nocase
-    $a27_GetCurrentProcessId = "eGCtruertnrPcoseIsd" ascii nocase
     $a28_GetCurrentThreadId = "eGCtruertnhTerdadI" ascii nocase
-    $a29_GetSystemTimeAsFileTime = "eGStsyetTmmiAeFsliTemie" ascii nocase
     $a30_VirtualQuery = "iVtrauQleuyr" ascii nocase
     $a31_FreeLibrary = "rFeeiLrbray" ascii nocase
     $a32_GetProcAddress = "eGPtorAcdderss" ascii nocase
@@ -249,12 +247,9 @@ rule Methodology_Mutation_FLIPFLOP_Windows_Wininet_Functions {
     $a99_SetUrlCacheGroupAttribute = "eSUtlraChcGeorputArtbitue" ascii nocase
     $a100_UnlockUrlCacheEntryFile = "nUolkcrUClcaehnErtFylie" ascii nocase
     $a101_UnlockUrlCacheEntryStream = "nUolkcrUClcaehnErtSyrtaem" ascii nocase
-    $a102_InternetClearAllPerSiteCookieDecisions = "nIetnrtelCaeArllePSrtiCeooikDecesioisn" ascii nocase
     $a103_InternetEnumPerSiteCookieDecisions = "nIetnrtenEmuePSrtiCeooikDecesioisn" ascii nocase
     $a104_InternetGetPerSiteCookieDecisions = "nIetnrteeGPtreiSetoCkoeieDicisnos" ascii nocase
     $a105_InternetSetPerSiteCookieDecisions = "nIetnrteeSPtreiSetoCkoeieDicisnos" ascii nocase
-    $a106_PrivacyGetZonePreferenceW = "rPvicaGyteoZenrPfereneecW" ascii nocase
-    $a107_PrivacySetZonePreferenceW = "rPvicaSyteoZenrPfereneecW" ascii nocase
   condition:
     filesize < 15MB and uint16be(0) == 0x4d5a and 1 of them
 }

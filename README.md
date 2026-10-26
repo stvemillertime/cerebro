@@ -9,8 +9,8 @@
 
 There are two scripts here, one to help you process files with string lists, and one to help you do one off strings in multiple mutation forms.
 
-- cerebro-file-basic.py
-- cerebro-string-basic.py
+- legacy/cerebro-file-basic.py
+- legacy/cerebro-string-basic.py
 
 
 ## Mutations
@@ -34,7 +34,7 @@ Use the script take the list of newline separated strings and mutate those using
 
 ```
 
-steve@CFO-MBP % python cerebro-file-basic.py --mutation flipflop --file common_windows_dlls.txt
+steve@CFO-MBP % python3 legacy/cerebro-file-basic.py --mutation flipflop --file common_windows_dlls.txt
 
         $kernel32dll_flipflop = "eknrle23d.ll" nocase
         $ws2_32dll_flipflop = "sw_223d.ll" nocase
@@ -70,7 +70,7 @@ steve@CFO-MBP % python cerebro-file-basic.py --mutation flipflop --file common_w
 ## Cerebro String Usage Example
 
 ```
-steve:~$ python cerebro-string-basic.py -s kernel32.dll --mut all
+steve:~$ python3 legacy/cerebro-string-basic.py -s kernel32.dll --mut all
 
         $kernel32dll_flipflop = "eknrle23d.ll" nocase
         $kernel32dll_reverse = "lld.23lenrek" nocase
