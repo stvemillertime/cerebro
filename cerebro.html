@@ -264,17 +264,23 @@ function patternFor(m, s, b) {
 }
 
 function render(inputs, selected, o) {
-  const seen = new Set(), lines = [];
+  const seen = new Set(), rows = [], lines = [];
   inputs.forEach((s, i) => {
     const b = utf8(s);
     for (const m of selected) {
       const p = patternFor(m, s, b);
       if (!p || seen.has(p)) continue;
       seen.add(p);
-      const comment = `${m.label} of ${JSON.stringify(s)}`.replace(/\*\//g, '* /');
-      lines.push(`        $s${i + 1}_${m.id} = ${p} // ${comment.replace(/[\r\n]/g, ' ')}`);
+      const comment = `${m.label} of ${JSON.stringify(s)}`.replace(/\*\//g, '* /').replace(/[\r\n]/g, ' ');
+      rows.push([`$s${i + 1}_${m.id}`, p, comment]);
     }
   });
+  // Columns: identifiers padded to the longest one; comments aligned after patterns up to
+  // COMMENT_COL characters wide (longer patterns just get one space before their comment).
+  const COMMENT_COL = 60;
+  const idW = Math.max(0, ...rows.map((r) => r[0].length));
+  const patW = Math.min(COMMENT_COL, Math.max(0, ...rows.map((r) => r[1].length)));
+  for (const [id, p, c] of rows) lines.push(`        ${id.padEnd(idW)} = ${p.padEnd(patW)} // ${c}`);
   if (!lines.length) return { text: '// Enter a string and pick at least one mutation.', count: 0 };
   let name = ident(o.name || 'cerebro_mutations');
   if (/^[0-9]/.test(name)) name = 'r_' + name;
