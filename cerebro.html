@@ -91,14 +91,14 @@ function b58(b) {
   for (const x of b) { if (x) break; out = '1' + out; }
   return out;
 }
+// Ascii85, full 4-byte groups only: a partial last group depends on the bytes that follow.
 function a85(b) {
   let out = '';
-  for (let i = 0; i < b.length; i += 4) {
-    const chunk = b.subarray(i, i + 4), pad = 4 - chunk.length;
-    let v = 0; for (let j = 0; j < 4; j++) v = v * 256 + (chunk[j] ?? 0);
-    if (v === 0 && pad === 0) { out += 'z'; continue; }
+  for (let i = 0; i + 4 <= b.length; i += 4) {
+    let v = 0; for (let j = 0; j < 4; j++) v = v * 256 + b[i + j];
+    if (v === 0) { out += 'z'; continue; }
     const g = []; for (let j = 0; j < 5; j++) { g.unshift(String.fromCharCode(33 + (v % 85))); v = Math.floor(v / 85); }
-    out += g.join('').slice(0, 5 - pad);
+    out += g.join('');
   }
   return out;
 }
@@ -202,15 +202,16 @@ const chunks = (b, n) => { const o = []; for (let i = 0; i < b.length; i += n) o
 const per = (b, f) => ({ hex: Array.from(b, f).join(' ') });
 const EBP = '(45 | 85) [1-4]';       // [ebp/rbp + disp8 | disp32]
 const ESP = '(44 | 84) 24 [1-4]';    // [esp/rsp + disp8 | disp32]
-// mov byte/word/dword [addr], imm: chunks of up to `size` bytes, smaller stores for the tail.
-const movStore = (b, size, addr) => {
-  const out = [];
-  for (let i = 0; i < b.length;) {
-    const n = [4, 2, 1].find((k) => k <= size && k <= b.length - i);
-    out.push(`${{ 4: 'c7', 2: '66 c7', 1: 'c6' }[n]} ${addr} ${hx(b.subarray(i, i + n))}`);
-    i += n;
-  }
-  return { hex: out.join(' ') };
+// mov byte/word/dword [addr], imm per `size`-byte chunk. Full chunks only: how the short tail
+// is stored depends on whether the compiler folds the NUL terminator into it ("ntdll\0" is
+// dword "ntdl" + word "l\0"). A string shorter than one chunk is matched with its `nul`
+// terminator bytes ("cmd\0" as one dword).
+const movStore = (b, size, addr, nul = 1) => {
+  const full = (x) => chunks(x, size).filter((c) => c.length === size);
+  let c = full(b);
+  if (!c.length) c = full(Uint8Array.from([...b, ...Array(nul).fill(0)]));
+  if (!c.length) return null;
+  return { hex: c.map((x) => `${{ 4: 'c7', 2: '66 c7', 1: 'c6' }[size]} ${addr} ${hx(x)}`).join(' ') };
 };
 // push imm32 per 4-byte chunk, last chunk first; the push opcode 0x68 reads as "h".
 const pushChain = (b, nulls) => {
@@ -234,15 +235,17 @@ add(S, 'mov4_esp', 'mov dword [esp], imm32 (bobstack)', (s, b) => movStore(b, 4,
 add(S, 'largestack', 'mov dword [ebp], char (frenchstack)', (s, b) => per(b, (x) => `c7 ${EBP} ${hex2(x)} 00 00 00`));
 add(S, 'register', 'mov reg, char; mov word [..], reg', (s, b) => per(b, (x) => `b? ${hex2(x)} 00 00 00 66 89 ?? ??`));
 add(S, 'pushpop', 'push imm8; pop / store', (s, b) => (b.length < 2 ? null : { hex: [`6a ${hex2(b[0])} 5?`, ...Array.from(b.subarray(1, -1), (x) => `6a ${hex2(x)} 66 89 ?? ?? 5?`)].join(' ') }));
-add(S, 'calloverstring', 'call over string; pop reg', (s, b) => ({ hex: `e8 ${hx(new Uint8Array(Uint32Array.of(b.length).buffer))} ${hx(b)} 5?` }));
+// The call's rel32 is the string length, plus 1 when the string carries its NUL terminator.
+const le32 = (n) => hx(new Uint8Array(Uint32Array.of(n).buffer));
+add(S, 'calloverstring', 'call over string; pop reg', (s, b) => ({ hex: `e8 (${le32(b.length)} ${hx(b)} | ${le32(b.length + 1)} ${hx(b)} 00) 5?` }));
 add(S, 'movabs_x64', 'x64 movabs reg, imm64 chain', (s, b) => {
   const c = chunks(b, 8).filter((x) => x.length === 8);   // only full qwords are predictable
   return c.length ? { hex: c.map((x) => `4? b? ${hx(x)}`).join(' [3-8] ') } : null;
 });
-add(S, 'wide_mov2_ebp', 'UTF-16: mov word [ebp], char', (s) => movStore(wide(s), 2, EBP));
-add(S, 'wide_mov4_ebp', 'UTF-16: mov dword [ebp], 2 chars', (s) => movStore(wide(s), 4, EBP));
-add(S, 'wide_mov2_esp', 'UTF-16: mov word [esp], char', (s) => movStore(wide(s), 2, ESP));
-add(S, 'wide_mov4_esp', 'UTF-16: mov dword [esp], 2 chars', (s) => movStore(wide(s), 4, ESP));
+add(S, 'wide_mov2_ebp', 'UTF-16: mov word [ebp], char', (s) => movStore(wide(s), 2, EBP, 2));
+add(S, 'wide_mov4_ebp', 'UTF-16: mov dword [ebp], 2 chars', (s) => movStore(wide(s), 4, EBP, 2));
+add(S, 'wide_mov2_esp', 'UTF-16: mov word [esp], char', (s) => movStore(wide(s), 2, ESP, 2));
+add(S, 'wide_mov4_esp', 'UTF-16: mov dword [esp], 2 chars', (s) => movStore(wide(s), 4, ESP, 2));
 
 // ---------------------------------------------------------------------------
 // YARA rendering
@@ -259,6 +262,9 @@ function patternFor(m, s, b) {
   if (r.mods) return `${textLit(typeof r.value === 'string' ? utf8(r.value) : r.value)} ${r.mods}`;
   const bytes = typeof r === 'string' ? utf8(r) : r;
   if (!bytes.length) return null;
+  // A "mutation" that leaves the input unchanged is just the plaintext (e.g. FALLCHILL on
+  // "KERNEL32", ROT13 on digits) — skip it, like xor skips key 0x00.
+  if (bytes.length === b.length && bytes.every((x, i) => x === b[i])) return null;
   // Mostly unprintable output reads better as a hex string.
   return bytes.filter(printable).length * 2 >= bytes.length ? textLit(bytes) : hexLit(bytes);
 }
