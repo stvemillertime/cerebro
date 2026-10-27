@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/spec.v1.json",
+  "version": 1,
+  "inputs": ["VirtualAlloc", "kernel32.dll", "IsDebuggerPresent"],
+  "pipelines": [
+    "hex",
+    "hex(style=xesc)",
+    "hex(style=0xs, case=upper)",
+    "decimal(sep=comma)",
+    "octal",
+    "fromcharcode",
+    "vbachr | nocase",
+    "pschar | nocase",
+    "bytearray",
+    "url",
+    "percentu",
+    "htmlent",
+    "uesc",
+    "base64x",
+    "base32",
+    "ascii85",
+    "base58",
+    "reverse | hex"
+  ],
+  "rules": {
+    "grouping": "per-pipeline",
+    "prefix": "Cerebro_Encoding",
+    "author": "Cerebro",
+    "date": "2026-10-26"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schema/spec.v1.json",
+  "version": 1,
+  "inputs": ["VirtualAlloc", "WriteProcessMemory", "CreateRemoteThread"],
+  "pipelines": ["reverse", "flipflop", "hex", "wide | base64", "xor(1-255)"],
+  "rules": {
+    "grouping": "combined",
+    "name": "Cerebro_Injection_APIs_Mutated",
+    "condition": { "template": "count", "n": 1, "family": "rearrange" },
+    "gates": { "pe": true, "filesize": "10MB" },
+    "author": "Cerebro",
+    "description": "Looks for {target} carrying {count} process-injection API names ({inputs}) in rearranged form. {stories}",
+    "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "tags": ["methodology"],
+    "meta": { "tlp": "clear" },
+    "date": "2026-10-26"
+  },
+  "options": { "minQuality": "ok" }
+}
