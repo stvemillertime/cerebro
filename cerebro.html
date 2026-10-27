@@ -108,7 +108,8 @@ function a85(b) {
 //   { group, id, label, fn(s, b) }
 //   s = the input string, b = its UTF-8 bytes.
 //   Return a string or Uint8Array (the bytes to match), or { value, mods } to use YARA
-//   modifiers on a text string, or null to skip (e.g. input too short).
+//   modifiers on a text string, or { hex: '...' } for a raw YARA hex string (wildcards,
+//   jumps, alternations), or null to skip (e.g. input too short).
 //   `id` becomes part of the YARA identifier: letters, digits and _ only.
 // ---------------------------------------------------------------------------
 const MUTATIONS = [];
@@ -192,6 +193,57 @@ add('Base-N', 'b32', 'base32', (s, b) => b32(b));
 add('Base-N', 'b58', 'base58', (s, b) => b58(b));
 add('Base-N', 'a85', 'ascii85', (s, b) => a85(b));
 
+// Stack strings (x86/x64): the string built on the stack by code, as YARA hex patterns.
+// Ported from legacy/cerebro-string-basic.py: frenchstack (@notareverser), bobstack
+// (@bitsofbinary) and push imm32 (Stairwell). Little-endian immediates, so the string
+// bytes appear in order inside each instruction. No leading or trailing jumps.
+const hx = (b) => join(b, hex2, ' ');
+const chunks = (b, n) => { const o = []; for (let i = 0; i < b.length; i += n) o.push(b.slice(i, i + n)); return o; };
+const per = (b, f) => ({ hex: Array.from(b, f).join(' ') });
+const EBP = '(45 | 85) [1-4]';       // [ebp/rbp + disp8 | disp32]
+const ESP = '(44 | 84) 24 [1-4]';    // [esp/rsp + disp8 | disp32]
+// mov byte/word/dword [addr], imm: chunks of up to `size` bytes, smaller stores for the tail.
+const movStore = (b, size, addr) => {
+  const out = [];
+  for (let i = 0; i < b.length;) {
+    const n = [4, 2, 1].find((k) => k <= size && k <= b.length - i);
+    out.push(`${{ 4: 'c7', 2: '66 c7', 1: 'c6' }[n]} ${addr} ${hx(b.subarray(i, i + n))}`);
+    i += n;
+  }
+  return { hex: out.join(' ') };
+};
+// push imm32 per 4-byte chunk, last chunk first; the push opcode 0x68 reads as "h".
+const pushChain = (b, nulls) => {
+  const c = chunks(b, 4).reverse(), rem = b.length % 4;
+  if (!nulls) { if (rem && c.length > 1) c.shift(); }   // unaligned tail is padded with unknown bytes
+  else if (rem) c[0] = Uint8Array.from([...c[0], ...Array(4 - rem).fill(0)]);
+  const pre = nulls && (rem === 0 || 4 - rem < nulls) ? [0x6a, 0] : [];  // separate push 0 terminator
+  return Uint8Array.from([...pre, ...c.flatMap((x) => [0x68, ...x])]);
+};
+const S = 'Stack strings (x86/x64)';
+add(S, 'stackpush', 'push imm32 chain ("h" text)', (s, b) => pushChain(b, 0));
+add(S, 'stackpush_null', 'push imm32 chain, NUL-terminated', (s, b) => pushChain(b, 1));
+add(S, 'stackpush_2null', 'push imm32 chain, 2 NULs', (s, b) => pushChain(b, 2));
+add(S, 'smallstack', 'mov byte [ebp/esp], imm8 (frenchstack)', (s, b) => per(b, (x) => `c6 (45 | 44 24) ?? ${hex2(x)}`));
+add(S, 'movebp', 'mov byte [ebp+d8], imm8', (s, b) => per(b, (x) => `c6 45 ?? ${hex2(x)}`));
+add(S, 'mov1_esp', 'mov byte [esp], imm8 (bobstack)', (s, b) => movStore(b, 1, ESP));
+add(S, 'mov2_ebp', 'mov word [ebp], imm16', (s, b) => movStore(b, 2, EBP));
+add(S, 'mov2_esp', 'mov word [esp], imm16 (bobstack)', (s, b) => movStore(b, 2, ESP));
+add(S, 'mov4_ebp', 'mov dword [ebp], imm32', (s, b) => movStore(b, 4, EBP));
+add(S, 'mov4_esp', 'mov dword [esp], imm32 (bobstack)', (s, b) => movStore(b, 4, ESP));
+add(S, 'largestack', 'mov dword [ebp], char (frenchstack)', (s, b) => per(b, (x) => `c7 ${EBP} ${hex2(x)} 00 00 00`));
+add(S, 'register', 'mov reg, char; mov word [..], reg', (s, b) => per(b, (x) => `b? ${hex2(x)} 00 00 00 66 89 ?? ??`));
+add(S, 'pushpop', 'push imm8; pop / store', (s, b) => (b.length < 2 ? null : { hex: [`6a ${hex2(b[0])} 5?`, ...Array.from(b.subarray(1, -1), (x) => `6a ${hex2(x)} 66 89 ?? ?? 5?`)].join(' ') }));
+add(S, 'calloverstring', 'call over string; pop reg', (s, b) => ({ hex: `e8 ${hx(new Uint8Array(Uint32Array.of(b.length).buffer))} ${hx(b)} 5?` }));
+add(S, 'movabs_x64', 'x64 movabs reg, imm64 chain', (s, b) => {
+  const c = chunks(b, 8).filter((x) => x.length === 8);   // only full qwords are predictable
+  return c.length ? { hex: c.map((x) => `4? b? ${hx(x)}`).join(' [3-8] ') } : null;
+});
+add(S, 'wide_mov2_ebp', 'UTF-16: mov word [ebp], char', (s) => movStore(wide(s), 2, EBP));
+add(S, 'wide_mov4_ebp', 'UTF-16: mov dword [ebp], 2 chars', (s) => movStore(wide(s), 4, EBP));
+add(S, 'wide_mov2_esp', 'UTF-16: mov word [esp], char', (s) => movStore(wide(s), 2, ESP));
+add(S, 'wide_mov4_esp', 'UTF-16: mov dword [esp], 2 chars', (s) => movStore(wide(s), 4, ESP));
+
 // ---------------------------------------------------------------------------
 // YARA rendering
 // ---------------------------------------------------------------------------
@@ -203,6 +255,7 @@ const ident = (s) => s.replace(/[^A-Za-z0-9_]/g, '_');
 function patternFor(m, s, b) {
   const r = m.fn(s, b);
   if (r == null) return null;
+  if (r.hex) return `{ ${r.hex} }`;
   if (r.mods) return `${textLit(typeof r.value === 'string' ? utf8(r.value) : r.value)} ${r.mods}`;
   const bytes = typeof r === 'string' ? utf8(r) : r;
   if (!bytes.length) return null;
