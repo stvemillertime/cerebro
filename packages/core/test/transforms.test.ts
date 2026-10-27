@@ -21,7 +21,7 @@ describe('transform registry', () => {
     for (const t of TRANSFORMS) {
       assert.ok(t.label && t.description, t.id);
       assert.ok(t.tier >= 0 && t.tier <= 2, `${t.id} is Tier 0–2`);
-      if (t.tier === 2) assert.ok(t.story, `${t.id} needs a story for rule descriptions`);
+      if (t.tier >= 1) assert.ok(t.story, `${t.id} needs a story for rule descriptions`);
     }
   });
 

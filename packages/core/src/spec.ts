@@ -1,6 +1,7 @@
 // Spec v1: the automation contract. Mirrors schema/spec.v1.json; a test keeps the two in sync.
 import { INPUT_ENCODINGS, type InputEncoding } from './bytes.ts';
 import { type Diagnostic, diag } from './diagnostics.ts';
+import { HASH_RE } from './meta.ts';
 import { FAMILIES, type Family, type ParamValue } from './transforms/types.ts';
 
 export const SPEC_SCHEMA_ID = 'https://raw.githubusercontent.com/stvemillertime/Cerebro/main/schema/spec.v1.json';
@@ -53,7 +54,12 @@ export interface RulesSpec {
   gates?: GatesSpec;
   tags?: string[];
   author?: string;
+  /** Rule description; may use {target} {inputs} {count} {stories} (default: a Stairwell-style template). */
   description?: string;
+  /** Sample hash(es) for `hash` meta: MD5, SHA-1 or SHA-256 hex. */
+  hash?: string | string[];
+  /** Write a `hash` placeholder to fill in when no hash is given. */
+  hashPlaceholder?: boolean;
   /** YYYY-MM-DD. Defaults to today; pin it for reproducible output. */
   date?: string;
   meta?: Record<string, string | number | boolean>;
@@ -165,11 +171,17 @@ export function validateSpec(input: unknown): { spec?: SpecV1; diagnostics: Diag
   if (rules !== undefined) {
     if (!isObj(rules)) err('$.rules', 'must be an object');
     else {
-      only(rules, '$.rules', ['grouping', 'prefix', 'name', 'condition', 'gates', 'tags', 'author', 'description', 'date', 'meta', 'comments']);
+      only(rules, '$.rules', ['grouping', 'prefix', 'name', 'condition', 'gates', 'tags', 'author', 'description', 'hash', 'hashPlaceholder', 'date', 'meta', 'comments']);
       if (rules['grouping'] !== undefined && !GROUPINGS.includes(rules['grouping'] as Grouping)) err('$.rules.grouping', `must be one of ${GROUPINGS.join(', ')}`);
       for (const k of ['prefix', 'name', 'author', 'description'] as const) if (rules[k] !== undefined) str(rules[k], `$.rules.${k}`);
       if (rules['date'] !== undefined && (typeof rules['date'] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rules['date']))) err('$.rules.date', 'must be YYYY-MM-DD');
       if (rules['comments'] !== undefined && typeof rules['comments'] !== 'boolean') err('$.rules.comments', 'must be a boolean');
+      if (rules['hashPlaceholder'] !== undefined && typeof rules['hashPlaceholder'] !== 'boolean') err('$.rules.hashPlaceholder', 'must be a boolean');
+      const hash = rules['hash'];
+      const isHash = (h: unknown) => typeof h === 'string' && HASH_RE.test(h);
+      if (hash !== undefined && !(isHash(hash) || (Array.isArray(hash) && hash.length > 0 && hash.every(isHash)))) {
+        err('$.rules.hash', 'must be an MD5/SHA-1/SHA-256 hex string or a non-empty array of them');
+      }
       const tags = rules['tags'];
       if (tags !== undefined && (!Array.isArray(tags) || tags.some((t) => typeof t !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(t)))) {
         err('$.rules.tags', 'must be an array of identifiers');

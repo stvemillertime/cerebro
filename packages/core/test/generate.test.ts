@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSFORMS, build, concat, conditionText, exitCode, latin1, report, validate } from '../src/index.ts';
+import { HASH_PLACEHOLDER, TRANSFORMS, build, concat, conditionText, exitCode, latin1, report, validate } from '../src/index.ts';
 import type { BytesTransform, Diagnostic } from '../src/index.ts';
 import { DATE, assertCompiles, errors, gen, scanMatches, wasmScanner, wasmValidator } from './helpers.ts';
 
@@ -190,6 +190,34 @@ describe('inputs', () => {
   it('hex inputs and utf16 encodings', async () => {
     const r = await gen({ inputs: [{ hex: '4d 5a 90 00' }, { value: 'AB', encoding: 'utf16be', name: 'ab16' }], pipelines: ['reverse'] });
     assert.deepEqual(r.patterns.map((p) => p.bytesHex), ['00905a4d', '42004100']);
+  });
+});
+
+describe('templated description and hash meta', () => {
+  const meta = (r: Awaited<ReturnType<typeof gen>>, k: string) => r.rules[0]!.meta.filter(([key]) => key === k).map(([, v]) => v);
+
+  it('default description is built from transform stories', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc', 'kernel32.dll'], pipelines: ['reverse', 'hex'], rules: { grouping: 'combined', gates: { pe: true }, date: DATE } });
+    assert.equal(
+      meta(r, 'description')[0],
+      "Looks for PE files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. " +
+        'Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.',
+    );
+    const many = await gen({ inputs: ['a1a1', 'b2b2', 'c3c3', 'd4d4', 'e5e5'], pipelines: ['nocase'], rules: { date: DATE } });
+    assert.equal(meta(many, 'description')[0], "Looks for files containing 'a1a1', 'b2b2', 'c3c3' and 2 more in mutated or encoded form. Methodology rule: labels a technique, not a verdict.");
+  });
+
+  it('a custom description can use the placeholders', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc'], pipelines: ['flipflop'], rules: { description: '{count} API name(s) in {target}: {inputs}. {stories}', date: DATE } });
+    assert.equal(meta(r, 'description')[0], "1 API name(s) in files: 'VirtualAlloc'. Here the strings appear with every pair of bytes swapped (flipflop).");
+  });
+
+  it('hash meta: given hashes, else an optional placeholder', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc'], pipelines: ['reverse'], rules: { hash: ['AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'], hashPlaceholder: true, date: DATE } });
+    assert.deepEqual(meta(r, 'hash'), ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb']);
+    const p = await gen({ inputs: ['VirtualAlloc'], pipelines: ['reverse'], rules: { hashPlaceholder: true, date: DATE } });
+    assert.deepEqual(meta(p, 'hash'), [HASH_PLACEHOLDER]);
+    assert.deepEqual(meta(await gen({ inputs: ['VirtualAlloc'], pipelines: ['reverse'] }), 'hash'), []);
   });
 });
 

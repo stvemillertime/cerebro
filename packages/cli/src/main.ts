@@ -16,6 +16,7 @@ import {
   FAMILIES,
   FILESIZE_RE,
   GROUPINGS,
+  HASH_RE,
   INPUT_ENCODINGS,
   build,
   describeTransforms,
@@ -61,7 +62,10 @@ gen rules:
       --condition-raw EXPR raw condition expression
       --pe                 gate: PE files only (uint16(0) == 0x5a4d)
       --max-filesize SIZE  gate: filesize < SIZE (bytes, or e.g. 5MB, 512KB)
-      --author A  --description D  --date YYYY-MM-DD
+      --author A  --date YYYY-MM-DD
+      --description D      may use {target} {inputs} {count} {stories}
+      --hash H             sample hash for meta (MD5/SHA-1/SHA-256, repeatable)
+      --hash-placeholder   write a hash = "TODO…" line to fill in
       --tag T              rule tag (repeatable)
       --meta K=V           extra meta (repeatable)
       --no-comments        don't annotate pattern lines
@@ -207,6 +211,9 @@ function specFromArgs(values: Record<string, unknown>): { spec: SpecV1; baseDir:
     rules.meta = { ...(rules.meta ?? {}), [kv.slice(0, i)]: parseMetaValue(kv.slice(i + 1)) };
   }
   if (v['no-comments']) rules.comments = false;
+  for (const h of arr('hash')) if (!HASH_RE.test(h)) throw new UsageError(`--hash must be MD5, SHA-1 or SHA-256 hex (got ${JSON.stringify(h)})`);
+  if (arr('hash').length) rules.hash = [...(rules.hash === undefined ? [] : typeof rules.hash === 'string' ? [rules.hash] : rules.hash), ...arr('hash')];
+  if (v['hash-placeholder']) rules.hashPlaceholder = true;
   if (Object.keys(rules).length) spec.rules = rules;
   if (v['no-dedupe']) spec.options = { ...(spec.options ?? {}), dedupe: false };
 
@@ -269,6 +276,8 @@ async function cmdGen(argv: string[]): Promise<number> {
       tag: { type: 'string', multiple: true },
       meta: { type: 'string', multiple: true },
       'no-comments': { type: 'boolean' },
+      hash: { type: 'string', multiple: true },
+      'hash-placeholder': { type: 'boolean' },
       'no-dedupe': { type: 'boolean' },
       format: { type: 'string', short: 'F', default: 'yar' },
       output: { type: 'string', short: 'o' },

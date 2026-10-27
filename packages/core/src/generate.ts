@@ -9,6 +9,7 @@ import { type MetaValue, type RenderRule, renderModifier, renderPattern, renderR
 import { type NoiseScore, score } from './score.ts';
 import { type Grouping, type SpecV1, validateSpec } from './spec.ts';
 import { conditionText, unusedId } from './conditions.ts';
+import { DEFAULT_DESCRIPTION, HASH_PLACEHOLDER, describeRule } from './meta.ts';
 import type { Family, PatternRole } from './transforms/types.ts';
 import { CEREBRO_VERSION } from './version.ts';
 import { plantSamples } from './validate/plant.ts';
@@ -273,11 +274,14 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
 
     const pipelineTexts = [...usedPipelines].map((p) => p.text);
     const refs = [...new Set([...usedPipelines].flatMap((p) => p.steps.flatMap((s) => s.transform.refs)))];
-    const inputCount = new Set(records.flatMap((rec) => rec.sources.map((s) => s.input))).size;
+    const inputValues = [...new Set(records.flatMap((rec) => rec.sources.map((s) => s.input)))];
     const meta: [string, MetaValue][] = [];
     if (r.author) meta.push(['author', r.author]);
-    meta.push(['description', r.description ?? `Cerebro mutations (${pipelineTexts.join('; ')}) of ${inputCount} input(s). Methodology rule: labels a technique, not a verdict.`]);
+    meta.push(['description', describeRule(r.description ?? DEFAULT_DESCRIPTION, { inputs: inputValues, pipelines: [...usedPipelines], pe: !!r.gates?.pe })]);
     meta.push(['date', date]);
+    const hashes = r.hash === undefined ? [] : typeof r.hash === 'string' ? [r.hash] : r.hash;
+    for (const h of hashes) meta.push(['hash', h.toLowerCase()]);
+    if (hashes.length === 0 && r.hashPlaceholder) meta.push(['hash', HASH_PLACEHOLDER]);
     for (const ref of refs) meta.push(['reference', ref]);
     for (const [k, v] of Object.entries(r.meta ?? {})) meta.push([k, v]);
     meta.push(['cerebro_version', CEREBRO_VERSION]);
