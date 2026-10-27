@@ -47,7 +47,7 @@
       <label for="cond">Condition</label>
       <span><select id="cond"><option value="any">any of them</option><option value="all">all of them</option><option value="n">N of them</option></select>
         <input id="n" type="number" min="1" value="2" style="width:5em"></span>
-      <label for="pe">PE only</label><span><input id="pe" type="checkbox"> <code>uint16(0) == 0x5a4d</code></span>
+      <label for="pe">PE only</label><span><input id="pe" type="checkbox"> <code>uint16be(0) == 0x4d5a</code></span>
     </div>
     <div class="bar"><h2 style="margin:0">Mutations</h2>
       <button id="all">All</button><button id="none">None</button></div>
@@ -280,7 +280,7 @@ function render(inputs, selected, o) {
   if (/^[0-9]/.test(name)) name = 'r_' + name;
   const n = Math.min(Math.max(1, o.n | 0), lines.length);
   let cond = o.cond === 'all' ? 'all of them' : o.cond === 'n' ? `${n} of them` : 'any of them';
-  if (o.pe) cond = `uint16(0) == 0x5a4d and ${cond}`;
+  if (o.pe) cond = `uint16be(0) == 0x4d5a and ${cond}`;
   const esc = (v) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const meta = [
     o.author && `        author = "${esc(o.author)}"`,
