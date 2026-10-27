@@ -193,6 +193,25 @@ describe('inputs', () => {
   });
 });
 
+describe('noise chips and minQuality', () => {
+  it('comments carry a quality chip; weak ones say why', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc', 'data'], pipelines: ['reverse'] });
+    assert.match(r.source, /\$VirtualAlloc_reverse = "collAlautriV" \/\/ VirtualAlloc \| reverse \[good\]/);
+    assert.match(r.source, /\$data_reverse = "atad" \/\/ data \| reverse \[weak: "data" is a common token\]/);
+  });
+
+  it('options.minQuality drops weaker patterns with an info diagnostic', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc', 'Virt', 'data', 'abc'], pipelines: ['reverse'], options: { minQuality: 'ok' } });
+    assert.deepEqual(r.patterns.map((p) => p.id), ['$VirtualAlloc_reverse', '$Virt_reverse']);
+    assert.equal(r.diagnostics.filter((d) => d.code === 'pattern/low-quality').length, 2);
+    assert.ok(!r.diagnostics.some((d) => d.code === 'pattern/short'), 'dropped patterns are not warned about');
+    const good = await gen({ inputs: ['VirtualAlloc', 'Virt'], pipelines: ['reverse'], options: { minQuality: 'good' } });
+    assert.deepEqual(good.patterns.map((p) => p.id), ['$VirtualAlloc_reverse']);
+    const none = await build({ version: 1, inputs: ['abc'], pipelines: ['reverse'], options: { minQuality: 'good' } });
+    assert.ok(none.diagnostics.some((d) => d.code === 'rule/empty' && /quality good/.test(d.message)));
+  });
+});
+
 describe('templated description and hash meta', () => {
   const meta = (r: Awaited<ReturnType<typeof gen>>, k: string) => r.rules[0]!.meta.filter(([key]) => key === k).map(([, v]) => v);
 

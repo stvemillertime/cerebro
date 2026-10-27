@@ -93,6 +93,10 @@ describe('cerebro gen', () => {
     const h = cerebro(['gen', '-s', 'VirtualAlloc', '-t', 'reverse', '--hash', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '-q']);
     assert.match(h.stdout, /hash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"/);
     assert.match(cerebro(['gen', '-s', 'VirtualAlloc', '-t', 'reverse', '--hash-placeholder', '-q']).stdout, /hash = "TODO/);
+    const mq = cerebro(['gen', '-s', 'VirtualAlloc', '-s', 'abc', '-t', 'reverse', '--min-quality', 'ok', '-q']);
+    assert.equal(mq.code, 0, mq.stderr);
+    assert.match(mq.stdout, /\$VirtualAlloc_reverse/);
+    assert.doesNotMatch(mq.stdout, /\$abc_reverse/);
     const each = cerebro(['gen', '-s', 'VirtualAlloc', '-s', 'kernel32.dll', '-t', 'reverse,hex', '-g', 'per-family', '--condition', 'each', '--max-filesize', '4096', '-q']);
     assert.equal(each.code, 0, each.stderr);
     assert.match(each.stdout, /rule cerebro_rearrange \{[\s\S]*filesize < 4096 and \(1 of them\)/);
@@ -104,6 +108,7 @@ describe('cerebro gen', () => {
       ['--condition', 'each:0'],
       ['--max-filesize', '5GB'],
       ['--hash', 'nothex'],
+      ['--min-quality', 'great'],
     ]) {
       assert.equal(cerebro(['gen', '-s', 'VirtualAlloc', '-t', 'reverse', ...bad]).code, 2, bad.join(' '));
     }

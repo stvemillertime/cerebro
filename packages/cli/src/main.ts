@@ -12,12 +12,14 @@ import {
   type InputEncoding,
   type InputSpec,
   type PipelineSpec,
+  type Quality,
   type SpecV1,
   FAMILIES,
   FILESIZE_RE,
   GROUPINGS,
   HASH_RE,
   INPUT_ENCODINGS,
+  QUALITIES,
   build,
   describeTransforms,
   exitCode,
@@ -70,6 +72,7 @@ gen rules:
       --meta K=V           extra meta (repeatable)
       --no-comments        don't annotate pattern lines
       --no-dedupe          keep identical patterns
+      --min-quality Q      drop patterns scored below Q: weak | ok | good (see [chip] comments)
 
 gen output and validation:
   -F, --format FMT         yar | json | jsonl (default yar)
@@ -216,6 +219,11 @@ function specFromArgs(values: Record<string, unknown>): { spec: SpecV1; baseDir:
   if (v['hash-placeholder']) rules.hashPlaceholder = true;
   if (Object.keys(rules).length) spec.rules = rules;
   if (v['no-dedupe']) spec.options = { ...(spec.options ?? {}), dedupe: false };
+  const mq = v['min-quality'] as string | undefined;
+  if (mq !== undefined) {
+    if (!QUALITIES.includes(mq as Quality)) throw new UsageError(`--min-quality must be one of ${QUALITIES.join(', ')}`);
+    spec.options = { ...(spec.options ?? {}), minQuality: mq as Quality };
+  }
 
   return { spec, baseDir };
 }
@@ -279,6 +287,7 @@ async function cmdGen(argv: string[]): Promise<number> {
       hash: { type: 'string', multiple: true },
       'hash-placeholder': { type: 'boolean' },
       'no-dedupe': { type: 'boolean' },
+      'min-quality': { type: 'string' },
       format: { type: 'string', short: 'F', default: 'yar' },
       output: { type: 'string', short: 'o' },
       validator: { type: 'string', default: 'auto' },

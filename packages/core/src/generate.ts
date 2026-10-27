@@ -6,7 +6,7 @@ import type { Pattern } from './ir.ts';
 import { NameAllocator, ruleName, sanitize } from './names.ts';
 import { type ResolvedPipeline, type StepSpec, checkPipeline, parsePipeline, resolvePipeline, runPipeline } from './pipeline.ts';
 import { type MetaValue, type RenderRule, renderModifier, renderPattern, renderRuleset } from './render/yara.ts';
-import { type NoiseScore, score } from './score.ts';
+import { type NoiseScore, qualityRank, score } from './score.ts';
 import { type Grouping, type SpecV1, validateSpec } from './spec.ts';
 import { conditionText, unusedId } from './conditions.ts';
 import { DEFAULT_DESCRIPTION, HASH_PLACEHOLDER, describeRule } from './meta.ts';
@@ -180,6 +180,7 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
   const dedupe = spec.options?.dedupe ?? true;
   const maxPatterns = spec.options?.maxPatternsPerRule ?? 1000;
   const comments = r.comments ?? true;
+  const minQuality = spec.options?.minQuality;
 
   // Group (input, pipeline) pairs into rules, in a stable order.
   type Job = { input: ResolvedInput; pipeline: ResolvedPipeline };
@@ -232,6 +233,11 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
           for (const d of out.diagnostics.filter((d) => d.severity !== 'error').concat(errors)) diags.push({ ...ctx, ...d });
           continue;
         }
+        const noise = score(out.pattern, input.value);
+        if (minQuality && qualityRank(noise.quality) < qualityRank(minQuality)) {
+          diags.push(diag('info', 'pattern/low-quality', `${noise.quality} pattern dropped (min quality ${minQuality})${noise.reasons.length ? `: ${noise.reasons.join('; ')}` : ''}`, { ...ctx, ...(out.variant ? { variant: out.variant } : {}) }));
+          continue;
+        }
         const key = dedupeKey(out.pattern, rendered);
         const dup = dedupe ? seen.get(key) : undefined;
         if (dup) {
@@ -250,7 +256,7 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
           kind: out.pattern.kind,
           rendered,
           modifiers: out.pattern.mods.map(renderModifier),
-          noise: score(out.pattern),
+          noise,
           sources: [{ input: input.value, pipeline: pipeline.text }],
           pattern: out.pattern,
           ...(out.variant ? { variant: out.variant } : {}),
@@ -265,7 +271,7 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
     }
 
     if (records.length === 0) {
-      diags.push(diag('warning', 'rule/empty', 'no valid patterns; rule skipped', { rule: name }));
+      diags.push(diag('warning', 'rule/empty', `no valid patterns${minQuality ? ` at quality ${minQuality} or better` : ''}; rule skipped`, { rule: name }));
       continue;
     }
     if (records.length > maxPatterns) {
@@ -298,7 +304,8 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
       condition,
       strings: records.map((rec) => {
         const extra = rec.sources.length > 1 ? ` (+${rec.sources.length - 1} merged)` : '';
-        return { id: rec.id, pattern: rec.pattern, ...(comments ? { comment: `${rec.input.value} | ${rec.pipeline}${extra}` } : {}) };
+        const chip = rec.noise.quality === 'weak' && rec.noise.reasons.length ? `weak: ${rec.noise.reasons[0]}` : rec.noise.quality;
+        return { id: rec.id, pattern: rec.pattern, ...(comments ? { comment: `${rec.input.value} | ${rec.pipeline}${extra} [${chip}]` } : {}) };
       }),
     });
     result.rules.push({ name, patterns: records.map((rec) => rec.id), condition, meta });

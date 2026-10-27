@@ -2,6 +2,7 @@
 import { INPUT_ENCODINGS, type InputEncoding } from './bytes.ts';
 import { type Diagnostic, diag } from './diagnostics.ts';
 import { HASH_RE } from './meta.ts';
+import { QUALITIES, type Quality } from './score.ts';
 import { FAMILIES, type Family, type ParamValue } from './transforms/types.ts';
 
 export const SPEC_SCHEMA_ID = 'https://raw.githubusercontent.com/stvemillertime/Cerebro/main/schema/spec.v1.json';
@@ -72,6 +73,8 @@ export interface OptionsSpec {
   dedupe?: boolean;
   /** Warn above this many patterns in one rule (default 1000). */
   maxPatternsPerRule?: number;
+  /** Drop patterns whose noise score is below this quality. */
+  minQuality?: Quality;
 }
 
 export interface SpecV1 {
@@ -248,7 +251,8 @@ export function validateSpec(input: unknown): { spec?: SpecV1; diagnostics: Diag
   if (options !== undefined) {
     if (!isObj(options)) err('$.options', 'must be an object');
     else {
-      only(options, '$.options', ['dedupe', 'maxPatternsPerRule']);
+      only(options, '$.options', ['dedupe', 'maxPatternsPerRule', 'minQuality']);
+      if (options['minQuality'] !== undefined && !QUALITIES.includes(options['minQuality'] as Quality)) err('$.options.minQuality', `must be one of ${QUALITIES.join(', ')}`);
       if (options['dedupe'] !== undefined && typeof options['dedupe'] !== 'boolean') err('$.options.dedupe', 'must be a boolean');
       const m = options['maxPatternsPerRule'];
       if (m !== undefined && (!Number.isInteger(m) || (m as number) < 1)) err('$.options.maxPatternsPerRule', 'must be an integer ≥ 1');

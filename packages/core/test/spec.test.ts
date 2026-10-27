@@ -34,6 +34,7 @@ const VALID: unknown[] = [
   { ...base, rules: { hashPlaceholder: true } },
   { ...base, rules: { gates: { filesize: '512KB' }, condition: { template: 'raw', expr: 'any of them' } } },
   { ...base, options: { dedupe: false, maxPatternsPerRule: 10 } },
+  { ...base, options: { minQuality: 'ok' } },
 ];
 
 const INVALID: unknown[] = [
@@ -76,6 +77,7 @@ const INVALID: unknown[] = [
   { ...base, rules: { meta: { 'bad key': 1 } } },
   { ...base, rules: { meta: { k: 1.5 } } },
   { ...base, options: { maxPatternsPerRule: 0 } },
+  { ...base, options: { minQuality: 'great' } },
 ];
 
 describe('spec v1', () => {
