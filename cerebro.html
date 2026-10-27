@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cerebro</title>
+<style>
+  :root { --bg: #fafafa; --fg: #1d1d1f; --muted: #6e6e73; --line: #d8d8dc; --panel: #fff; --accent: #2457c5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --fg: #e8e8ea; --muted: #9a9aa0; --line: #34343a; --panel: #1f1f23; --accent: #7aa2ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, sans-serif; }
+  header, main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.4fr); gap: 16px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  textarea, input, select { font: 13px ui-monospace, Menlo, monospace; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+  textarea { width: 100%; resize: vertical; }
+  #out { min-height: 520px; white-space: pre; }
+  .opts { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; margin: 12px 0; }
+  .group { margin: 10px 0; }
+  .group > label { font-weight: 600; }
+  .muts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 8px; margin: 4px 0 0 18px; }
+  .muts label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .count { color: var(--muted); margin-left: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cerebro</h1>
+  <p>Type a string, pick mutations, copy the YARA rule. Everything runs in this page; nothing is sent anywhere.</p>
+</header>
+<main>
+  <section>
+    <h2>Input (one string per line)</h2>
+    <textarea id="input" rows="3">VirtualAlloc</textarea>
+    <div class="opts">
+      <label for="rulename">Rule name</label><input id="rulename" value="cerebro_mutations">
+      <label for="author">Author</label><input id="author" value="">
+      <label for="cond">Condition</label>
+      <span><select id="cond"><option value="any">any of them</option><option value="all">all of them</option><option value="n">N of them</option></select>
+        <input id="n" type="number" min="1" value="2" style="width:5em"></span>
+      <label for="pe">PE only</label><span><input id="pe" type="checkbox"> <code>uint16(0) == 0x5a4d</code></span>
+    </div>
+    <div class="bar"><h2 style="margin:0">Mutations</h2>
+      <button id="all">All</button><button id="none">None</button></div>
+    <div id="groups"></div>
+  </section>
+  <section>
+    <div class="bar"><h2 style="margin:0">YARA rule</h2>
+      <button id="copy">Copy</button><button id="dl">Download .yar</button><span class="count" id="count"></span></div>
+    <textarea id="out" readonly spellcheck="false"></textarea>
+  </section>
+</main>
+<script>
+'use strict';
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const utf8 = (s) => new TextEncoder().encode(s);
+const latin = (b) => String.fromCharCode(...b);
+const map = (b, f) => Uint8Array.from(b, f);
+const hex2 = (n) => n.toString(16).padStart(2, '0');
+const wide = (s, be) => { const o = []; for (const c of s) { const u = c.charCodeAt(0); be ? o.push(u >> 8, u & 255) : o.push(u & 255, u >> 8); } return Uint8Array.from(o); };
+const join = (b, f, sep) => Array.from(b, f).join(sep);
+const shiftLetters = (s, k) => s.replace(/[a-z]/gi, (c) => { const a = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - a + k) % 26 + a); });
+const swapChunks = (b, n) => { const o = Uint8Array.from(b); for (let i = 0; i + n <= o.length; i += n) o.subarray(i, i + n).reverse(); return o; };
+
+// Base-N encoders. Base64/32 keep only the characters fully determined by the input, so the
+// string still matches when the encoded value is embedded in a longer encoded blob.
+function baseBits(b, alphabet, bits) {
+  let out = '', acc = 0, n = 0;
+  for (const x of b) { acc = (acc << 8) | x; n += 8; while (n >= bits) { n -= bits; out += alphabet[(acc >> n) & ((1 << bits) - 1)]; } acc &= (1 << n) - 1; }
+  return out;
+}
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const b64 = (b) => baseBits(b, B64, 6);
+const b64url = (b) => baseBits(b, B64.slice(0, 62) + '-_', 6);
+const b32 = (b) => baseBits(b, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', 5);
+function b58(b) {
+  const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  let n = 0n; for (const x of b) n = n * 256n + BigInt(x);
+  let out = ''; while (n > 0n) { out = A[Number(n % 58n)] + out; n /= 58n; }
+  for (const x of b) { if (x) break; out = '1' + out; }
+  return out;
+}
+function a85(b) {
+  let out = '';
+  for (let i = 0; i < b.length; i += 4) {
+    const chunk = b.subarray(i, i + 4), pad = 4 - chunk.length;
+    let v = 0; for (let j = 0; j < 4; j++) v = v * 256 + (chunk[j] ?? 0);
+    if (v === 0 && pad === 0) { out += 'z'; continue; }
+    const g = []; for (let j = 0; j < 5; j++) { g.unshift(String.fromCharCode(33 + (v % 85))); v = Math.floor(v / 85); }
+    out += g.join('').slice(0, 5 - pad);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// MUTATIONS — the catalogue. To add one, append an entry:
+//   { group, id, label, fn(s, b) }
+//   s = the input string, b = its UTF-8 bytes.
+//   Return a string or Uint8Array (the bytes to match), or { value, mods } to use YARA
+//   modifiers on a text string, or null to skip (e.g. input too short).
+//   `id` becomes part of the YARA identifier: letters, digits and _ only.
+// ---------------------------------------------------------------------------
+const MUTATIONS = [];
+const add = (group, id, label, fn) => MUTATIONS.push({ group, id, label, fn });
+
+// YARA modifiers: the engine expands these itself, so they're the cheapest.
+add('YARA modifiers', 'ascii_wide', 'ascii wide', (s, b) => ({ value: b, mods: 'ascii wide' }));
+add('YARA modifiers', 'nocase', 'nocase (ascii wide)', (s, b) => ({ value: b, mods: 'ascii wide nocase' }));
+add('YARA modifiers', 'fullword', 'fullword (ascii wide)', (s, b) => ({ value: b, mods: 'ascii wide fullword' }));
+add('YARA modifiers', 'xor', 'xor (single byte)', (s, b) => ({ value: b, mods: 'xor' }));
+add('YARA modifiers', 'xor_wide', 'xor wide', (s, b) => ({ value: b, mods: 'wide xor' }));
+add('YARA modifiers', 'b64mod', 'base64', (s, b) => (b.length < 3 ? null : { value: b, mods: 'base64' }));
+add('YARA modifiers', 'b64widemod', 'base64wide', (s, b) => (b.length < 3 ? null : { value: b, mods: 'base64wide' }));
+add('YARA modifiers', 'wide_b64mod', 'wide base64 (PowerShell -enc)', (s, b) => (b.length < 3 ? null : { value: b, mods: 'wide base64' }));
+
+// Case
+add('Case', 'lower', 'lowercase', (s) => s.toLowerCase());
+add('Case', 'upper', 'UPPERCASE', (s) => s.toUpperCase());
+add('Case', 'title', 'Title Case', (s) => s.toLowerCase().replace(/(^|[^a-z])([a-z])/g, (m, p, c) => p + c.toUpperCase()));
+add('Case', 'swapcase', 'sWAP cASE', (s) => s.replace(/[a-z]/gi, (c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase())));
+add('Case', 'alt1', 'aLtErNaTe', (s) => { let i = 0; return s.replace(/[a-z]/gi, (c) => (i++ % 2 ? c.toUpperCase() : c.toLowerCase())); });
+add('Case', 'alt2', 'AlTeRnAtE', (s) => { let i = 0; return s.replace(/[a-z]/gi, (c) => (i++ % 2 ? c.toLowerCase() : c.toUpperCase())); });
+
+// Rearrangements
+add('Rearrange', 'reverse', 'reverse', (s, b) => b.slice().reverse());
+add('Rearrange', 'flipflop', 'flipflop (swap byte pairs)', (s, b) => swapChunks(b, 2));
+add('Rearrange', 'swap4', 'reverse each 4 bytes', (s, b) => swapChunks(b, 4));
+add('Rearrange', 'swap8', 'reverse each 8 bytes', (s, b) => swapChunks(b, 8));
+add('Rearrange', 'reverse_wide', 'reverse, wide', (s, b) => ({ value: b.slice().reverse(), mods: 'wide' }));
+add('Rearrange', 'utf16be', 'UTF-16BE', (s) => wide(s, true));
+add('Rearrange', 'halves', 'swap halves', (s, b) => { const h = b.length >> 1; return Uint8Array.from([...b.subarray(h), ...b.subarray(0, h)]); });
+
+// Letter substitutions
+add('Substitution', 'rot13', 'ROT13', (s) => shiftLetters(s, 13));
+add('Substitution', 'rot47', 'ROT47', (s) => s.replace(/[!-~]/g, (c) => String.fromCharCode(33 + ((c.charCodeAt(0) + 14) % 94))));
+add('Substitution', 'atbash', 'Atbash', (s) => s.replace(/[a-z]/gi, (c) => { const a = c <= 'Z' ? 65 : 97; return String.fromCharCode(a + 25 - (c.charCodeAt(0) - a)); }));
+add('Substitution', 'fallchill', 'FALLCHILL (lowercase atbash)', (s) => s.replace(/[a-z]/g, (c) => String.fromCharCode(0xdb - c.charCodeAt(0))));
+for (let k = 1; k < 26; k++) if (k !== 13) add('Caesar shifts', `caesar${k}`, `Caesar +${k}`, (s) => shiftLetters(s, k));
+
+// Per-byte arithmetic (XOR is covered by the xor modifier)
+for (let k = 1; k <= 8; k++) add('Byte arithmetic', `add${k}`, `byte + ${k}`, (s, b) => map(b, (x) => (x + k) & 255));
+for (let k = 1; k <= 8; k++) add('Byte arithmetic', `sub${k}`, `byte - ${k}`, (s, b) => map(b, (x) => (x - k) & 255));
+for (let k = 1; k <= 7; k++) add('Byte arithmetic', `rol${k}`, `rotate left ${k}`, (s, b) => map(b, (x) => ((x << k) | (x >> (8 - k))) & 255));
+add('Byte arithmetic', 'not', 'bitwise NOT', (s, b) => map(b, (x) => ~x & 255));
+
+// Text encodings
+add('Hex & numbers', 'hex', 'hex (lower)', (s, b) => join(b, hex2, ''));
+add('Hex & numbers', 'hexup', 'HEX (upper)', (s, b) => join(b, hex2, '').toUpperCase());
+add('Hex & numbers', 'hexrev', 'hex of reversed', (s, b) => join(b.slice().reverse(), hex2, ''));
+add('Hex & numbers', 'hexsp', 'hex, spaced', (s, b) => join(b, hex2, ' '));
+add('Hex & numbers', 'xesc', '\\x escapes', (s, b) => join(b, (x) => '\\x' + hex2(x), ''));
+add('Hex & numbers', 'hex0x', '0x.., comma', (s, b) => join(b, (x) => '0x' + hex2(x), ','));
+add('Hex & numbers', 'hex0xsp', '0x.., comma space (C array)', (s, b) => join(b, (x) => '0x' + hex2(x), ', '));
+add('Hex & numbers', 'dec', 'decimal, comma', (s, b) => join(b, String, ','));
+add('Hex & numbers', 'decsp', 'decimal, comma space', (s, b) => join(b, String, ', '));
+add('Hex & numbers', 'decspace', 'decimal, space', (s, b) => join(b, String, ' '));
+add('Hex & numbers', 'oct', 'octal \\NNN', (s, b) => join(b, (x) => '\\' + x.toString(8).padStart(3, '0'), ''));
+add('Hex & numbers', 'bin', 'binary, spaced', (s, b) => join(b, (x) => x.toString(2).padStart(8, '0'), ' '));
+
+add('Web & escapes', 'url', '%XX every byte', (s, b) => join(b, (x) => '%' + hex2(x).toUpperCase(), ''));
+add('Web & escapes', 'urllow', '%xx every byte (lower)', (s, b) => join(b, (x) => '%' + hex2(x), ''));
+add('Web & escapes', 'percentu', '%uXXXX', (s) => Array.from(s, (c) => '%u' + c.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
+add('Web & escapes', 'uesc', '\\uXXXX', (s) => Array.from(s, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
+add('Web & escapes', 'htmldec', 'HTML &#NN;', (s) => Array.from(s, (c) => `&#${c.charCodeAt(0)};`).join(''));
+add('Web & escapes', 'htmlhex', 'HTML &#xNN;', (s) => Array.from(s, (c) => `&#x${c.charCodeAt(0).toString(16)};`).join(''));
+
+add('Script obfuscation', 'fromcharcode', 'String.fromCharCode(..)', (s, b) => `String.fromCharCode(${join(b, String, ',')})`);
+add('Script obfuscation', 'vbachr', 'VBA Chr(..) & ..', (s, b) => join(b, (x) => `Chr(${x})`, ' & '));
+add('Script obfuscation', 'pschar', 'PowerShell [char]..+', (s, b) => join(b, (x) => `[char]${x}`, '+'));
+add('Script obfuscation', 'split_dq', 'concat split "..."+"..."', (s) => (s.length < 2 ? null : `${s.slice(0, s.length >> 1)}"+"${s.slice(s.length >> 1)}`));
+add('Script obfuscation', 'split_sq', "concat split '...'+'...'", (s) => (s.length < 2 ? null : `${s.slice(0, s.length >> 1)}'+'${s.slice(s.length >> 1)}`));
+add('Script obfuscation', 'caret', 'cmd caret ^ insertion', (s) => s.split('').join('^'));
+add('Script obfuscation', 'backtick', 'PowerShell backtick insertion', (s) => s.replace(/(.)(?=[^0abfnrtv])/gi, '$1`'));
+
+add('Base-N', 'b64', 'base64 (explicit)', (s, b) => b64(b));
+add('Base-N', 'b64wide', 'base64 of UTF-16LE (explicit)', (s) => b64(wide(s)));
+add('Base-N', 'b64url', 'base64url', (s, b) => b64url(b));
+add('Base-N', 'b64rev', 'base64 of reversed', (s, b) => b64(b.slice().reverse()));
+add('Base-N', 'revb64', 'reversed base64', (s, b) => b64(b).split('').reverse().join(''));
+add('Base-N', 'b32', 'base32', (s, b) => b32(b));
+add('Base-N', 'b58', 'base58', (s, b) => b58(b));
+add('Base-N', 'a85', 'ascii85', (s, b) => a85(b));
+
+// ---------------------------------------------------------------------------
+// YARA rendering
+// ---------------------------------------------------------------------------
+const printable = (x) => x >= 0x20 && x < 0x7f;
+const textLit = (b) => '"' + Array.from(b, (x) => (x === 0x22 ? '\\"' : x === 0x5c ? '\\\\' : printable(x) ? String.fromCharCode(x) : '\\x' + hex2(x))).join('') + '"';
+const hexLit = (b) => '{ ' + join(b, hex2, ' ') + ' }';
+const ident = (s) => s.replace(/[^A-Za-z0-9_]/g, '_');
+
+function patternFor(m, s, b) {
+  const r = m.fn(s, b);
+  if (r == null) return null;
+  if (r.mods) return `${textLit(typeof r.value === 'string' ? utf8(r.value) : r.value)} ${r.mods}`;
+  const bytes = typeof r === 'string' ? utf8(r) : r;
+  if (!bytes.length) return null;
+  // Mostly unprintable output reads better as a hex string.
+  return bytes.filter(printable).length * 2 >= bytes.length ? textLit(bytes) : hexLit(bytes);
+}
+
+function render(inputs, selected, o) {
+  const seen = new Set(), lines = [];
+  inputs.forEach((s, i) => {
+    const b = utf8(s);
+    for (const m of selected) {
+      const p = patternFor(m, s, b);
+      if (!p || seen.has(p)) continue;
+      seen.add(p);
+      const comment = `${m.label} of ${JSON.stringify(s)}`.replace(/\*\//g, '* /');
+      lines.push(`        $s${i + 1}_${m.id} = ${p} // ${comment.replace(/[\r\n]/g, ' ')}`);
+    }
+  });
+  if (!lines.length) return { text: '// Enter a string and pick at least one mutation.', count: 0 };
+  let name = ident(o.name || 'cerebro_mutations');
+  if (/^[0-9]/.test(name)) name = 'r_' + name;
+  const n = Math.min(Math.max(1, o.n | 0), lines.length);
+  let cond = o.cond === 'all' ? 'all of them' : o.cond === 'n' ? `${n} of them` : 'any of them';
+  if (o.pe) cond = `uint16(0) == 0x5a4d and ${cond}`;
+  const esc = (v) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const meta = [
+    o.author && `        author = "${esc(o.author)}"`,
+    `        description = "Mutations of: ${esc(inputs.join(', ')).slice(0, 200)}"`,
+    `        date = "${new Date().toISOString().slice(0, 10)}"`,
+    `        generator = "Cerebro"`,
+  ].filter(Boolean);
+  const text = `rule ${name}\n{\n    meta:\n${meta.join('\n')}\n    strings:\n${lines.join('\n')}\n    condition:\n        ${cond}\n}\n`;
+  return { text, count: lines.length };
+}
+
+// ---------------------------------------------------------------------------
+// UI
+// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const groupsEl = $('groups');
+const boxes = new Map();
+for (const g of [...new Set(MUTATIONS.map((m) => m.group))]) {
+  const items = MUTATIONS.filter((m) => m.group === g);
+  const div = document.createElement('div');
+  div.className = 'group';
+  const head = document.createElement('label');
+  const gbox = document.createElement('input');
+  gbox.type = 'checkbox';
+  gbox.checked = true;
+  head.append(gbox, ` ${g} (${items.length})`);
+  const list = document.createElement('div');
+  list.className = 'muts';
+  for (const m of items) {
+    const l = document.createElement('label');
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = true;
+    boxes.set(m, c);
+    l.title = m.label;
+    l.append(c, ' ' + m.label);
+    list.append(l);
+  }
+  gbox.onchange = () => { for (const m of items) boxes.get(m).checked = gbox.checked; update(); };
+  div.append(head, list);
+  groupsEl.append(div);
+}
+
+function update() {
+  const inputs = $('input').value.split(/\r?\n/).filter((s) => s.length);
+  const selected = MUTATIONS.filter((m) => boxes.get(m).checked);
+  const r = render(inputs, selected, { name: $('rulename').value, author: $('author').value, cond: $('cond').value, n: +$('n').value, pe: $('pe').checked });
+  $('out').value = r.text;
+  $('count').textContent = `${r.count} strings · ${selected.length}/${MUTATIONS.length} mutations`;
+}
+
+document.addEventListener('input', update);
+$('all').onclick = () => { groupsEl.querySelectorAll('input').forEach((c) => (c.checked = true)); update(); };
+$('none').onclick = () => { groupsEl.querySelectorAll('input').forEach((c) => (c.checked = false)); update(); };
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value);
+$('dl').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('out').value], { type: 'text/plain' }));
+  a.download = `${ident($('rulename').value || 'cerebro')}.yar`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+update();
+</script>
+</body>
+</html>

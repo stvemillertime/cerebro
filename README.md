@@ -10,6 +10,13 @@ validated: every pattern is scanned against a planted sample that contains its e
 - Reference Blog: https://stairwell.com/news/hunting-with-weak-signals/
 - Plan: [PLAN.md](PLAN.md) · Credits: [CREDITS.md](CREDITS.md)
 
+## Quick start: `cerebro.html`
+
+`cerebro.html` is a single standalone page. Open it in a browser straight from disk; it needs no
+server, build or install. Type a string (one per line), pick from about 100 built-in mutations,
+and copy or download the YARA rule. To add a mutation, append one `add(group, id, label, fn)`
+line to the `MUTATIONS` section of the file.
+
 ## Cerebro 2 (TypeScript, YARA-X only)
 
 ```
