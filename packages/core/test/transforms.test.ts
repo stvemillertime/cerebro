@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSFORMS, describeTransforms, encodeInput, fromHex, latin1, resolveStep, rng, toHex } from '../src/index.ts';
+import { STD_B64, TRANSFORMS, base64, concat, describeTransforms, encodeInput, fromHex, latin1, resolveStep, rng, toHex } from '../src/index.ts';
 import type { BytesTransform, Params } from '../src/index.ts';
 
 const bytesTransforms = TRANSFORMS.filter((t): t is BytesTransform => t.kind === 'bytes');
@@ -20,7 +20,8 @@ describe('transform registry', () => {
     assert.equal(new Set(TRANSFORMS.map((t) => t.id)).size, TRANSFORMS.length);
     for (const t of TRANSFORMS) {
       assert.ok(t.label && t.description, t.id);
-      assert.ok(t.tier === 0 || t.tier === 1, `${t.id} is Tier 0/1 in Phase 1`);
+      assert.ok(t.tier >= 0 && t.tier <= 2, `${t.id} is Tier 0–2`);
+      if (t.tier === 2) assert.ok(t.story, `${t.id} needs a story for rule descriptions`);
     }
   });
 
@@ -54,6 +55,12 @@ describe('known-answer examples', () => {
   });
 });
 
+/** Substring on byte boundaries of two hex strings. */
+const hexIncludes = (hay: string, needle: string) => {
+  for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) if (i % 2 === 0) return true;
+  return false;
+};
+
 describe('round-trip decode(apply(x)) == x', () => {
   const r = rng(42);
   const inputs = [
@@ -69,7 +76,16 @@ describe('round-trip decode(apply(x)) == x', () => {
       const p = sampleParams(t);
       for (const input of inputs) {
         if (t.id === 'utf16swap' && input.length % 2) continue;
-        for (const v of t.apply(input, p)) assert.equal(toHex(t.decode!(v.bytes, p)), toHex(input), `${t.id} on ${toHex(input)}`);
+        for (const v of t.apply(input, p)) {
+          const got = toHex(t.decode!(v.bytes, p, v.variant));
+          const msg = `${t.id}${v.variant ? `/${v.variant}` : ''} on ${toHex(input)}`;
+          // Offset variants only determine part of the value: what they decode must lie inside it.
+          if (t.partialDecode) {
+            assert.ok(hexIncludes(toHex(input), got), `${msg}: decoded ${got}`);
+            if (input.length >= 10) assert.ok(got.length > 0, `${msg}: decoded nothing`);
+          }
+          else assert.equal(got, toHex(input), msg);
+        }
       }
     });
   }
@@ -127,4 +143,71 @@ describe('parameterized transforms', () => {
     assert.throws(() => t.apply(latin1('abc'), {}), /even/);
     assert.equal(toHex(t.apply(encodeInput('AB', 'utf16le'), {})[0]!.bytes), toHex(encodeInput('AB', 'utf16be')));
   });
+});
+
+// Independent reference encoders, so the offset variants are checked against real encodings.
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function refBase32(data: Uint8Array): Uint8Array {
+  let bits = '';
+  for (const b of data) bits += b.toString(2).padStart(8, '0');
+  let s = '';
+  for (let i = 0; i + 5 <= bits.length; i += 5) s += B32[parseInt(bits.slice(i, i + 5), 2)];
+  return latin1(s);
+}
+function refAscii85(data: Uint8Array): Uint8Array {
+  let s = '';
+  for (let i = 0; i + 4 <= data.length; i += 4) {
+    let n = ((data[i]! << 24) | (data[i + 1]! << 16) | (data[i + 2]! << 8) | data[i + 3]!) >>> 0;
+    if (n === 0) {
+      s += 'z';
+      continue;
+    }
+    const c: string[] = [];
+    for (let k = 0; k < 5; k++) {
+      c.unshift(String.fromCharCode(33 + (n % 85)));
+      n = Math.floor(n / 85);
+    }
+    s += c.join('');
+  }
+  return latin1(s);
+}
+
+describe('offset variants appear inside real encodings of prefix + value + suffix', () => {
+  const r = rng(7);
+  const rand = (n: number) => Uint8Array.from({ length: n }, () => Math.floor(r() * 256));
+  const cases: [id: string, group: number, ref: (d: Uint8Array) => Uint8Array][] = [
+    ['base64x', 3, (d) => base64(d, STD_B64)],
+    ['base32', 5, refBase32],
+    ['ascii85', 4, refAscii85],
+  ];
+  const values = [latin1('VirtualAlloc'), latin1('kernel32.dll'), latin1('IsDebuggerPresent'), ...Array.from({ length: 6 }, (_, i) => rand(9 + i * 2))];
+  for (const [id, group, ref] of cases) {
+    it(id, () => {
+      const t = bytesTransforms.find((x) => x.id === id)!;
+      const p = sampleParams(t);
+      for (const value of values) {
+        const variants = t.apply(value, p);
+        assert.equal(variants.length, group, `${id}: one variant per alignment`);
+        for (let prefix = 0; prefix < 2 * group; prefix++) {
+          const encoded = toHex(ref(concat(rand(prefix), value, rand(1 + (prefix % 3) + group))));
+          const v = variants.find((x) => x.variant === `o${prefix % group}`);
+          assert.ok(v, `${id}: no variant for alignment ${prefix % group}`);
+          assert.ok(hexIncludes(encoded, toHex(v.bytes)), `${id}/o${prefix % group} not inside the encoding at prefix ${prefix} of ${toHex(value)}`);
+        }
+      }
+    });
+  }
+});
+
+describe('mode=whole round-trips exactly', () => {
+  for (const id of ['base64x', 'base32', 'ascii85']) {
+    it(id, () => {
+      const t = bytesTransforms.find((x) => x.id === id)!;
+      const p = { ...sampleParams(t), mode: 'whole' };
+      for (const s of ['a', 'Hi', 'VirtualAlloc', '\x00\x00\x00\x00ab', 'kernel32.dll\x00']) {
+        const [v] = t.apply(latin1(s), p);
+        assert.equal(toHex(t.decode!(v!.bytes, p, v!.variant)), toHex(latin1(s)), `${id} ${JSON.stringify(s)}`);
+      }
+    });
+  }
 });
