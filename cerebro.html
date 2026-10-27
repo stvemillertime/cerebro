@@ -125,14 +125,6 @@ add('YARA modifiers', 'b64mod', 'base64', (s, b) => (b.length < 3 ? null : { val
 add('YARA modifiers', 'b64widemod', 'base64wide', (s, b) => (b.length < 3 ? null : { value: b, mods: 'base64wide' }));
 add('YARA modifiers', 'wide_b64mod', 'wide base64 (PowerShell -enc)', (s, b) => (b.length < 3 ? null : { value: b, mods: 'wide base64' }));
 
-// Case
-add('Case', 'lower', 'lowercase', (s) => s.toLowerCase());
-add('Case', 'upper', 'UPPERCASE', (s) => s.toUpperCase());
-add('Case', 'title', 'Title Case', (s) => s.toLowerCase().replace(/(^|[^a-z])([a-z])/g, (m, p, c) => p + c.toUpperCase()));
-add('Case', 'swapcase', 'sWAP cASE', (s) => s.replace(/[a-z]/gi, (c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase())));
-add('Case', 'alt1', 'aLtErNaTe', (s) => { let i = 0; return s.replace(/[a-z]/gi, (c) => (i++ % 2 ? c.toUpperCase() : c.toLowerCase())); });
-add('Case', 'alt2', 'AlTeRnAtE', (s) => { let i = 0; return s.replace(/[a-z]/gi, (c) => (i++ % 2 ? c.toLowerCase() : c.toUpperCase())); });
-
 // Rearrangements
 add('Rearrange', 'reverse', 'reverse', (s, b) => b.slice().reverse());
 add('Rearrange', 'flipflop', 'flipflop (swap byte pairs)', (s, b) => swapChunks(b, 2));
