@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "lists": [
+    {
+      "name": "windows_console_functions",
+      "file": "windows_console_functions.txt",
+      "description": "Windows console functions",
+      "count": 66
+    },
+    {
+      "name": "windows_dll_functions",
+      "file": "windows_dll_functions.txt",
+      "description": "Windows DLL functions",
+      "count": 18
+    },
+    {
+      "name": "windows_dns_functions",
+      "file": "windows_dns_functions.txt",
+      "description": "Windows DNS functions",
+      "count": 37
+    },
+    {
+      "name": "windows_handle_functions",
+      "file": "windows_handle_functions.txt",
+      "description": "Windows handle functions",
+      "count": 5
+    },
+    {
+      "name": "windows_iphelper_functions",
+      "file": "windows_iphelper_functions.txt",
+      "description": "Windows IP Helper functions",
+      "count": 179
+    },
+    {
+      "name": "windows_kernel_transaction_manager_functions",
+      "file": "windows_kernel_transaction_manager_functions.txt",
+      "description": "Windows kernel transaction manager functions",
+      "count": 39
+    },
+    {
+      "name": "windows_memory_management_functions",
+      "file": "windows_memory_management_functions.txt",
+      "description": "Windows memory management functions",
+      "count": 118
+    },
+    {
+      "name": "windows_ntapi_undoc_functions",
+      "file": "windows_ntapi_undoc_functions.txt",
+      "description": "Windows NT API undocumented functions",
+      "count": 228
+    },
+    {
+      "name": "windows_p2p_groupingapi_functions",
+      "file": "windows_p2p_groupingapi_functions.txt",
+      "description": "Windows P2P Grouping API functions",
+      "count": 37
+    },
+    {
+      "name": "windows_pipe_functions",
+      "file": "windows_pipe_functions.txt",
+      "description": "Windows pipe functions",
+      "count": 16
+    },
+    {
+      "name": "windows_process_and_thread_functions",
+      "file": "windows_process_and_thread_functions.txt",
+      "description": "Windows process and thread functions",
+      "count": 250
+    },
+    {
+      "name": "windows_registry_functions",
+      "file": "windows_registry_functions.txt",
+      "description": "Windows registry functions",
+      "count": 57
+    },
+    {
+      "name": "windows_remoteprocedurecall_rpc_functions",
+      "file": "windows_remoteprocedurecall_rpc_functions.txt",
+      "description": "Windows remoteprocedurecall RPC functions",
+      "count": 193
+    },
+    {
+      "name": "windows_service_functions",
+      "file": "windows_service_functions.txt",
+      "description": "Windows service functions",
+      "count": 36
+    },
+    {
+      "name": "windows_system_information_functions",
+      "file": "windows_system_information_functions.txt",
+      "description": "Windows system information functions",
+      "count": 41
+    },
+    {
+      "name": "windows_time_functions",
+      "file": "windows_time_functions.txt",
+      "description": "Windows time functions",
+      "count": 51
+    },
+    {
+      "name": "windows_webdav_functions",
+      "file": "windows_webdav_functions.txt",
+      "description": "Windows WebDAV functions",
+      "count": 13
+    },
+    {
+      "name": "windows_webservicesapi_functions",
+      "file": "windows_webservicesapi_functions.txt",
+      "description": "Windows Web Services API functions",
+      "count": 196
+    },
+    {
+      "name": "windows_websocket_functions",
+      "file": "windows_websocket_functions.txt",
+      "description": "Windows websocket functions",
+      "count": 13
+    },
+    {
+      "name": "windows_winfilteringplatform_functions",
+      "file": "windows_winfilteringplatform_functions.txt",
+      "description": "Windows Filtering Platform functions",
+      "count": 191
+    },
+    {
+      "name": "windows_winhttp_functions",
+      "file": "windows_winhttp_functions.txt",
+      "description": "Windows WinHTTP functions",
+      "count": 43
+    },
+    {
+      "name": "windows_wininet_functions",
+      "file": "windows_wininet_functions.txt",
+      "description": "Windows WinINet functions",
+      "count": 108
+    },
+    {
+      "name": "windows_wnet_functions",
+      "file": "windows_wnet_functions.txt",
+      "description": "Windows WNet functions",
+      "count": 23
+    },
+    {
+      "name": "windows_ws2_functions",
+      "file": "windows_ws2_functions.txt",
+      "description": "Windows WS2 functions",
+      "count": 159
+    },
+    {
+      "name": "z_all_custom_apis",
+      "file": "z_all_custom_apis.txt",
+      "description": "All custom APIs",
+      "count": 10691
+    },
+    {
+      "name": "z_all_win10_api_dllnames",
+      "file": "z_all_win10_api_dllnames.txt",
+      "description": "All Win10 API DLL names",
+      "count": 235
+    },
+    {
+      "name": "z_all_win10_api_functions",
+      "file": "z_all_win10_api_functions.txt",
+      "description": "All Win10 API functions",
+      "count": 3226
+    },
+    {
+      "name": "z_all_win10_api_functions_combo",
+      "file": "z_all_win10_api_functions_combo.txt",
+      "description": "All Win10 API functions combo",
+      "count": 6969
+    },
+    {
+      "name": "z_all_win10_extension_api_dllnames",
+      "file": "z_all_win10_extension_api_dllnames.txt",
+      "description": "All Win10 extension API DLL names",
+      "count": 179
+    },
+    {
+      "name": "z_all_win10_extension_api_functions",
+      "file": "z_all_win10_extension_api_functions.txt",
+      "description": "All Win10 extension API functions",
+      "count": 3743
+    }
+  ]
+}

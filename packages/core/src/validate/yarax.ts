@@ -59,7 +59,13 @@ export function yaraXScanner(yx: YaraXModule): ScannerFactory {
             patterns: m.patterns.filter((p) => p.matches.length > 0).map((p) => p.identifier),
           }));
         },
-        dispose: () => rules.free(),
+        dispose() {
+          try {
+            rules.free();
+          } catch {
+            // A scan that threw leaves the rules borrowed; don't mask its error.
+          }
+        },
       };
     },
   };

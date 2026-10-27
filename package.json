@@ -6,18 +6,22 @@
   "type": "module",
   "workspaces": [
     "packages/core",
-    "packages/cli"
+    "packages/cli",
+    "packages/web"
   ],
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
     "build": "tsc -b packages/core packages/cli",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/cli --noEmit",
+    "build:web": "npm run build -w @cerebro/web",
+    "dev:web": "npm run dev -w @cerebro/web",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/cli --noEmit && tsc -p packages/web",
     "test": "node --conditions=source --test --test-reporter=spec 'packages/*/test/*.test.ts'",
     "check:yar": "scripts/yr-check-all.sh",
+    "lists:manifest": "node scripts/lists-manifest.ts",
     "cerebro": "node --conditions=source packages/cli/src/bin.ts",
-    "check": "npm run typecheck && npm test && scripts/yr-check-all.sh --strict"
+    "check": "npm run build && npm run typecheck && npm test && scripts/yr-check-all.sh --strict && node scripts/lists-manifest.ts --check && npm run build:web"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

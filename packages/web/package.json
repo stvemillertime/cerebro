@@ -1,0 +1,21 @@
+{
+  "name": "@cerebro/web",
+  "version": "2.0.0-alpha.0",
+  "private": true,
+  "description": "Cerebro web UI: a static page that generates and validates YARA-X rules in the browser",
+  "type": "module",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@cerebro/core": "2.0.0-alpha.0",
+    "@virustotal/yara-x": "1.21.0",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "vite": "8.3.4"
+  }
+}
