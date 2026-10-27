@@ -1,7 +1,7 @@
 // Spec v1: the automation contract. Mirrors schema/spec.v1.json; a test keeps the two in sync.
 import { INPUT_ENCODINGS, type InputEncoding } from './bytes.ts';
 import { type Diagnostic, diag } from './diagnostics.ts';
-import type { ParamValue } from './transforms/types.ts';
+import { FAMILIES, type Family, type ParamValue } from './transforms/types.ts';
 
 export const SPEC_SCHEMA_ID = 'https://raw.githubusercontent.com/stvemillertime/Cerebro/main/schema/spec.v1.json';
 
@@ -18,12 +18,31 @@ export type PipelineSpec = string | { name?: string; steps: (string | StepObject
 export type ConditionSpec =
   | { template: 'any' }
   | { template: 'all' }
-  | { template: 'n_of'; n: number }
+  /** N of the rule's patterns, or of one transform family's. */
+  | { template: 'n_of'; n: number; family?: Family }
+  /** Total match count: `(#a + #b + …) > n`. */
+  | { template: 'count'; n: number; family?: Family }
+  /** At least `n` (default 1) patterns of every family present in the rule. */
+  | { template: 'each_family'; n?: number }
+  /** An anchor pattern immediately followed by a follower `distance` bytes later (bobstack-style). */
+  | { template: 'adjacent'; distance?: number }
   | { template: 'raw'; expr: string };
 
-export type Grouping = 'per-pipeline' | 'per-input' | 'combined';
+export const CONDITION_TEMPLATES = ['any', 'all', 'n_of', 'count', 'each_family', 'adjacent', 'raw'] as const;
 
-export const GROUPINGS: readonly Grouping[] = ['per-pipeline', 'per-input', 'combined'];
+/** Prerequisites ANDed in front of any condition template. */
+export interface GatesSpec {
+  /** Only PE files: `uint16(0) == 0x5a4d`. */
+  pe?: boolean;
+  /** `filesize < N`: bytes, or a string like `5MB` / `512KB`. */
+  filesize?: number | string;
+}
+
+export type Grouping = 'per-pipeline' | 'per-input' | 'per-family' | 'combined';
+
+export const GROUPINGS: readonly Grouping[] = ['per-pipeline', 'per-input', 'per-family', 'combined'];
+
+export const FILESIZE_RE = /^[1-9]\d*(KB|MB)?$/;
 
 export interface RulesSpec {
   grouping?: Grouping;
@@ -31,6 +50,7 @@ export interface RulesSpec {
   prefix?: string;
   name?: string;
   condition?: ConditionSpec;
+  gates?: GatesSpec;
   tags?: string[];
   author?: string;
   description?: string;
@@ -145,7 +165,7 @@ export function validateSpec(input: unknown): { spec?: SpecV1; diagnostics: Diag
   if (rules !== undefined) {
     if (!isObj(rules)) err('$.rules', 'must be an object');
     else {
-      only(rules, '$.rules', ['grouping', 'prefix', 'name', 'condition', 'tags', 'author', 'description', 'date', 'meta', 'comments']);
+      only(rules, '$.rules', ['grouping', 'prefix', 'name', 'condition', 'gates', 'tags', 'author', 'description', 'date', 'meta', 'comments']);
       if (rules['grouping'] !== undefined && !GROUPINGS.includes(rules['grouping'] as Grouping)) err('$.rules.grouping', `must be one of ${GROUPINGS.join(', ')}`);
       for (const k of ['prefix', 'name', 'author', 'description'] as const) if (rules[k] !== undefined) str(rules[k], `$.rules.${k}`);
       if (rules['date'] !== undefined && (typeof rules['date'] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rules['date']))) err('$.rules.date', 'must be YYYY-MM-DD');
@@ -167,15 +187,47 @@ export function validateSpec(input: unknown): { spec?: SpecV1; diagnostics: Diag
       }
       const c = rules['condition'];
       if (c !== undefined) {
-        if (!isObj(c)) err('$.rules.condition', 'must be an object');
-        else if (c['template'] === 'any' || c['template'] === 'all') only(c, '$.rules.condition', ['template']);
+        const cp = '$.rules.condition';
+        const intMin = (k: string, min: number, required: boolean) => {
+          if (c === undefined || !isObj(c)) return;
+          if (c[k] === undefined && !required) return;
+          if (!Number.isInteger(c[k]) || (c[k] as number) < min) err(`${cp}.${k}`, `must be an integer ≥ ${min}`);
+        };
+        const family = () => {
+          if (isObj(c) && c['family'] !== undefined && !FAMILIES.includes(c['family'] as Family)) err(`${cp}.family`, `must be one of ${FAMILIES.join(', ')}`);
+        };
+        if (!isObj(c)) err(cp, 'must be an object');
+        else if (c['template'] === 'any' || c['template'] === 'all') only(c, cp, ['template']);
         else if (c['template'] === 'n_of') {
-          only(c, '$.rules.condition', ['template', 'n']);
-          if (!Number.isInteger(c['n']) || (c['n'] as number) < 1) err('$.rules.condition.n', 'must be an integer ≥ 1');
+          only(c, cp, ['template', 'n', 'family']);
+          intMin('n', 1, true);
+          family();
+        } else if (c['template'] === 'count') {
+          only(c, cp, ['template', 'n', 'family']);
+          intMin('n', 0, true);
+          family();
+        } else if (c['template'] === 'each_family') {
+          only(c, cp, ['template', 'n']);
+          intMin('n', 1, false);
+        } else if (c['template'] === 'adjacent') {
+          only(c, cp, ['template', 'distance']);
+          intMin('distance', 1, false);
         } else if (c['template'] === 'raw') {
-          only(c, '$.rules.condition', ['template', 'expr']);
-          str(c['expr'], '$.rules.condition.expr');
-        } else err('$.rules.condition.template', 'must be one of any, all, n_of, raw');
+          only(c, cp, ['template', 'expr']);
+          str(c['expr'], `${cp}.expr`);
+        } else err(`${cp}.template`, `must be one of ${CONDITION_TEMPLATES.join(', ')}`);
+      }
+      const gates = rules['gates'];
+      if (gates !== undefined) {
+        if (!isObj(gates)) err('$.rules.gates', 'must be an object');
+        else {
+          only(gates, '$.rules.gates', ['pe', 'filesize']);
+          if (gates['pe'] !== undefined && typeof gates['pe'] !== 'boolean') err('$.rules.gates.pe', 'must be a boolean');
+          const fs = gates['filesize'];
+          if (fs !== undefined && !((Number.isInteger(fs) && (fs as number) >= 1) || (typeof fs === 'string' && FILESIZE_RE.test(fs)))) {
+            err('$.rules.gates.filesize', 'must be an integer ≥ 1 or a size like 5MB / 512KB');
+          }
+        }
       }
     }
   }

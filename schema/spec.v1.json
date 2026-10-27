@@ -240,11 +240,70 @@
             "template",
             "n"
           ],
+          "description": "N of the rule's patterns, or of one family's.",
           "properties": {
             "template": {
               "const": "n_of"
             },
             "n": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "family": {
+              "$ref": "#/$defs/family"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "template",
+            "n"
+          ],
+          "description": "Total match count: (#a + #b + ...) > n.",
+          "properties": {
+            "template": {
+              "const": "count"
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "family": {
+              "$ref": "#/$defs/family"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "template"
+          ],
+          "description": "At least n (default 1) patterns of every family in the rule.",
+          "properties": {
+            "template": {
+              "const": "each_family"
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "template"
+          ],
+          "description": "An anchor pattern followed by a follower pattern distance bytes later (default 8).",
+          "properties": {
+            "template": {
+              "const": "adjacent"
+            },
+            "distance": {
               "type": "integer",
               "minimum": 1
             }
@@ -277,9 +336,10 @@
           "enum": [
             "per-pipeline",
             "per-input",
+            "per-family",
             "combined"
           ],
-          "description": "One rule per pipeline (default), per input, or one combined rule."
+          "description": "One rule per pipeline (default), per input, per transform family, or one combined rule."
         },
         "prefix": {
           "type": "string",
@@ -293,6 +353,9 @@
         },
         "condition": {
           "$ref": "#/$defs/condition"
+        },
+        "gates": {
+          "$ref": "#/$defs/gates"
         },
         "tags": {
           "type": "array",
@@ -335,6 +398,44 @@
         "comments": {
           "type": "boolean",
           "description": "Annotate pattern lines with source value and pipeline (default true)."
+        }
+      }
+    },
+    "family": {
+      "enum": [
+        "modifier",
+        "rearrange",
+        "substitute",
+        "arith",
+        "case",
+        "encoding",
+        "code",
+        "hash",
+        "custom"
+      ],
+      "description": "Transform family."
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Prerequisites ANDed in front of the condition.",
+      "properties": {
+        "pe": {
+          "type": "boolean",
+          "description": "Only PE files: uint16(0) == 0x5a4d."
+        },
+        "filesize": {
+          "description": "filesize < N: bytes, or a size like 5MB / 512KB.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[1-9]\\d*(KB|MB)?$"
+            }
+          ]
         }
       }
     }

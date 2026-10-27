@@ -11,7 +11,7 @@ import { type CompatContext, PipelineOrderError, checkModifiers, checkPattern, c
 import { type Diagnostic, diag } from './diagnostics.ts';
 import { getTransform } from './transforms/index.ts';
 import { shortHash } from './bytes.ts';
-import type { ParamSpec, ParamValue, Params, Transform } from './transforms/types.ts';
+import type { Family, ParamSpec, ParamValue, Params, PatternRole, Transform } from './transforms/types.ts';
 
 export type RawParams = Record<string, ParamValue | string>;
 
@@ -39,6 +39,8 @@ export interface ResolvedPipeline {
   text: string;
   /** Identifier fragment, e.g. `reverse_base64`. */
   ident: string;
+  /** Family of the last non-modifier step (`modifier` for modifier-only pipelines); drives per-family grouping and conditions. */
+  family: Family;
   name?: string;
 }
 
@@ -224,6 +226,7 @@ export function resolvePipeline(steps: StepSpec[], name?: string): ResolvedPipel
     mods,
     text: resolved.map((s) => s.text).join(' | '),
     ident: resolved.map((s) => s.ident).join('_'),
+    family: resolved.findLast((s) => s.transform.kind !== 'modifier')?.transform.family ?? 'modifier',
     ...(name ? { name } : {}),
   };
 }
@@ -234,6 +237,7 @@ export interface PipelineOutput {
   bytes?: Uint8Array;
   variant?: string;
   samples?: Uint8Array[];
+  role?: PatternRole;
   diagnostics: Diagnostic[];
 }
 
@@ -260,7 +264,7 @@ export function checkPipeline(pipeline: ResolvedPipeline): Diagnostic[] {
 /** Run a resolved pipeline on one input. Value-level problems become diagnostics on each output. */
 export function runPipeline(input: Uint8Array, pipeline: ResolvedPipeline): { outputs: PipelineOutput[]; diagnostics: Diagnostic[] } {
   let current: { bytes: Uint8Array; variants: string[] }[] = [{ bytes: input, variants: [] }];
-  let emitted: { pattern: Pattern; variants: string[]; samples?: Uint8Array[] }[] | undefined;
+  let emitted: { pattern: Pattern; variants: string[]; samples?: Uint8Array[]; role?: PatternRole }[] | undefined;
 
   for (const step of pipeline.steps) {
     const t = step.transform;
@@ -276,6 +280,7 @@ export function runPipeline(input: Uint8Array, pipeline: ResolvedPipeline): { ou
             pattern: e.pattern,
             variants: e.variant ? [...c.variants, e.variant] : c.variants,
             ...(e.samples ? { samples: e.samples } : {}),
+            ...(e.role ? { role: e.role } : {}),
           })),
         );
       }
@@ -291,6 +296,7 @@ export function runPipeline(input: Uint8Array, pipeline: ResolvedPipeline): { ou
         const out: PipelineOutput = { pattern, diagnostics: checkPattern(pattern, compatContext(pipeline)) };
         if (e.variants.length) out.variant = e.variants.join('_');
         if (e.samples) out.samples = e.samples;
+        if (e.role) out.role = e.role;
         return out;
       })
     : current.map((c) => {

@@ -7,6 +7,7 @@ export * from './compat.ts';
 export * from './names.ts';
 export * from './score.ts';
 export * from './spec.ts';
+export * from './conditions.ts';
 export * from './pipeline.ts';
 export * from './render/yara.ts';
 export * from './transforms/index.ts';

@@ -7,7 +7,9 @@ import { NameAllocator, ruleName, sanitize } from './names.ts';
 import { type ResolvedPipeline, type StepSpec, checkPipeline, parsePipeline, resolvePipeline, runPipeline } from './pipeline.ts';
 import { type MetaValue, type RenderRule, renderModifier, renderPattern, renderRuleset } from './render/yara.ts';
 import { type NoiseScore, score } from './score.ts';
-import { type ConditionSpec, type Grouping, type SpecV1, validateSpec } from './spec.ts';
+import { type Grouping, type SpecV1, validateSpec } from './spec.ts';
+import { conditionText, unusedId } from './conditions.ts';
+import type { Family, PatternRole } from './transforms/types.ts';
 import { CEREBRO_VERSION } from './version.ts';
 import { plantSamples } from './validate/plant.ts';
 
@@ -54,6 +56,10 @@ export interface PatternRecord {
   rule: string;
   input: { value: string; name: string; encoding: InputEncoding };
   pipeline: string;
+  /** Transform family of the pipeline (see ResolvedPipeline.family). */
+  family: Family;
+  /** Part this pattern plays in an `adjacent` condition. */
+  role?: PatternRole;
   variant?: string;
   kind: Pattern['kind'];
   /** Bytes before native modifiers (text patterns). */
@@ -98,22 +104,6 @@ export interface GenerateResult {
 }
 
 const today = (now: Date) => now.toISOString().slice(0, 10);
-
-function conditionText(c: ConditionSpec | undefined, count: number, rule: string, diags: Diagnostic[]): string {
-  switch (c?.template ?? 'any') {
-    case 'all':
-      return 'all of them';
-    case 'n_of': {
-      const n = (c as { n: number }).n;
-      if (n > count) diags.push(diag('warning', 'rule/condition', `${n} of them, but the rule has only ${count} pattern(s); it can never match`, { rule }));
-      return `${n} of them`;
-    }
-    case 'raw':
-      return (c as { expr: string }).expr;
-    default:
-      return 'any of them';
-  }
-}
 
 async function resolveInputs(spec: SpecV1, opts: GenerateOptions, diags: Diagnostic[]): Promise<ResolvedInput[]> {
   const out: ResolvedInput[] = [];
@@ -199,6 +189,11 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
       const g = group(`p${pi}`, `${prefix}_${pl.name ?? pl.ident}`);
       for (const input of inputs) g.jobs.push({ input, pipeline: pl });
     });
+  } else if (grouping === 'per-family') {
+    for (const pl of pipelines) {
+      const g = group(`f${pl.family}`, `${prefix}_${pl.family}`);
+      for (const input of inputs) g.jobs.push({ input, pipeline: pl });
+    }
   } else if (grouping === 'per-input') {
     inputs.forEach((input, ii) => {
       const g = group(`i${ii}`, `${prefix}_${sanitize(input.name)}`);
@@ -250,6 +245,7 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
           rule: name,
           input: { value: input.value, name: input.name, encoding: input.encoding },
           pipeline: pipeline.text,
+          family: pipeline.family,
           kind: out.pattern.kind,
           rendered,
           modifiers: out.pattern.mods.map(renderModifier),
@@ -259,6 +255,7 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
           ...(out.variant ? { variant: out.variant } : {}),
           ...(out.bytes ? { bytesHex: toHex(out.bytes), preview: preview(out.bytes) } : {}),
           ...(out.samples ? { samples: out.samples } : {}),
+          ...(out.role ? { role: out.role } : {}),
         };
         seen.set(key, rec);
         records.push(rec);
@@ -286,7 +283,10 @@ export async function build(specInput: unknown, opts: GenerateOptions = {}): Pro
     meta.push(['cerebro_version', CEREBRO_VERSION]);
     meta.push(['cerebro_pipeline', pipelineTexts.join('; ')]);
 
-    const condition = conditionText(r.condition, records.length, name, diags);
+    const cond = conditionText(r.condition, r.gates, records, name, diags);
+    if (cond === undefined) continue;
+    const condition = cond.text;
+    for (const rec of records) if (cond.unused.includes(rec.id)) rec.id = unusedId(rec.id);
     result.renderRules.push({
       name,
       ...(r.tags?.length ? { tags: r.tags } : {}),

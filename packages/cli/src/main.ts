@@ -6,12 +6,15 @@ import {
   CEREBRO_VERSION,
   type ConditionSpec,
   type Diagnostic,
+  type Family,
   type GenerateResult,
   type Grouping,
   type InputEncoding,
   type InputSpec,
   type PipelineSpec,
   type SpecV1,
+  FAMILIES,
+  FILESIZE_RE,
   GROUPINGS,
   INPUT_ENCODINGS,
   build,
@@ -51,8 +54,13 @@ gen rules:
   -g, --grouping G         ${GROUPINGS.join('|')} (default per-pipeline)
       --prefix P           rule name prefix (default cerebro)
       --name N             rule name for --grouping combined
-      --condition C        any | all | N (N of them)
+      --condition C        any | all | N (N of them) | each[:N] (N of every family)
+                           | adjacent[:D] (anchor, then follower D bytes later; default 8)
+      --count N            total matches above N: (#a + #b + …) > N
+      --family F           scope N / --count to one family: ${FAMILIES.join('|')}
       --condition-raw EXPR raw condition expression
+      --pe                 gate: PE files only (uint16(0) == 0x5a4d)
+      --max-filesize SIZE  gate: filesize < SIZE (bytes, or e.g. 5MB, 512KB)
       --author A  --description D  --date YYYY-MM-DD
       --tag T              rule tag (repeatable)
       --meta K=V           extra meta (repeatable)
@@ -90,10 +98,21 @@ const lines = (text: string) =>
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'));
 
-function parseCondition(c: string): ConditionSpec {
+function parseFamily(f: string | undefined): Family | undefined {
+  if (f === undefined) return undefined;
+  if (!FAMILIES.includes(f as Family)) throw new UsageError(`--family must be one of ${FAMILIES.join(', ')}`);
+  return f as Family;
+}
+
+function parseCondition(c: string, family: Family | undefined): ConditionSpec {
   if (c === 'any' || c === 'all') return { template: c };
-  if (/^\d+$/.test(c) && Number(c) >= 1) return { template: 'n_of', n: Number(c) };
-  throw new UsageError(`--condition must be any, all or a number (got ${JSON.stringify(c)})`);
+  if (/^\d+$/.test(c) && Number(c) >= 1) return { template: 'n_of', n: Number(c), ...(family ? { family } : {}) };
+  const m = /^(each|adjacent)(?::(\d+))?$/.exec(c);
+  if (m && (m[2] === undefined || Number(m[2]) >= 1)) {
+    if (m[1] === 'each') return m[2] ? { template: 'each_family', n: Number(m[2]) } : { template: 'each_family' };
+    return m[2] ? { template: 'adjacent', distance: Number(m[2]) } : { template: 'adjacent' };
+  }
+  throw new UsageError(`--condition must be any, all, a number, each[:N] or adjacent[:D] (got ${JSON.stringify(c)})`);
 }
 
 function parseMetaValue(v: string): string | number | boolean {
@@ -159,8 +178,28 @@ function specFromArgs(values: Record<string, unknown>): { spec: SpecV1; baseDir:
   for (const k of ['prefix', 'name', 'author', 'description', 'date'] as const) {
     if (typeof v[k] === 'string') rules[k] = v[k] as string;
   }
-  if (typeof v['condition'] === 'string') rules.condition = parseCondition(v['condition']);
+  const family = parseFamily(v['family'] as string | undefined);
+  const condFlags = ['condition', 'count', 'condition-raw'].filter((k) => typeof v[k] === 'string');
+  if (condFlags.length > 1) throw new UsageError(`use only one of ${condFlags.map((k) => `--${k}`).join(', ')}`);
+  if (typeof v['condition'] === 'string') rules.condition = parseCondition(v['condition'], family);
+  if (typeof v['count'] === 'string') {
+    if (!/^\d+$/.test(v['count'])) throw new UsageError(`--count must be a whole number (got ${JSON.stringify(v['count'])})`);
+    rules.condition = { template: 'count', n: Number(v['count']), ...(family ? { family } : {}) };
+  }
   if (typeof v['condition-raw'] === 'string') rules.condition = { template: 'raw', expr: v['condition-raw'] };
+  if (family && !(rules.condition && (rules.condition.template === 'n_of' || rules.condition.template === 'count'))) {
+    throw new UsageError('--family needs --condition N or --count N');
+  }
+  if (v['pe'] || typeof v['max-filesize'] === 'string') {
+    const gates = { ...(rules.gates ?? {}) };
+    if (v['pe']) gates.pe = true;
+    const fs = v['max-filesize'] as string | undefined;
+    if (fs !== undefined) {
+      if (!FILESIZE_RE.test(fs)) throw new UsageError(`--max-filesize must be bytes or a size like 5MB / 512KB (got ${JSON.stringify(fs)})`);
+      gates.filesize = /^\d+$/.test(fs) ? Number(fs) : fs;
+    }
+    rules.gates = gates;
+  }
   if (arr('tag').length) rules.tags = [...(rules.tags ?? []), ...arr('tag')];
   for (const kv of arr('meta')) {
     const i = kv.indexOf('=');
@@ -220,6 +259,10 @@ async function cmdGen(argv: string[]): Promise<number> {
       name: { type: 'string' },
       condition: { type: 'string' },
       'condition-raw': { type: 'string' },
+      count: { type: 'string' },
+      family: { type: 'string' },
+      pe: { type: 'boolean' },
+      'max-filesize': { type: 'string' },
       author: { type: 'string' },
       description: { type: 'string' },
       date: { type: 'string' },

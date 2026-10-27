@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSFORMS, build, exitCode, latin1, report, validate } from '../src/index.ts';
-import type { BytesTransform } from '../src/index.ts';
-import { DATE, errors, gen, scanMatches, wasmScanner, wasmValidator } from './helpers.ts';
+import { TRANSFORMS, build, concat, conditionText, exitCode, latin1, report, validate } from '../src/index.ts';
+import type { BytesTransform, Diagnostic } from '../src/index.ts';
+import { DATE, assertCompiles, errors, gen, scanMatches, wasmScanner, wasmValidator } from './helpers.ts';
 
 const AWKWARD_INPUTS = [
   'VirtualAlloc',
@@ -190,6 +190,89 @@ describe('inputs', () => {
   it('hex inputs and utf16 encodings', async () => {
     const r = await gen({ inputs: [{ hex: '4d 5a 90 00' }, { value: 'AB', encoding: 'utf16be', name: 'ab16' }], pipelines: ['reverse'] });
     assert.deepEqual(r.patterns.map((p) => p.bytesHex), ['00905a4d', '42004100']);
+  });
+});
+
+describe('condition templates, gates and per-family grouping', () => {
+  const MIXED = ['reverse', 'flipflop', 'hex', 'decimal', 'nocase'];
+  const combined = async (condition: unknown, gates?: unknown) =>
+    gen({ inputs: ['VirtualAlloc'], pipelines: MIXED, rules: { grouping: 'combined', condition, ...(gates ? { gates } : {}), date: DATE } });
+
+  it('per-family grouping makes one rule per transform family', async () => {
+    const r = await gen({ inputs: ['VirtualAlloc', 'kernel32.dll'], pipelines: MIXED, rules: { grouping: 'per-family', date: DATE } });
+    assert.deepEqual(r.rules.map((x) => x.name), ['cerebro_rearrange', 'cerebro_encoding', 'cerebro_modifier']);
+    assert.equal(r.rules[0]!.patterns.length, 4);
+    assert.ok(r.patterns.every((p) => r.rules.find((x) => x.name === p.rule)!.name === `cerebro_${p.family}`));
+  });
+
+  it('n_of over one family is an explicit list; the whole rule is `them`', async () => {
+    const fam = await combined({ template: 'n_of', n: 1, family: 'encoding' });
+    assert.equal(fam.rules[0]!.condition, '1 of ($VirtualAlloc_hex, $VirtualAlloc_decimal)');
+    // The other families stay in the rule as $_ context patterns (YARA-X rejects unused patterns otherwise).
+    assert.deepEqual(fam.rules[0]!.patterns, ['$_VirtualAlloc_reverse', '$_VirtualAlloc_flipflop', '$VirtualAlloc_hex', '$VirtualAlloc_decimal', '$_VirtualAlloc_nocase']);
+    assert.equal(fam.validation?.selfTest?.failed.length, 0);
+    assert.equal((await combined({ template: 'n_of', n: 2 })).rules[0]!.condition, '2 of them');
+  });
+
+  it('count sums match counts', async () => {
+    const r = await combined({ template: 'count', n: 2, family: 'rearrange' });
+    assert.equal(r.rules[0]!.condition, '(#VirtualAlloc_reverse + #VirtualAlloc_flipflop) > 2');
+    const rev = latin1('collAlautriV');
+    const hits = (n: number) => scanMatches(r.source, concat(...Array.from({ length: n }, () => concat(rev, latin1('..')))));
+    assert.equal(hits(2).length, 0);
+    assert.ok(hits(3).length > 0);
+  });
+
+  it('each_family requires every family present', async () => {
+    const r = await combined({ template: 'each_family' });
+    assert.equal(
+      r.rules[0]!.condition,
+      '(1 of ($VirtualAlloc_nocase)) and (1 of ($VirtualAlloc_reverse, $VirtualAlloc_flipflop)) and (1 of ($VirtualAlloc_hex, $VirtualAlloc_decimal))',
+    );
+    assert.equal(scanMatches(r.source, latin1('collAlautriV 5669727475616c416c6c6f63')).length, 0);
+    assert.ok(scanMatches(r.source, latin1('collAlautriV 5669727475616c416c6c6f63 virtualalloc')).length > 0);
+    // n larger than a family: warned, and YARA-X agrees it can never match.
+    const w = await validate(await build({ version: 1, inputs: ['VirtualAlloc'], pipelines: MIXED, rules: { grouping: 'combined', condition: { template: 'each_family', n: 2 }, date: DATE } }), { validator: wasmValidator });
+    assert.ok(w.diagnostics.some((d) => d.code === 'rule/condition' && /nocase|modifier/.test(d.message)));
+  });
+
+  it('gates are ANDed in front of every template', async () => {
+    const r = await combined({ template: 'any' }, { pe: true, filesize: '1KB' });
+    assert.equal(r.rules[0]!.condition, 'uint16(0) == 0x5a4d and filesize < 1KB and (any of them)');
+    const body = latin1('xxVirtualAllocxx');
+    assert.equal(scanMatches(r.source, body).length, 0, 'not a PE');
+    assert.ok(scanMatches(r.source, concat(latin1('MZ'), body)).length > 0);
+    assert.equal(scanMatches(r.source, concat(latin1('MZ'), body, new Uint8Array(2048))).length, 0, 'too big');
+    const raw = await combined({ template: 'raw', expr: '#VirtualAlloc_reverse > 1 or 2 of them' }, { filesize: 4096 });
+    assert.equal(raw.rules[0]!.condition, 'filesize < 4096 and (#VirtualAlloc_reverse > 1 or 2 of them)');
+    const counted = await combined({ template: 'count', n: 0, family: 'encoding' }, { pe: true });
+    assert.equal(counted.rules[0]!.condition, 'uint16(0) == 0x5a4d and ((#VirtualAlloc_hex + #VirtualAlloc_decimal) > 0)');
+  });
+
+  it('a template the rule cannot satisfy is an error and the rule is skipped', async () => {
+    const r = await build({ version: 1, inputs: ['VirtualAlloc'], pipelines: ['reverse'], rules: { condition: { template: 'n_of', n: 1, family: 'encoding' }, date: DATE } });
+    assert.equal(r.rules.length, 0);
+    assert.ok(errors(r).some((d) => d.code === 'rule/condition' && /no encoding patterns/.test(d.message)));
+    assert.equal(exitCode(r), 2);
+    const adj = await build({ version: 1, inputs: ['VirtualAlloc'], pipelines: ['reverse'], rules: { condition: { template: 'adjacent' }, date: DATE } });
+    assert.ok(errors(adj).some((d) => d.code === 'rule/condition' && /anchor and follower/.test(d.message)));
+  });
+
+  it('adjacent: an anchor followed by a follower at a fixed distance', () => {
+    const diags: Diagnostic[] = [];
+    const pats = [
+      { id: '$a1', family: 'code' as const, role: 'anchor' as const },
+      { id: '$a2', family: 'code' as const, role: 'anchor' as const },
+      { id: '$f1', family: 'code' as const, role: 'follow' as const },
+    ];
+    const res = conditionText({ template: 'adjacent' }, undefined, [...pats, { id: '$x', family: 'code' as const }], 't', diags)!;
+    assert.deepEqual(res.unused, ['$x']);
+    const cond = res.text;
+    assert.equal(cond, 'for any of ($a1, $a2) : ( any of ($f1) at @ + 8 )');
+    const src = `rule t {\n  strings:\n    $a1 = "abcdefgh"\n    $a2 = "ijklmnop"\n    $f1 = "qrstuvwx"\n  condition:\n    ${cond}\n}\n`;
+    assertCompiles(src);
+    assert.ok(scanMatches(src, latin1('--ijklmnopqrstuvwx--')).length > 0);
+    assert.equal(scanMatches(src, latin1('--ijklmnop-qrstuvwx--')).length, 0);
   });
 });
 
