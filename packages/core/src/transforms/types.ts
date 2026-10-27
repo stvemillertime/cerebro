@@ -2,7 +2,9 @@ import type { Modifier, Pattern } from '../ir.ts';
 
 export type Tier = 0 | 1 | 2 | 3 | 4 | 5;
 
-export type Family = 'modifier' | 'rearrange' | 'substitute' | 'arith' | 'case' | 'encoding' | 'code' | 'hash' | 'custom';
+export const FAMILIES = ['modifier', 'rearrange', 'substitute', 'arith', 'case', 'encoding', 'code', 'hash', 'custom'] as const;
+
+export type Family = (typeof FAMILIES)[number];
 
 export type ParamValue = number | string | boolean | { min: number; max: number };
 
@@ -36,6 +38,8 @@ interface TransformBase {
   description: string;
   refs: string[];
   credits?: string[];
+  /** One Stairwell-style sentence for rule descriptions: what an analyst would see in a file. */
+  story?: string;
   params: ParamSpec[];
   /** Minimum input length in bytes. */
   minLen?: number;
@@ -55,7 +59,12 @@ export interface BytesTransform extends TransformBase {
   caseSensitive?: boolean;
   apply(input: Uint8Array, params: Params): Variant[];
   /** Inverse for round-trip tests, for a single (non-range) parameter set. */
-  decode?(output: Uint8Array, params: Params): Uint8Array;
+  decode?(output: Uint8Array, params: Params, variant?: string): Uint8Array;
+  /**
+   * `decode` recovers only the part of the input this output fully determines (offset
+   * variants of base64/base32/ascii85 trim the characters that depend on unknown neighbours).
+   */
+  partialDecode?: boolean;
 }
 
 /** A native YARA-X modifier: emitted, not expanded. Always runs after byte transforms. */
@@ -69,7 +78,11 @@ export interface EmittedPattern {
   variant?: string;
   /** Buffers that must match, for planted-sample tests when the generic planter can't derive them (hex/regex). */
   samples?: Uint8Array[];
+  /** Part this pattern plays in a multi-pattern condition (bobstack: dword anchor, byte/word follower). */
+  role?: PatternRole;
 }
+
+export type PatternRole = 'anchor' | 'follow';
 
 /** Bytes → final patterns (hex/regex code-pattern families). Terminal: only modifiers may follow. */
 export interface EmitterTransform extends TransformBase {
