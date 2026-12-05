@@ -91,9 +91,15 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 		}
 		return outs, nil
 	}
+	var ds []diag.Diagnostic
 	for _, c := range cur {
+		if pl.Family != "modifier" && string(c.bytes) == string(input) && !pl.has(ir.Wide) && !pl.has(ir.Xor) && !pl.has(ir.Base64) && !pl.has(ir.Base64Wide) {
+			// e.g. rot5 of a string with no digits: the pattern would be the string itself.
+			ds = append(ds, diag.New(diag.Info, "pipeline/unchanged", "%s leaves this input as it is, skipped", pl.Text))
+			continue
+		}
 		p := ir.Pattern{Kind: ir.Text, Value: c.bytes, Mods: pl.Mods}
 		outs = append(outs, Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Diagnostics: checkValue(p)})
 	}
-	return outs, nil
+	return outs, ds
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/stvemillertime/Cerebro-NG/internal/arch"
+	"github.com/stvemillertime/Cerebro-NG/internal/transform"
 )
 
 // Set is a named list of pipelines.
@@ -33,6 +34,54 @@ var encodings = []string{
 	"decimal", "decimal(sep=comma)", "decimal(sep=commaspace)", "octal", "octal(style=space)", "binary", "binary(sep=none)",
 	"url | nocase", "percentu | nocase", "percentu(unit=pair) | nocase", "uesc | nocase", "htmlent", "htmlent(radix=hex) | nocase",
 	"base32", "ascii85", "base58", "reverse | base64", "base64x | reverse",
+}
+
+// moreEncodings is what the encodings set adds to the short list above.
+var moreEncodings = cat([]string{
+	"base32(alphabet=hex)", "base32(alphabet=zbase32)", "base32(alphabet=crockford)",
+	"z85", "base85", "base58(alphabet=ripple)", "base58(alphabet=flickr)", "base62", "base36 | nocase", "base45", "base91",
+	"uuencode", "uuencode(zero=space)", "qp(mode=all) | nocase",
+	"utf7", "utf16be | base64", "utf32le", "utf32be", "ebcdic", "ebcdic(cp=500)",
+	"bcd", "nibbles", "nibbles(order=lo)", "nibbles(base=97) | nocase", "nibbles(base=97,order=lo) | nocase",
+	"binary(bits=lsb)", "binary(sep=none,bits=lsb)", "nibswap | hex | nocase",
+	// Layered: one encoding inside another.
+	"base64x | base64", "hex | base64", "base64x | hex | nocase", "utf16le | base64x | base64",
+}, alphabets())
+
+// alphabets lists base64 under every named alphabet: as the YARA-X modifier where it
+// accepts the alphabet (one pattern), written out per alignment where it does not.
+func alphabets() []string {
+	var out []string
+	for _, a := range transform.Base64Alphabets() {
+		switch {
+		case a.Name == "uu": // the uuencode step above
+		case transform.ModifierAlphabet(a.Chars):
+			out = append(out, "base64(alphabet="+a.Name+")")
+		default:
+			out = append(out, "base64x(alphabet="+a.Name+")")
+		}
+	}
+	return out
+}
+
+// unkeyed are the classical ciphers and decoding schemes that need no key.
+var unkeyed = []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "xorprev"}
+
+// decoded is the key-range family: every key of each byte-wise scheme. Where YARA-X's
+// xor modifier can carry one of two keys it does, so add-then-xor is 255 patterns, not 65,000.
+var decoded = []string{
+	"add(1-255) | xor(0-255)", "xorb(1-255) | add(1-4)", "xorb(1-255) | sub(1-4)",
+	"xorinc(0-255)", "xordec(0-255)", "xorinc(0) | xor", "addinc(0-255)", "subinc(0-255)",
+	"xorprev", "xorchain(0-255)",
+	"neg | xor(0-255)", "bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
+}
+
+func ciphers() []string {
+	out := cat(substitute, []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "railfence(2-5)"})
+	for _, a := range []int{3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25} { // a=1 is caesar, above
+		out = append(out, fmt.Sprintf("affine(%d,0-25)", a))
+	}
+	return out
 }
 
 var script = []string{
@@ -142,12 +191,14 @@ func cat(lists ...[]string) []string {
 }
 
 var all = []Set{
-	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm.",
-		cat(modifiers, rearrange, substitute, arith, encodings, script, stackMain)},
+	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm.",
+		cat(modifiers, rearrange, substitute, unkeyed, arith, encodings, script, stackMain)},
 	{"modifiers", "Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each.", modifiers},
 	{"rearrange", "The same bytes in a different order.", rearrange},
 	{"substitute", "Letter-substitution ciphers.", substitute},
-	{"encodings", "Text encodings: hex, decimal, octal, binary, URL and escape forms, base-N.", encodings},
+	{"encodings", "Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings.", cat(encodings, moreEncodings)},
+	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
+	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 3,600 patterns per input: raise --max-patterns. A known multi-byte key goes in -t as xorkey(key).", decoded},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
 	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
 	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},

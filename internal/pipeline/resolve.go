@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/stvemillertime/Cerebro-NG/internal/diag"
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
 	"github.com/stvemillertime/Cerebro-NG/internal/transform"
 )
@@ -26,8 +27,9 @@ type Pipeline struct {
 	Mods   []ir.Modifier
 	Text   string
 	Ident  string
-	Family string // family of the last non-modifier step, or "modifier"
-	Arch   string // processor architecture of the code-pattern step, if there is one
+	Family string            // family of the last non-modifier step, or "modifier"
+	Arch   string            // processor architecture of the code-pattern step, if there is one
+	Hints  []diag.Diagnostic // lint: a YARA-X modifier would do the same in fewer patterns
 }
 
 // ShortHash is the 4-hex-digit FNV-1a tag used to keep identifiers unique.
@@ -240,7 +242,7 @@ func Resolve(text string) (*Pipeline, error) {
 	if !pl.hasEmitter() {
 		for i := len(pl.Steps) - 1; i >= 0; i-- {
 			if st := pl.Steps[i]; st.T.Kind == transform.Bytes {
-				if st.T.StepOnly {
+				if st.T.StepOnly && !pl.has(ir.Wide) && !pl.has(ir.Base64) && !pl.has(ir.Base64Wide) {
 					return nil, fmt.Errorf("%s as the last step, or followed only by steps that move or invert bytes, only reproduces YARA-X's xor modifier, which costs one pattern for every key: use xor(k) instead, or follow %s with an encoding or a code-pattern step", st.Text, st.T.ID)
 				}
 				if st.T.KeepsXor {
@@ -249,6 +251,7 @@ func Resolve(text string) (*Pipeline, error) {
 				break
 			}
 		}
+		pl.Hints = pl.lint()
 		for _, d := range checkModifiers(ir.Text, pl.Mods, pl.caseSensitiveStep()) {
 			if d.Severity == "error" {
 				return nil, fmt.Errorf("%s", d.Message)
@@ -256,6 +259,50 @@ func Resolve(text string) (*Pipeline, error) {
 		}
 	}
 	return pl, nil
+}
+
+func (pl *Pipeline) has(kind string) bool {
+	for _, m := range pl.Mods {
+		if m.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// lint reports a pipeline whose last byte step only does what a YARA-X modifier does.
+// The pipeline still works; the modifier is cheaper or covers more.
+func (pl *Pipeline) lint() []diag.Diagnostic {
+	var last *Step
+	for i := range pl.Steps {
+		if pl.Steps[i].T.Kind == transform.Bytes {
+			last = &pl.Steps[i]
+		}
+	}
+	if last == nil {
+		return nil
+	}
+	hint := func(format string, args ...any) []diag.Diagnostic {
+		d := diag.New(diag.Warning, "lint/modifier", format, args...)
+		d.Pipeline = pl.Text
+		return []diag.Diagnostic{d}
+	}
+	encoded := pl.has(ir.Base64) || pl.has(ir.Base64Wide)
+	switch last.T.ID {
+	case "utf16le":
+		if !pl.has(ir.Wide) && !pl.has(ir.Fullword) {
+			return hint("%s as the last step does what the wide modifier does; with wide, YARA-X can also match the ascii form in the same pattern (ascii | wide)", last.Text)
+		}
+	case "not":
+		if !encoded && !pl.has(ir.Wide) && !pl.has(ir.Xor) {
+			return hint("not as the last step is XOR with 0xff: the modifier xor(0xff) does the same, and xor(1-255) covers every key in one pattern")
+		}
+	case "base64x":
+		if a := transform.ResolveAlphabet(last.Params.Str("alphabet")); last.Params.Str("mode") == "offsets" && transform.ModifierAlphabet(a) && len(pl.Mods) == 0 {
+			return hint("%s as the last step writes one pattern per alignment; the base64 modifier covers all three alignments in one pattern", last.Text)
+		}
+	}
+	return nil
 }
 
 func (pl *Pipeline) hasEmitter() bool {
@@ -268,10 +315,16 @@ func (pl *Pipeline) hasEmitter() bool {
 }
 
 func (pl *Pipeline) caseSensitiveStep() string {
+	id := ""
 	for _, s := range pl.Steps {
-		if s.T.Kind == transform.Bytes && s.T.CaseSensitive {
-			return s.T.ID
+		if s.T.Kind != transform.Bytes {
+			continue
+		}
+		if s.T.CaseSensitive {
+			id = s.T.ID
+		} else if s.T.Rewrites {
+			id = "" // hex digits of case-sensitive bytes are not themselves case-sensitive
 		}
 	}
-	return ""
+	return id
 }

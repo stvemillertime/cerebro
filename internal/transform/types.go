@@ -110,6 +110,7 @@ type Transform struct {
 	MinLen        int
 	Align         string
 	CaseSensitive bool                 // output must not be combined with nocase
+	Rewrites      bool                 // writes every byte out as fresh text (hex digits, numbers), so the case of what went in no longer matters
 	Arch          string               // processor architecture of an emitter's patterns; --arch filters on it
 	StepOnly      bool                 // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
 	KeepsXor      bool                 // moves or inverts bytes: a byte XOR before this step is the same XOR after it

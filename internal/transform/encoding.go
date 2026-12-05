@@ -2,6 +2,7 @@ package transform
 
 import (
 	"fmt"
+	"math/bits"
 	"strconv"
 	"strings"
 )
@@ -67,10 +68,15 @@ func init() {
 				return one(each(in, "", func(b byte) string { return fmt.Sprintf(`\%03o`, b) }))
 			}}),
 		enc(&Transform{ID: "binary", Label: "binary text", Desc: "Each byte as eight binary digits.",
-			Params:   []ParamSpec{enum("sep", "Separator between bytes", "space", "space", "none")},
-			Examples: []Example{{"binary", "Hi", "01001000 01101001"}, {"binary(sep=none)", "Hi", "0100100001101001"}},
+			Params:   []ParamSpec{enum("sep", "Separator between bytes", "space", "space", "none"), enum("bits", "msb: highest bit first. lsb: lowest bit first", "msb", "msb", "lsb")},
+			Examples: []Example{{"binary", "Hi", "01001000 01101001"}, {"binary(sep=none)", "Hi", "0100100001101001"}, {"binary(bits=lsb)", "Hi", "00010010 10010110"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
-				return one(each(in, map[string]string{"space": " ", "none": ""}[p.Str("sep")], func(b byte) string { return fmt.Sprintf("%08b", b) }))
+				return one(each(in, map[string]string{"space": " ", "none": ""}[p.Str("sep")], func(b byte) string {
+					if p.Str("bits") == "lsb" {
+						b = bits.Reverse8(b)
+					}
+					return fmt.Sprintf("%08b", b)
+				}))
 			}}),
 		enc(&Transform{ID: "bytearray", Label: "byte-array initialiser", Desc: "The body of a byte-array literal: 0x6b, 0x65 or 107, 101.",
 			Params: []ParamSpec{enum("radix", "hex (0x48) or dec (72)", "hex", "hex", "dec"),

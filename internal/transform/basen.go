@@ -2,7 +2,6 @@ package transform
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
 )
@@ -48,19 +47,27 @@ func bitWhole(in []byte, bits, groupChars int, alphabet string) []byte {
 	return s
 }
 
-func a85Whole(in []byte) []byte {
+const (
+	a85Std = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstu"
+	a85Z   = digits + lower + upper + ".-:+=^!/*?&<>()[]{}@%$#"
+	a85RFC = digits + upper + lower + "!#$%&()*+-;<=>?@^_`{|}~"
+)
+
+// a85Whole encodes 4-byte groups as 5 characters; zero says whether an all-zero group
+// is shortened to "z", as Ascii85 does.
+func a85Whole(in []byte, alphabet string, zero bool) []byte {
 	var out []byte
 	for i := 0; i < len(in); i += 4 {
 		var g [4]byte
 		n := copy(g[:], in[i:])
 		v := uint32(g[0])<<24 | uint32(g[1])<<16 | uint32(g[2])<<8 | uint32(g[3])
-		if n == 4 && v == 0 {
+		if zero && n == 4 && v == 0 {
 			out = append(out, 'z')
 			continue
 		}
 		var c [5]byte
 		for j := 4; j >= 0; j-- {
-			c[j] = byte(33 + v%85)
+			c[j] = alphabet[v%85]
 			v /= 85
 		}
 		out = append(out, c[:n+1]...)
@@ -97,6 +104,28 @@ func baseX(in []byte, alphabet string) []byte {
 	return out
 }
 
+func a85(in []byte, p Params, alphabet string, zero bool) []Variant {
+	if p.Str("mode") == "whole" {
+		return []Variant{{Bytes: a85Whole(in, alphabet, zero)}}
+	}
+	var out []Variant
+	for o := 0; o < 4; o++ {
+		start := (4 - o) % 4
+		if n := (len(in) - start) / 4 * 4; start <= len(in) && n > 0 {
+			out = append(out, Variant{Bytes: a85Whole(in[start:start+n], alphabet, zero), Name: fmt.Sprintf("o%d", o)})
+		}
+	}
+	return out
+}
+
+var base32Alphabets = map[string]string{
+	"rfc4648": upper + "234567", "hex": digits + "ABCDEFGHIJKLMNOPQRSTUV", "zbase32": "ybndrfg8ejkmcpqxot1uwisza345h769", "crockford": digits + "ABCDEFGHJKMNPQRSTVWXYZ",
+}
+
+var base58Alphabets = map[string]string{
+	"bitcoin": b58Bitcoin, "ripple": "rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz", "flickr": "123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ",
+}
+
 func init() {
 	bn := func(t *Transform) *Transform { t.Family, t.Kind, t.CaseSensitive = "basen", Bytes, true; return t }
 	mode := func(n int) ParamSpec {
@@ -105,45 +134,55 @@ func init() {
 	register(
 		bn(&Transform{ID: "base64x", Label: "base64 written out (3 offsets)",
 			Desc:     "Base64 as explicit text: one pattern per alignment, trimmed to the characters the value fully determines. Use it when another step must follow; otherwise prefer the base64 modifier.",
-			Params:   []ParamSpec{mode(3), {Name: "alphabet", Type: "string", Desc: "Custom 64-character alphabet (default: standard)", Default: ir.StdBase64}},
-			Examples: []Example{{"base64x", "VirtualAlloc", "VmlydHVhbEFsbG9j"}, {"base64x(mode=whole)", "Hi", "SGk="}},
+			Params:   []ParamSpec{mode(3), func() ParamSpec { a := alphabetParam(); a.Default = ir.StdBase64; return a }()},
+			Refs:     []string{refRFC4648 + "#section-4"},
+			Examples: []Example{{"base64x", "VirtualAlloc", "VmlydHVhbEFsbG9j"}, {"base64x(mode=whole)", "Hi", "SGk="}, {"base64x(alphabet=binhex)", "VirtualAlloc", "9QPbG(9KE%&XE'pM"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
-				a := p.Str("alphabet")
-				if len(a) != 64 || strings.ContainsFunc(a, func(r rune) bool { return strings.Count(a, string(r)) != 1 }) {
-					return nil, fmt.Errorf("alphabet must be 64 distinct characters")
+				a := ResolveAlphabet(p.Str("alphabet"))
+				if err := checkAlphabet(a); err != nil {
+					return nil, err
 				}
 				if p.Str("mode") == "whole" {
 					return one(bitWhole(in, 6, 4, a))
 				}
 				return bitOffsets(in, 6, 3, a), nil
 			}}),
-		bn(&Transform{ID: "base32", Label: "base32 (RFC 4648, 5 offsets)", Desc: "Base32 text, one pattern per alignment.", Params: []ParamSpec{mode(5)},
-			Examples: []Example{{"base32", "VirtualAlloc", "KZUXE5DVMFWEC3DMN5R"}, {"base32(mode=whole)", "Hi", "JBUQ===="}},
+		bn(&Transform{ID: "base32", Label: "base32 (RFC 4648, 5 offsets)", Desc: "Base32 text, one pattern per alignment. alphabet: rfc4648 (A-Z2-7), hex (RFC 4648 base32hex, 0-9A-V), zbase32, crockford. Only rfc4648 and hex are padded with = in whole mode.",
+			Refs:   []string{refRFC4648 + "#section-6", "https://philzimmermann.com/docs/human-oriented-base-32-encoding.txt", "https://www.crockford.com/base32.html"},
+			Params: []ParamSpec{mode(5), enum("alphabet", "Which 32 characters", "rfc4648", "rfc4648", "hex", "zbase32", "crockford")},
+			Examples: []Example{{"base32", "VirtualAlloc", "KZUXE5DVMFWEC3DMN5R"}, {"base32(mode=whole)", "Hi", "JBUQ===="}, {"base32(mode=whole,alphabet=hex)", "Hi", "91KG===="},
+				{"base32(alphabet=zbase32)", "VirtualAlloc", "k3wzr7dicfsrn5dcp7t"}, {"base32(alphabet=crockford)", "VirtualAlloc", "ASMQ4X3NC5P42V3CDXH"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
-				const a = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+				a := base32Alphabets[p.Str("alphabet")]
 				if p.Str("mode") == "whole" {
+					if s := p.Str("alphabet"); s == "zbase32" || s == "crockford" {
+						return one(bitChars(in, 5, a, 0, (8*len(in)+4)/5))
+					}
 					return one(bitWhole(in, 5, 8, a))
 				}
 				return bitOffsets(in, 5, 5, a), nil
 			}}),
-		bn(&Transform{ID: "ascii85", Label: "Ascii85 (4 offsets)", Desc: "Ascii85 text without <~ ~> delimiters, one pattern per alignment; only whole 4-byte groups are kept.", Params: []ParamSpec{mode(4)},
+		bn(&Transform{ID: "ascii85", Label: "Ascii85 (4 offsets)", Refs: []string{"https://en.wikipedia.org/wiki/Ascii85"}, Desc: "Ascii85 text without <~ ~> delimiters, one pattern per alignment; only whole 4-byte groups are kept.", Params: []ParamSpec{mode(4)},
 			Examples: []Example{{"ascii85", "VirtualAlloc", `<bZSrF^])PCi"$"`}, {"ascii85(mode=whole)", "Hi", "88/"}, {"ascii85(mode=whole)", "\x00\x00\x00\x00ab", "z@:B"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
-				if p.Str("mode") == "whole" {
-					return one(a85Whole(in))
-				}
-				var out []Variant
-				for o := 0; o < 4; o++ {
-					start := (4 - o) % 4
-					if n := (len(in) - start) / 4 * 4; start <= len(in) && n > 0 {
-						out = append(out, Variant{Bytes: a85Whole(in[start : start+n]), Name: fmt.Sprintf("o%d", o)})
-					}
-				}
-				return out, nil
+				return a85(in, p, a85Std, true), nil
 			}}),
-		bn(&Transform{ID: "base58", Label: "base58 (Bitcoin alphabet)", Align: AlignStart,
-			Desc:     "Base58 of the whole value. Base58 has no fixed alignment, so this only matches when the string is the entire encoded value.",
-			Examples: []Example{{"base58", "Hi", "6Wc"}, {"base58", "hello world", "StV1DL6CwTryKyV"}, {"base58", "\x00\x00Hi", "116Wc"}},
-			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(baseX(in, b58Bitcoin)) }}),
+		bn(&Transform{ID: "z85", Label: "Z85 (4 offsets)", Refs: []string{"https://rfc.zeromq.org/spec/32/"}, Params: []ParamSpec{mode(4)},
+			Desc:     "ZeroMQ's base85: the Ascii85 arithmetic with an alphabet that is safe in source code. One pattern per alignment; only whole 4-byte groups are kept.",
+			Examples: []Example{{"z85(mode=whole)", "\x86\x4f\xd2\x6f\xb5\x59\xf7\x5b", "HelloWorld"}},
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return a85(in, p, a85Z, false), nil }}),
+		bn(&Transform{ID: "base85", Label: "base85 (RFC 1924 alphabet, 4 offsets)", Refs: []string{"https://www.rfc-editor.org/rfc/rfc1924", "https://docs.python.org/3/library/base64.html#base64.b85encode"}, Params: []ParamSpec{mode(4)},
+			Desc:     "The base85 of git binary patches and Python's b85encode: the Ascii85 arithmetic with the RFC 1924 alphabet. One pattern per alignment; only whole 4-byte groups are kept.",
+			Examples: []Example{{"base85", "VirtualAlloc", "R%vo{bzy8lY;131"}, {"base85(mode=whole)", "Hi", "NNE"}},
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return a85(in, p, a85RFC, false), nil }}),
+		bn(&Transform{ID: "base58", Label: "base58", Align: AlignStart,
+			Desc:   "Base58 of the whole value, read as one big number. It has no fixed alignment, so this only matches when the string is the entire encoded value. alphabet: bitcoin, ripple or flickr.",
+			Refs:   []string{"https://datatracker.ietf.org/doc/html/draft-msporny-base58-03", "https://github.com/gchq/CyberChef/blob/master/src/core/lib/Base58.mjs", "https://www.flickr.com/services/api/misc.urls.html"},
+			Params: []ParamSpec{enum("alphabet", "Which 58 characters", "bitcoin", "bitcoin", "ripple", "flickr")},
+			Examples: []Example{{"base58", "Hi", "6Wc"}, {"base58", "hello world", "StV1DL6CwTryKyV"}, {"base58", "\x00\x00Hi", "116Wc"},
+				{"base58(alphabet=ripple)", "hello world", "StVrDLaUATiyKyV"}, {"base58(alphabet=flickr)", "hello world", "rTu1dk6cWsRYjYu"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				return one(baseX(in, base58Alphabets[p.Str("alphabet")]))
+			}}),
 	)
 }

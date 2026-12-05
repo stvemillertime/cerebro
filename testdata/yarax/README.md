@@ -40,5 +40,14 @@ go unmatched, 82 (4073 bytes) match. Only a long string with wide gaps gets ther
 skips an input whose shortest code would be longer than that, and does not plant a
 self-test sample longer than that.
 
+## The alphabet of the base64 modifier
+
+YARA-X 1.25.0 takes no escape sequences in the alphabet of `base64("…")` and `base64wide("…")`
+("escape sequences are not allowed in this string"), so an alphabet cannot contain `"` or
+`\`. It also refuses `=` ("reserved byte: 0x3d"). That rules out the uuencode and BinHex
+alphabets and the shuffled ones that use `=` as a digit (Atom128, Megan35, Zong22, Hazz15).
+For those Cerebro refuses the modifier and points at the step `base64x(alphabet=…)`, which
+writes the three alignments out as three text patterns.
+
 Rerun `python3 jumps.py` when YARA-X is upgraded. If every line reads n/n the workaround
 can be removed.

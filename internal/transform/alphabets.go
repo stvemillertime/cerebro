@@ -1,0 +1,102 @@
+package transform
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+)
+
+// Alphabet is a named base64 alphabet: the 64 characters that stand for the values 0-63.
+type Alphabet struct {
+	Name  string `json:"name"`
+	Chars string `json:"alphabet"`
+	Desc  string `json:"description"`
+	Ref   string `json:"reference"`
+}
+
+const (
+	upper  = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	lower  = "abcdefghijklmnopqrstuvwxyz"
+	digits = "0123456789"
+
+	refRFC4648   = "https://www.rfc-editor.org/rfc/rfc4648"
+	refCyberChef = "https://github.com/gchq/CyberChef/blob/master/src/core/lib/Base64.mjs"
+)
+
+// base64Alphabets is the table of named alphabets. The alphabets credited to CyberChef
+// are the ones its Base64 operations offer; where CyberChef's entry has a 65th character
+// (the padding), it is left off.
+var base64Alphabets = []Alphabet{
+	{"urlsafe", upper + lower + digits + "-_", "URL- and filename-safe base64 (RFC 4648 section 5), as in JWTs and most web APIs.", refRFC4648 + "#section-5"},
+	{"filesafe", upper + lower + digits + "+-", "Standard order with - in place of /.", refCyberChef},
+	{"xml", upper + lower + digits + "_.", "Standard order ending _. (XML name tokens).", refCyberChef},
+	{"y64", upper + lower + digits + "._", "Standard order ending ._ (Yahoo's Y64).", refCyberChef},
+	{"z64", digits + lower + upper + "+/", "Digits, lowercase, uppercase.", refCyberChef},
+	{"radix64", digits + upper + lower + "+/", "Digits, uppercase, lowercase (the order CyberChef lists as Radix-64).", refCyberChef},
+	{"crypt", "./" + digits + upper + lower, "The order of Unix crypt(3) hashes and of itoa64.", "https://man.openbsd.org/crypt.3"},
+	{"bcrypt", "./" + upper + lower + digits, "The order of bcrypt hashes.", "https://www.usenix.org/legacy/events/usenix99/provos/provos_html/node7.html"},
+	{"xx", "+-" + digits + upper + lower, "The xxencode alphabet. The xxencode step adds the line format.", "https://en.wikipedia.org/wiki/Xxencoding"},
+	{"uu", "`!\"#$%&'()*+,-./" + digits + ":;<=>?@" + upper + "[\\]^_", "The uuencode alphabet, with ` for zero. The uuencode step adds the line format.", "https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html"},
+	{"binhex", "!\"#$%&'()*+,-012345689@ABCDEFGHIJKLMNPQRSTUVXYZ[`abcdefhijklmpqr", "The BinHex 4.0 alphabet.", "https://www.rfc-editor.org/rfc/rfc1741"},
+	{"rot13", "NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm" + digits + "+/", "Base64 text passed through ROT13.", refCyberChef},
+	{"atom128", "/128GhIoPQROSTeUbADfgHijKLM+n0pFWXY456xyzB7=39VaqrstJklmNuZvwcdE", "Atom128, one of the shuffled alphabets of old online encoders.", refCyberChef},
+	{"megan35", "3GHIJKLMNOPQRSTUb=cdefghijklmnopWXYZ/12+406789VaqrstuvwxyzABCDEF", "Megan35, a shuffled alphabet.", refCyberChef},
+	{"zong22", "ZKj9n+yf0wDVX1s/5YbdxSo=ILaUpPBCHg8uvNO4klm6iJGhQ7eFrWczAMEq3RTt", "Zong22, a shuffled alphabet.", refCyberChef},
+	{"hazz15", "HNO4klm6ij9n+J2hyf0gzA8uvwDEq3X1Q7ZKeFrWcVTts/MRGYbdxSo=ILaUpPBC", "Hazz15, a shuffled alphabet.", refCyberChef},
+}
+
+// Base64Alphabets returns the named base64 alphabets.
+func Base64Alphabets() []Alphabet { return base64Alphabets }
+
+// ResolveAlphabet turns a base64 alphabet parameter into its 64 characters: a name from
+// the table, or the characters themselves. Empty stays empty (the standard alphabet).
+func ResolveAlphabet(s string) string {
+	for _, a := range base64Alphabets {
+		if a.Name == s {
+			return a.Chars
+		}
+	}
+	return s
+}
+
+// ModifierAlphabet says whether YARA-X accepts the alphabet in its base64 modifier. It
+// takes no escape sequences there, so no quote or backslash, and it reserves =.
+func ModifierAlphabet(chars string) bool { return !strings.ContainsAny(chars, "\"\\=") }
+
+func alphabetNames() string {
+	names := make([]string, len(base64Alphabets))
+	for i, a := range base64Alphabets {
+		names[i] = a.Name
+	}
+	return strings.Join(names, ", ")
+}
+
+func alphabetParam() ParamSpec {
+	return ParamSpec{Name: "alphabet", Type: "string", Desc: "64 characters, or a named alphabet: " + alphabetNames() + " (default: standard; `cerebro list` gives each one's order and source)"}
+}
+
+// AlphabetRef returns the source of a named alphabet, or "" if s is not a name.
+func AlphabetRef(s string) string {
+	for _, a := range base64Alphabets {
+		if a.Name == s {
+			return a.Ref
+		}
+	}
+	return ""
+}
+
+func checkAlphabet(a string) error {
+	if len(a) != 64 || strings.ContainsFunc(a, func(r rune) bool { return r > 0x7e || r < 0x20 || strings.Count(a, string(r)) != 1 }) {
+		return fmt.Errorf("alphabet must be 64 distinct printable ASCII characters, or one of the names %s", alphabetNames())
+	}
+	return nil
+}
+
+func init() {
+	for _, a := range base64Alphabets {
+		if err := checkAlphabet(a.Chars); err != nil || a.Chars == ir.StdBase64 {
+			panic("bad base64 alphabet " + a.Name)
+		}
+	}
+}

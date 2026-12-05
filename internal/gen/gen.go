@@ -147,6 +147,7 @@ func Generate(o Options) *Result {
 		}
 		if !seenPl[pl.Text] {
 			seenPl[pl.Text] = true
+			res.Diagnostics = append(res.Diagnostics, pl.Hints...)
 			pls = append(pls, pl)
 		}
 	}
@@ -240,6 +241,9 @@ func Generate(o Options) *Result {
 				for _, s := range pl.Steps {
 					for _, r := range s.T.Refs {
 						b.refs = addUnique(b.refs, r)
+					}
+					if r := transform.AlphabetRef(s.Params.Str("alphabet")); r != "" {
+						b.refs = addUnique(b.refs, r) // a named base64 alphabet brings its own source
 					}
 				}
 			}

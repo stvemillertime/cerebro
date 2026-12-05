@@ -5,6 +5,7 @@ import (
 
 	"github.com/stvemillertime/Cerebro-NG/internal/diag"
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/Cerebro-NG/internal/transform"
 )
 
 type namedMod struct {
@@ -67,7 +68,9 @@ func checkModifiers(kind string, mods []ir.Modifier, caseSensitive string) []dia
 				seen[r] = true
 			}
 			if len(m.Alphabet) != 64 || len(seen) != 64 {
-				out = append(out, diag.New(diag.Error, "compat/alphabet", "a base64 alphabet must be 64 distinct single-byte characters"))
+				out = append(out, diag.New(diag.Error, "compat/alphabet", "a base64 alphabet must be 64 distinct single-byte characters, or a name from `cerebro describe base64`"))
+			} else if !transform.ModifierAlphabet(m.Alphabet) {
+				out = append(out, diag.New(diag.Error, "compat/alphabet", "YARA-X does not allow a quote, a backslash or = in the alphabet of its base64 modifier; use the step base64x(alphabet=…) instead, which writes the three alignments out"))
 			}
 		}
 	}

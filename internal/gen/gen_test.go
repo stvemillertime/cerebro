@@ -139,7 +139,7 @@ func TestConditionGatesBudget(t *testing.T) {
 
 func TestScore(t *testing.T) {
 	q := func(v string) string {
-		return Generate(Options{Inputs: inputs(v), Pipelines: []string{"reverse"}}).Patterns[0].Noise.Quality
+		return Generate(Options{Inputs: inputs(v), Pipelines: []string{"ascii"}}).Patterns[0].Noise.Quality
 	}
 	if q("VirtualAlloc") != "good" || q("cmdexe") != "ok" || q("abc") != "weak" || q("aaaaaaaaaaaa") != "weak" || q("windows") != "weak" {
 		t.Errorf("scores: %s %s %s %s %s", q("VirtualAlloc"), q("cmdexe"), q("abc"), q("aaaaaaaaaaaa"), q("windows"))

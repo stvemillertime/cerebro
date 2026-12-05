@@ -70,8 +70,7 @@ func TestStackEmitterErrors(t *testing.T) {
 		"stack_x86(store) | reverse":  "can't follow",        // bytes steps come first
 		"stack_x86(store) | wide":     "private",             // hex patterns take only the private modifier
 		"xorb(1-255)":                 "xor modifier",        // as a last step it only reproduces the modifier
-		"reverse | xorb(5) | wide":    "xor modifier",
-		"xorb(5) | reverse":           "xor modifier", // XOR then reverse is reverse then XOR
+		"xorb(5) | reverse":           "xor modifier",        // XOR then reverse is reverse then XOR
 		"xorb(1-9) | not | flipflop":  "xor modifier",
 		"stack_x86(callover,gap=4)":   "gap does not apply",
 		"stack_x86(store,gap=0-24)":   "too wide", // alternative addressing forms next to a wide jump: YARA-X would miss matches

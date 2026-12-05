@@ -13,6 +13,7 @@ import (
 	"github.com/stvemillertime/Cerebro-NG/internal/arch"
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
 	"github.com/stvemillertime/Cerebro-NG/internal/sets"
+	"github.com/stvemillertime/Cerebro-NG/internal/transform"
 	"github.com/stvemillertime/Cerebro-NG/internal/validate"
 )
 
@@ -200,7 +201,11 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		`base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),wide|base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),` +
 		`add(1-255)|xor,sub(250-255),ror(1-7),not|wide,utf16le|base64x,utf16le|utf16swap,swap4(tail=reverse),swap8(tail=reverse),` +
 		`hex(style=percent),hex(case=upper),xesc,bytearray,bytearray(radix=dec,sep=comma),url(mode=reserved),vbachr(fn=ChrW),pschar(spaces=true),` +
-		`base64x(mode=whole),base32(mode=whole),ascii85(mode=whole),reverse|flipflop|rot13|hex|wide`
+		`base64x(mode=whole),base32(mode=whole),ascii85(mode=whole),reverse|flipflop|rot13|hex|wide,` +
+		`xorkey(key=s3cr3t!),xorkey(key=hex:00ff10),vigenere(lemon),vigenere(key=lemon,advance=all),subst(qwertyuiopasdfghjklzxcvbnm),affine(5,8),railfence(2-16),` +
+		`xorb(1-3)|wide,xorb(1-3)|base64,xorb(250-255)|hex|nocase,xorinc(0)|wide|xor,xorchain(7)|base64(urlsafe),` +
+		`base64x(alphabet=binhex,mode=whole),base64x(alphabet=uu),z85(mode=whole),base85(mode=whole),base45(mode=whole),base91(mode=whole),base32(mode=whole,alphabet=zbase32),` +
+		`uuencode(mode=whole),xxencode,xxencode(mode=whole),qp,utf7(mode=std),nibbles(base=65),nibbles(base=240),ebcdic|hex,wide|base64(alphabet=bcrypt),base64(alphabet=xx)|wide`
 	code, out, _ := run(stdin, "gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0", "--hex", "00ff10203040", "--hex", "0000000041424344")
 	r := parse(t, out)
 	if !r.Validation.Compiled || r.Validation.SelfTest == nil {
@@ -287,6 +292,30 @@ func ruleNames(r report) string {
 		names = append(names, x.Name)
 	}
 	return strings.Join(names, " ")
+}
+
+// A named base64 alphabet is listed with its source, and a rule that uses one cites it.
+func TestNamedAlphabets(t *testing.T) {
+	_, out, _ := run("", "list")
+	_, js, _ := run("", "list", "--json")
+	for _, a := range transform.Base64Alphabets() {
+		if !strings.Contains(out, a.Chars) || !strings.Contains(out, a.Ref) || !strings.Contains(js, `"name": "`+a.Name+`"`) {
+			t.Errorf("alphabet %s missing from list", a.Name)
+		}
+	}
+	_, out, _ = run("", "gen", "-s", "VirtualAlloc", "-t", "base64(bcrypt),base64x(alphabet=binhex),base64x", "--validate", "none", "--group", "combined")
+	for _, want := range []string{"usenix99/provos", "rfc1741", `base64("./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")`, `"9QPbG(9KE%&XE'pM"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("rule lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "CyberChef") {
+		t.Error("a rule cites alphabets it does not use")
+	}
+	// The decoded set is over the default budget on purpose, and says so.
+	if code, out, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--validate", "none", "--format", "json"); code != ExitInvalid || !strings.Contains(out, "budget/exceeded") {
+		t.Errorf("decoded within default budget? exit %d", code)
+	}
 }
 
 func TestArchFlags(t *testing.T) {

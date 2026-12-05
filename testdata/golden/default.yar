@@ -28,6 +28,7 @@ rule cerebro_rearrange {
     date = "2026-10-26"
     reference = "https://stairwell.com/news/hunting-with-weak-signals/"
     reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://www.rfc-editor.org/rfc/rfc4648#section-4"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "reverse; reverse | wide; flipflop; swap4; swap8; halves; utf16be; reverse | base64; base64x | reverse"
   strings:
@@ -63,10 +64,12 @@ rule cerebro_substitute {
     date = "2026-10-26"
     reference = "https://stairwell.com/news/hunting-with-weak-signals/"
     reference = "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf"
+    reference = "https://en.wikipedia.org/wiki/Classical_cipher"
+    reference = "https://en.wikipedia.org/wiki/ROT13#Variants"
     cerebro_version = "0.1.0-dev"
-    cerebro_pipeline = "rot13; rot47; atbash; fallchill; caesar(n=1-25)"
+    cerebro_pipeline = "rot13; rot47; atbash; fallchill; caesar(n=1-25); kbshift; kbshift(dir=left); rot5; rot18"
   strings:
-    $VirtualAlloc_rot13 = "IveghnyNyybp" // VirtualAlloc | rot13 (+1 merged) [good]
+    $VirtualAlloc_rot13 = "IveghnyNyybp" // VirtualAlloc | rot13 (+2 merged) [good]
     $VirtualAlloc_rot47 = "':CEF2=p==@4" // VirtualAlloc | rot47 [good]
     $VirtualAlloc_atbash = "ErigfzoZoolx" // VirtualAlloc | atbash [good]
     $VirtualAlloc_fallchill = "VrigfzoAoolx" // VirtualAlloc | fallchill [good]
@@ -94,6 +97,8 @@ rule cerebro_substitute {
     $VirtualAlloc_caesar1_25_n17 = "SfoqrxiXiilz" // VirtualAlloc | caesar(n=1-25) [good]
     $VirtualAlloc_caesar1_25_n18 = "TgprsyjYjjma" // VirtualAlloc | caesar(n=1-25) [good]
     $VirtualAlloc_caesar1_25_n19 = "UhqstzkZkknb" // VirtualAlloc | caesar(n=1-25) [good]
+    $VirtualAlloc_kbshift = "Botyis;S;;pv" // VirtualAlloc | kbshift [good]
+    $VirtualAlloc_kbshift_left = "Cuery'k\"kkix" // VirtualAlloc | kbshift(dir=left) [good]
     $kernel32_dll_rot13 = "xreary32.qyy" // kernel32.dll | rot13 (+1 merged) [good]
     $kernel32_dll_rot47 = "<6C?6=ba]5==" // kernel32.dll | rot47 [good]
     $kernel32_dll_atbash = "pvimvo32.woo" // kernel32.dll | atbash (+1 merged) [good]
@@ -121,6 +126,24 @@ rule cerebro_substitute {
     $kernel32_dll_caesar1_25_n17 = "hbokbi32.aii" // kernel32.dll | caesar(n=1-25) [good]
     $kernel32_dll_caesar1_25_n18 = "icplcj32.bjj" // kernel32.dll | caesar(n=1-25) [good]
     $kernel32_dll_caesar1_25_n19 = "jdqmdk32.ckk" // kernel32.dll | caesar(n=1-25) [good]
+    $kernel32_dll_rot5 = "kernel87.dll" // kernel32.dll | rot5 [good]
+    $kernel32_dll_rot18 = "xreary87.qyy" // kernel32.dll | rot18 [good]
+    $kernel32_dll_kbshift = "lrtmr;43/f;;" // kernel32.dll | kbshift [good]
+    $kernel32_dll_kbshift_left = "jwebwk21,skk" // kernel32.dll | kbshift(dir=left) [good]
+  condition:
+    any of them
+}
+
+rule cerebro_decoded {
+  meta:
+    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    date = "2026-10-26"
+    reference = "https://github.com/mandiant/flare-floss"
+    cerebro_version = "0.1.0-dev"
+    cerebro_pipeline = "xorprev"
+  strings:
+    $VirtualAlloc_xorprev = "?\x1b\x06\x01\x14\r--\x00\x03\x0c" // VirtualAlloc | xorprev [good]
+    $kernel32_dll_xorprev = "\x0e\x17\x1c\x0b\t_\x01\x1cJ\x08\x00" // kernel32.dll | xorprev [good]
   condition:
     any of them
 }
@@ -237,6 +260,13 @@ rule cerebro_basen {
   meta:
     description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
+    reference = "https://www.rfc-editor.org/rfc/rfc4648#section-6"
+    reference = "https://philzimmermann.com/docs/human-oriented-base-32-encoding.txt"
+    reference = "https://www.crockford.com/base32.html"
+    reference = "https://en.wikipedia.org/wiki/Ascii85"
+    reference = "https://datatracker.ietf.org/doc/html/draft-msporny-base58-03"
+    reference = "https://github.com/gchq/CyberChef/blob/master/src/core/lib/Base58.mjs"
+    reference = "https://www.flickr.com/services/api/misc.urls.html"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "base32; ascii85; base58"
   strings:

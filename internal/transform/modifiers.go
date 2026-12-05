@@ -9,8 +9,10 @@ func plainMod(kind, desc string) *Transform {
 
 func b64Mod(kind, desc string) *Transform {
 	return &Transform{ID: kind, Family: "modifier", Kind: Modifier, Label: kind + " modifier", Desc: desc, Refs: []string{refYaraX}, MinLen: 3,
-		Params:   []ParamSpec{{Name: "alphabet", Type: "string", Desc: "Custom 64-character alphabet (default: standard)"}},
-		Modifier: func(p Params) ir.Modifier { return ir.Modifier{Kind: kind, Alphabet: p.Str("alphabet")} }}
+		Params: []ParamSpec{alphabetParam()},
+		Modifier: func(p Params) ir.Modifier {
+			return ir.Modifier{Kind: kind, Alphabet: ResolveAlphabet(p.Str("alphabet"))}
+		}}
 }
 
 func init() {
@@ -29,7 +31,7 @@ func init() {
 				}
 				return ir.Modifier{Kind: ir.Xor, Min: p.Int("key"), Max: p.Int("key")}
 			}},
-		b64Mod(ir.Base64, "Base64, done by YARA-X itself: one pattern covers all three alignments. Takes a custom alphabet."),
+		b64Mod(ir.Base64, "Base64, done by YARA-X itself: one pattern covers all three alignments. Takes a custom or named alphabet, but YARA-X allows no quote, backslash or = in it: for those (uu, binhex, atom128, megan35, zong22, hazz15) use base64x."),
 		b64Mod(ir.Base64Wide, "Base64 whose output text is UTF-16LE. Takes a custom alphabet."),
 	)
 }

@@ -679,7 +679,7 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
+		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
 		return ExitOK
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
@@ -703,6 +703,10 @@ func (e env) list(args []string) int {
 	fmt.Fprintln(e.stdout, "\nSETS (use with --set)")
 	for _, s := range sets.All() {
 		fmt.Fprintf(e.stdout, "  %-12s %3d pipelines  %s\n", s.Name, len(s.Pipelines), s.Desc)
+	}
+	fmt.Fprintln(e.stdout, "\nBASE64 ALPHABETS (use by name: base64(urlsafe), base64x(alphabet=binhex))")
+	for _, a := range transform.Base64Alphabets() {
+		fmt.Fprintf(e.stdout, "  %-10s %s\n             %s\n             %s\n", a.Name, a.Desc, a.Chars, a.Ref)
 	}
 	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")
