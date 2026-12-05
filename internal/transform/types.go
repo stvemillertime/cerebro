@@ -106,6 +106,7 @@ type Transform struct {
 	Label         string
 	Desc          string
 	Refs          []string
+	ValueRefs     map[string]string // source of one value of a parameter (an alphabet), cited only when that value is used
 	Params        []ParamSpec
 	MinLen        int
 	Align         string
@@ -148,6 +149,34 @@ func register(ts ...*Transform) {
 			Families = append(Families, t.Family)
 		}
 	}
+}
+
+// RefsFor returns the sources to cite for the transform used with the given parameters.
+func (t *Transform) RefsFor(p Params) []string {
+	out := append([]string(nil), t.Refs...)
+	for _, spec := range t.Params {
+		v := p.Str(spec.Name)
+		if r := t.ValueRefs[v]; r != "" {
+			out = append(out, r)
+		}
+		if r := AlphabetRef(v); r != "" && spec.Name == "alphabet" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// AllRefs returns every source of the transform, whatever its parameters.
+func (t *Transform) AllRefs() []string {
+	out := append([]string(nil), t.Refs...)
+	for _, spec := range t.Params {
+		for _, v := range spec.Values {
+			if r := t.ValueRefs[v]; r != "" {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }
 
 // Get returns the transform with the given id.

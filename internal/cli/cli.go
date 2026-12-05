@@ -435,7 +435,7 @@ func (e env) gen(args []string, estimateOnly bool) int {
 
 	if !jsonOut {
 		for _, d := range res.Diagnostics {
-			if d.Severity != diag.Info {
+			if d.Severity != diag.Info || len(res.Rules) == 0 { // with nothing generated, the notes say why
 				fmt.Fprintln(e.stderr, d)
 			}
 		}
@@ -640,7 +640,7 @@ type transformJSON struct {
 
 func toJSON(t *transform.Transform) transformJSON {
 	// Copy the parameters: the registry's own slice must never be modified.
-	j := transformJSON{t.ID, t.Family, t.Kind, t.Label, t.Desc, append([]transform.ParamSpec{}, t.Params...), t.MinLen, t.Align, t.Refs, t.Examples}
+	j := transformJSON{t.ID, t.Family, t.Kind, t.Label, t.Desc, append([]transform.ParamSpec{}, t.Params...), t.MinLen, t.Align, t.AllRefs(), t.Examples}
 	for i, p := range j.Params {
 		if r, ok := p.Default.(transform.Range); ok {
 			j.Params[i].Default = fmt.Sprintf("%d-%d", r.Min, r.Max)
@@ -771,10 +771,10 @@ func (e env) describe(args []string) int {
 				fmt.Fprintf(e.stdout, "  %-30s %q → %q\n", x.Step, x.Input, x.Output)
 			}
 		}
-		for _, r := range t.Refs {
+		for _, r := range t.AllRefs() {
 			fmt.Fprintf(e.stdout, "\nReference: %s", r)
 		}
-		if len(t.Refs) > 0 {
+		if len(t.AllRefs()) > 0 {
 			fmt.Fprintln(e.stdout)
 		}
 		return ExitOK

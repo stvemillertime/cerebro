@@ -65,14 +65,15 @@ func alphabets() []string {
 }
 
 // unkeyed are the classical ciphers and decoding schemes that need no key.
-var unkeyed = []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "xorprev"}
+var unkeyed = []string{"rot5", "rot18", "xorprev"}
 
-// decoded is the key-range family: every key of each byte-wise scheme. Where YARA-X's
-// xor modifier can carry one of two keys it does, so add-then-xor is 255 patterns, not 65,000.
+// decoded is the key-range family: every key of each byte-wise scheme. YARA-X's xor
+// modifier carries all it can: one of the two keys of add-then-xor, the seed of a chained
+// XOR, and the top bit of every other key (k+128 is k XOR 0x80), which halves each range.
 var decoded = []string{
-	"add(1-255) | xor(0-255)", "xorb(1-255) | add(1-4)", "xorb(1-255) | sub(1-4)",
-	"xorinc(0-255)", "xordec(0-255)", "xorinc(0) | xor", "addinc(0-255)", "subinc(0-255)",
-	"xorprev", "xorchain(0-255)",
+	"add(1-127) | xor(0-255)", "xorb(1-127) | add(1-4) | xor(0-255)", "xorb(1-127) | sub(1-4) | xor(0-255)",
+	"xorinc(0-127) | xor(0-255)", "xordec(0-127) | xor(0-255)", "addinc(0-127) | xor(0-255)", "subinc(0-127) | xor(0-255)",
+	"xorprev", "xorchain | xor(0-255)",
 	"neg | xor(0-255)", "bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
 }
 
@@ -198,7 +199,7 @@ var all = []Set{
 	{"substitute", "Letter-substitution ciphers.", substitute},
 	{"encodings", "Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings.", cat(encodings, moreEncodings)},
 	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
-	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 3,600 patterns per input: raise --max-patterns. A known multi-byte key goes in -t as xorkey(key).", decoded},
+	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 1,700 patterns per input. A known multi-byte key goes in -t as xorkey(key).", decoded},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
 	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
 	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},

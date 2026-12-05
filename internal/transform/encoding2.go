@@ -106,7 +106,7 @@ func init() {
 			Refs:     []string{"https://en.wikipedia.org/wiki/Base62"},
 			Examples: []Example{{"base62", "Hi", "4oz"}, {"base62", "hello world", "AAwf93rvy4aWQVw"}},
 			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(baseX(in, digits+upper+lower)) }}),
-		&Transform{ID: "base36", Family: "basen", Kind: Bytes, Label: "base36 (0-9a-z)", Align: AlignStart, Desc: whole("Base36") + " Add nocase to match capitals too.",
+		&Transform{ID: "base36", Family: "basen", Kind: Bytes, Rewrites: true, Label: "base36 (0-9a-z)", Align: AlignStart, Desc: whole("Base36") + " Add nocase to match capitals too.",
 			Refs:     []string{"https://en.wikipedia.org/wiki/Base36"},
 			Examples: []Example{{"base36", "Hi", "eax"}, {"base36", "hello world", "fuvrsivvnfrbjwajo"}},
 			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(baseX(in, digits+lower)) }},
@@ -149,6 +149,9 @@ func init() {
 				if p.Str("mode") == "whole" {
 					return one(uuLines(in, a))
 				}
+				if len(in) > 45 {
+					return nil, SkipError("a line holds 45 bytes, so a longer string is never on one line; skipped (mode=whole writes the lines out)")
+				}
 				return bitOffsets(in, 6, 3, a), nil
 			}})
 	}
@@ -161,7 +164,7 @@ func init() {
 	}
 	enc := func(t *Transform) *Transform { t.Family, t.Kind = "encoding", Bytes; return t }
 	register(
-		line("uuencode", "uuencode (3 offsets)", "uu", "Uuencoded text: base64's arithmetic over the characters space (or `) to _. A line holds 45 bytes; a string that runs across a line break is not matched.", true,
+		line("uuencode", "uuencode (3 offsets)", "uu", "Uuencoded text: base64's arithmetic over the characters space (or `) to _. A line holds 45 bytes: a string that runs across a line break is not matched, and one longer than 45 bytes is skipped.", true,
 			[]string{"https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html"},
 			Example{"uuencode", "VirtualAlloc", "5FER='5A;$%L;&]C"}, Example{"uuencode(mode=whole)", "Cat", "#0V%T\n"}, Example{"uuencode(mode=whole,zero=space)", "Hi", "\"2&D \n"}),
 		line("xxencode", "xxencode (3 offsets)", "xx", "Xxencoded text: uuencode with the alphabet +-0-9A-Za-z. In offsets mode this is what base64(xx) does in one pattern; use this step for whole lines or when another step follows.", false,
@@ -181,9 +184,9 @@ func init() {
 					return "=" + hx(int(b), true, 2)
 				}))
 			}}),
-		enc(&Transform{ID: "utf7", Label: "UTF-7", Refs: []string{"https://www.rfc-editor.org/rfc/rfc2152"}, CaseSensitive: true,
+		enc(&Transform{ID: "utf7", Label: "UTF-7", Align: AlignStart, Refs: []string{"https://www.rfc-editor.org/rfc/rfc2152"}, CaseSensitive: true,
 			Desc: "UTF-7. mode shifted writes the whole string as one base64 run (+AGsAZQ…), the form used to hide text from filters; it matches when the string starts a run, and the last characters, which depend on what follows, are left off. " +
-				"For a string in the middle of a run use utf16be | base64. mode std shifts only the characters UTF-7 must, so letters and digits come out unchanged.",
+				"For a string in the middle of a run use utf16be | base64. mode std leaves letters, digits, space and '(),-./:? as they are and shifts everything else, the strict reading of the RFC; some encoders leave more punctuation alone.",
 			Params:   []ParamSpec{enum("mode", "shifted or std", "shifted", "shifted", "std")},
 			Examples: []Example{{"utf7", "ker", "+AGsAZQBy"}, {"utf7", "Hi", "+AEgAa"}, {"utf7(mode=std)", "a<b+c", "a+ADw-b+-c"}, {"utf7(mode=std)", "k\xe9", "k+AOk-"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
@@ -230,7 +233,7 @@ func init() {
 				}
 				return one(out)
 			}}),
-		enc(&Transform{ID: "nibbles", Label: "one nibble per byte", NamedIdents: true, Rewrites: true,
+		enc(&Transform{ID: "nibbles", Label: "one nibble per byte", NamedIdents: true, Rewrites: true, Refs: []string{"https://en.wikipedia.org/wiki/Nibble"},
 			Desc: "Each byte split into its two halves, one per output byte, with base added to each: base 0 gives 06 0b for k, base 97 the letters a-p (gl), base 65 A-P. " +
 				"A common home-made stand-in for hex. Add nocase to match either letter case.",
 			Params: []ParamSpec{{Name: "base", Type: "int", Desc: "Added to each half, 0-240", Default: 0, Bounded: true, Min: 0, Max: 240},
@@ -247,7 +250,7 @@ func init() {
 				}
 				return one(out)
 			}}),
-		&Transform{ID: "utf32be", Family: "rearrange", Kind: Bytes, Label: "UTF-32BE as bytes", Desc: "Each byte preceded by three 00 bytes.",
+		&Transform{ID: "utf32be", Family: "rearrange", Kind: Bytes, Label: "UTF-32BE as bytes", Refs: []string{"https://www.unicode.org/faq/utf_bom.html#UTF32"}, Desc: "Each byte preceded by three 00 bytes.",
 			Examples: []Example{{"utf32be", "Hi", "\x00\x00\x00H\x00\x00\x00i"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {
 				out := make([]byte, 4*len(in))

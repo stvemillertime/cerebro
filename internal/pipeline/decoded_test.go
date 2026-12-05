@@ -55,13 +55,6 @@ func TestDecodedRoundTrips(t *testing.T) {
 			}
 			return c
 		},
-		"xorchain": func(c []byte, k int) []byte {
-			prev := byte(k)
-			for i := range c {
-				c[i], prev = c[i]^prev, c[i]
-			}
-			return c
-		},
 	}
 	for id, dec := range decoders {
 		vs := values(t, id+"(0-255)", in)
@@ -87,7 +80,7 @@ func TestDecodedRoundTrips(t *testing.T) {
 // seeded by the byte before: the 256 patterns must cover a string at any offset.
 func TestDecodedAtAnyOffset(t *testing.T) {
 	value := []byte("VirtualAllocEx")
-	for _, id := range []string{"xorinc", "xordec", "addinc", "subinc", "xorchain"} {
+	for _, id := range []string{"xorinc", "xordec", "addinc", "subinc"} {
 		for prefix := 0; prefix < 300; prefix += 37 {
 			buf := append(append(bytes.Repeat([]byte{0x5a, 0x13}, prefix)[:prefix], value...), "tail"...)
 			enc := values(t, id+"(7)", buf)[0]
@@ -208,7 +201,6 @@ func TestModifierLint(t *testing.T) {
 		"xorb(5) | base64":         "",
 		"base64x(alphabet=binhex)": "",
 		"base64x(mode=whole)":      "",
-		"base64x | wide":           "",
 		"not | wide":               "",
 		"utf16le | hex":            "",
 	} {
@@ -269,5 +261,123 @@ func TestSetsResolveCleanly(t *testing.T) {
 		if tr.Family != "modifier" && tr.Kind != transform.Emitter && tr.ID != "xorb" && len(tr.Refs) == 0 && (tr.Family == "decoded" || tr.Family == "basen") {
 			t.Errorf("%s has no reference", tr.ID)
 		}
+	}
+}
+
+// The decoded set leans on YARA-X's xor modifier: with it, half of each key range covers
+// the whole range, so the set must reach every key of every scheme and stay small.
+func TestDecodedSetCoversEveryKey(t *testing.T) {
+	in := []byte("VirtualAllocEx")
+	type pat struct {
+		v   []byte
+		xor bool
+	}
+	var pats []pat
+	for _, s := range sets.All() {
+		if s.Name != "decoded" {
+			continue
+		}
+		for _, text := range s.Pipelines {
+			pl, err := Resolve(text)
+			if err != nil {
+				t.Fatalf("%s: %v", text, err)
+			}
+			outs, _ := pl.Run(in)
+			for _, o := range outs {
+				pats = append(pats, pat{o.Pattern.Value, pl.has("xor")})
+			}
+		}
+	}
+	if len(pats) == 0 || len(pats) > 2000 {
+		t.Errorf("decoded set gives %d patterns per input, want 1-2000", len(pats))
+	}
+	covered := func(target []byte) bool {
+		for _, p := range pats {
+			if len(p.v) != len(target) {
+				continue
+			}
+			k, ok := p.v[0]^target[0], true
+			for i := range target {
+				ok = ok && p.v[i]^target[i] == k
+			}
+			if ok && (k == 0 || p.xor) {
+				return true
+			}
+		}
+		return false
+	}
+	enc := func(f func(b byte, i int) byte) []byte {
+		out := make([]byte, len(in))
+		for i, b := range in {
+			out[i] = f(b, i)
+		}
+		return out
+	}
+	for k := 0; k < 256; k++ {
+		k := byte(k)
+		chain := byte(k)
+		for name, target := range map[string][]byte{
+			"xorinc":       enc(func(b byte, i int) byte { return b ^ (k + byte(i)) }),
+			"xordec":       enc(func(b byte, i int) byte { return b ^ (k - byte(i)) }),
+			"addinc":       enc(func(b byte, i int) byte { return b + k + byte(i) }),
+			"adddec":       enc(func(b byte, i int) byte { return b + k - byte(i) }),
+			"subinc":       enc(func(b byte, i int) byte { return b - k - byte(i) }),
+			"add then xor": enc(func(b byte, i int) byte { return (b + k) ^ 0x37 }),
+			"xor then add": enc(func(b byte, i int) byte { return (b ^ k) + 3 }),
+			"xor then sub": enc(func(b byte, i int) byte { return (b ^ k) - 4 }),
+			"xor by index": enc(func(b byte, i int) byte { return b ^ byte(i) ^ k }),
+			"xorchain":     enc(func(b byte, i int) byte { chain ^= b; return chain }),
+		} {
+			if k == 0 && (name == "add then xor" || name == "xor then add" || name == "xor then sub") {
+				continue // plain xor or plain add: other sets
+			}
+			if !covered(target) {
+				t.Errorf("%s with key %d is not covered by the decoded set", name, k)
+			}
+		}
+	}
+}
+
+func TestReviewFixes(t *testing.T) {
+	if _, err := Resolve("xorchain(0-255)"); err == nil {
+		t.Error("xorchain takes no key: the seed is a constant XOR, which the xor modifier carries")
+	}
+	// A uuencoded line holds 45 bytes, so a longer string is never on one line.
+	for _, step := range []string{"uuencode", "xxencode"} {
+		pl, _ := Resolve(step)
+		outs, ds := pl.Run(bytes.Repeat([]byte("a"), 46))
+		if len(outs) != 0 || len(ds) != 1 || ds[0].Severity != "info" {
+			t.Errorf("%s of 46 bytes: %d patterns, %v", step, len(outs), ds)
+		}
+		if outs, _ := pl.Run(bytes.Repeat([]byte("a"), 45)); len(outs) != 3 {
+			t.Errorf("%s of 45 bytes: %d patterns", step, len(outs))
+		}
+	}
+	if tr, _ := transform.Get("utf7"); tr.Align != transform.AlignStart {
+		t.Error("utf7 patterns start with +, so they match only at the start of a run")
+	}
+	for _, tr := range transform.All() {
+		if tr.Family != "modifier" && tr.Kind == transform.Bytes && len(tr.Refs) == 0 {
+			switch tr.ID { // from earlier phases, sources in CREDITS.md
+			case "rot13", "rot47", "atbash", "caesar", "add", "sub", "rol", "ror", "not", "xorb", "swap4", "swap8", "halves", "utf16be", "utf16le", "utf16swap", "utf32le",
+				"xesc", "octal", "binary", "bytearray", "url", "percentu", "htmlent", "uesc", "fromcharcode", "vbachr", "pschar", "split", "caret", "backtick":
+			default:
+				t.Errorf("%s has no reference", tr.ID)
+			}
+		}
+	}
+	// Padding of a whole value follows the alphabet.
+	for step, want := range map[string]string{"base64x(mode=whole,alphabet=megan35)": "cL/5", "base64x(mode=whole,alphabet=y64)": "SGk-", "base64x(mode=whole,alphabet=urlsafe)": "SGk="} {
+		if got := string(values(t, step, []byte("Hi"))[0]); got != want {
+			t.Errorf("%s = %q, want %q", step, got, want)
+		}
+	}
+	for text, hint := range map[string]bool{"base64x | wide": true, "base64x | private": true, "base64x | fullword": false} {
+		if pl, err := Resolve(text); err != nil || (len(pl.Hints) > 0) != hint {
+			t.Errorf("%s: err %v, hints %v", text, err, pl)
+		}
+	}
+	if _, err := Resolve("base64x | base36 | nocase"); err != nil {
+		t.Errorf("base36 rewrites its input: %v", err)
 	}
 }

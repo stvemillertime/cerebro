@@ -62,7 +62,6 @@ func lettersOnly(name, s string) error {
 }
 
 func init() {
-	const refCiphers = "https://en.wikipedia.org/wiki/Classical_cipher"
 	sub := func(t *Transform) *Transform { t.Family, t.Kind = "substitute", Bytes; return t }
 	register(
 		sub(&Transform{ID: "rot5", Label: "ROT5", Desc: "Digits rotated 5 places; everything else unchanged, so a string with no digits comes out as it went in.",
@@ -127,7 +126,7 @@ func init() {
 				a := strings.ToLower(p.Str("alphabet"))
 				return one(letters(in, func(x, _ int) int { return int(a[x] - 'a') }))
 			}}),
-		sub(&Transform{ID: "kbshift", Label: "keyboard shift", Refs: []string{refCiphers}, CaseSensitive: true,
+		sub(&Transform{ID: "kbshift", Label: "keyboard shift", Refs: []string{"https://www.dcode.fr/keyboard-shift-cipher"}, CaseSensitive: true,
 			Desc:     "Each character replaced by the key next to it on a US QWERTY keyboard, as if typed with the hands one key off. The last key of a row wraps to the first. Space and control characters stay.",
 			Params:   []ParamSpec{enum("dir", "Which neighbour: right or left", "right", "right", "left")},
 			Examples: []Example{{"kbshift", "cmd.exe", "v,f/rcr"}, {"kbshift(dir=left)", "v,f/rcr", "cmd.exe"}, {"kbshift", "P=", "{`"}},

@@ -13,6 +13,7 @@ type Alphabet struct {
 	Chars string `json:"alphabet"`
 	Desc  string `json:"description"`
 	Ref   string `json:"reference"`
+	Pad   string `json:"padding,omitempty"` // padding character when it is not =
 }
 
 const (
@@ -28,22 +29,22 @@ const (
 // are the ones its Base64 operations offer; where CyberChef's entry has a 65th character
 // (the padding), it is left off.
 var base64Alphabets = []Alphabet{
-	{"urlsafe", upper + lower + digits + "-_", "URL- and filename-safe base64 (RFC 4648 section 5), as in JWTs and most web APIs.", refRFC4648 + "#section-5"},
-	{"filesafe", upper + lower + digits + "+-", "Standard order with - in place of /.", refCyberChef},
-	{"xml", upper + lower + digits + "_.", "Standard order ending _. (XML name tokens).", refCyberChef},
-	{"y64", upper + lower + digits + "._", "Standard order ending ._ (Yahoo's Y64).", refCyberChef},
-	{"z64", digits + lower + upper + "+/", "Digits, lowercase, uppercase.", refCyberChef},
-	{"radix64", digits + upper + lower + "+/", "Digits, uppercase, lowercase (the order CyberChef lists as Radix-64).", refCyberChef},
-	{"crypt", "./" + digits + upper + lower, "The order of Unix crypt(3) hashes and of itoa64.", "https://man.openbsd.org/crypt.3"},
-	{"bcrypt", "./" + upper + lower + digits, "The order of bcrypt hashes.", "https://www.usenix.org/legacy/events/usenix99/provos/provos_html/node7.html"},
-	{"xx", "+-" + digits + upper + lower, "The xxencode alphabet. The xxencode step adds the line format.", "https://en.wikipedia.org/wiki/Xxencoding"},
-	{"uu", "`!\"#$%&'()*+,-./" + digits + ":;<=>?@" + upper + "[\\]^_", "The uuencode alphabet, with ` for zero. The uuencode step adds the line format.", "https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html"},
-	{"binhex", "!\"#$%&'()*+,-012345689@ABCDEFGHIJKLMNPQRSTUVXYZ[`abcdefhijklmpqr", "The BinHex 4.0 alphabet.", "https://www.rfc-editor.org/rfc/rfc1741"},
-	{"rot13", "NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm" + digits + "+/", "Base64 text passed through ROT13.", refCyberChef},
-	{"atom128", "/128GhIoPQROSTeUbADfgHijKLM+n0pFWXY456xyzB7=39VaqrstJklmNuZvwcdE", "Atom128, one of the shuffled alphabets of old online encoders.", refCyberChef},
-	{"megan35", "3GHIJKLMNOPQRSTUb=cdefghijklmnopWXYZ/12+406789VaqrstuvwxyzABCDEF", "Megan35, a shuffled alphabet.", refCyberChef},
-	{"zong22", "ZKj9n+yf0wDVX1s/5YbdxSo=ILaUpPBCHg8uvNO4klm6iJGhQ7eFrWczAMEq3RTt", "Zong22, a shuffled alphabet.", refCyberChef},
-	{"hazz15", "HNO4klm6ij9n+J2hyf0gzA8uvwDEq3X1Q7ZKeFrWcVTts/MRGYbdxSo=ILaUpPBC", "Hazz15, a shuffled alphabet.", refCyberChef},
+	{"urlsafe", upper + lower + digits + "-_", "URL- and filename-safe base64 (RFC 4648 section 5), as in JWTs and most web APIs.", refRFC4648 + "#section-5", ""},
+	{"filesafe", upper + lower + digits + "+-", "Standard order with - in place of /.", refCyberChef, ""},
+	{"xml", upper + lower + digits + "_.", "Standard order ending _. (XML name tokens).", refCyberChef, ""},
+	{"y64", upper + lower + digits + "._", "Standard order ending ._ (Yahoo's Y64), padded with -.", refCyberChef, "-"},
+	{"z64", digits + lower + upper + "+/", "Digits, lowercase, uppercase.", refCyberChef, ""},
+	{"digit64", digits + upper + lower + "+/", "Digits, uppercase, lowercase. CyberChef lists it as Radix-64; the Radix-64 of OpenPGP is the standard alphabet.", refCyberChef, ""},
+	{"crypt", "./" + digits + upper + lower, "The characters of Unix crypt(3) hashes and of itoa64, in base64's bit order (the hashes themselves pack bits differently).", "https://man.openbsd.org/crypt.3", ""},
+	{"bcrypt", "./" + upper + lower + digits, "The order of bcrypt hashes.", "https://www.usenix.org/legacy/events/usenix99/provos/provos_html/node7.html", ""},
+	{"xx", "+-" + digits + upper + lower, "The xxencode alphabet. The xxencode step adds the line format.", "https://en.wikipedia.org/wiki/Xxencoding", ""},
+	{"uu", "`!\"#$%&'()*+,-./" + digits + ":;<=>?@" + upper + "[\\]^_", "The uuencode alphabet, with ` for zero. The uuencode step adds the line format.", "https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html", ""},
+	{"binhex", "!\"#$%&'()*+,-012345689@ABCDEFGHIJKLMNPQRSTUVXYZ[`abcdefhijklmpqr", "The BinHex 4.0 alphabet.", "https://www.rfc-editor.org/rfc/rfc1741", ""},
+	{"rot13", "NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm" + digits + "+/", "Base64 text passed through ROT13.", refCyberChef, ""},
+	{"atom128", "/128GhIoPQROSTeUbADfgHijKLM+n0pFWXY456xyzB7=39VaqrstJklmNuZvwcdE", "Atom128, one of the shuffled alphabets of old online encoders; padded with C.", refCyberChef, "C"},
+	{"megan35", "3GHIJKLMNOPQRSTUb=cdefghijklmnopWXYZ/12+406789VaqrstuvwxyzABCDEF", "Megan35, a shuffled alphabet; padded with 5.", refCyberChef, "5"},
+	{"zong22", "ZKj9n+yf0wDVX1s/5YbdxSo=ILaUpPBCHg8uvNO4klm6iJGhQ7eFrWczAMEq3RTt", "Zong22, a shuffled alphabet; padded with 2.", refCyberChef, "2"},
+	{"hazz15", "HNO4klm6ij9n+J2hyf0gzA8uvwDEq3X1Q7ZKeFrWcVTts/MRGYbdxSo=ILaUpPBC", "Hazz15, a shuffled alphabet; padded with 5.", refCyberChef, "5"},
 }
 
 // Base64Alphabets returns the named base64 alphabets.
@@ -74,6 +75,16 @@ func alphabetNames() string {
 
 func alphabetParam() ParamSpec {
 	return ParamSpec{Name: "alphabet", Type: "string", Desc: "64 characters, or a named alphabet: " + alphabetNames() + " (default: standard; `cerebro list` gives each one's order and source)"}
+}
+
+// alphabetPad returns the padding character of a base64 alphabet parameter.
+func alphabetPad(s string) byte {
+	for _, a := range base64Alphabets {
+		if a.Name == s && a.Pad != "" {
+			return a.Pad[0]
+		}
+	}
+	return '='
 }
 
 // AlphabetRef returns the source of a named alphabet, or "" if s is not a name.

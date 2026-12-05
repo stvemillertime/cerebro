@@ -298,8 +298,8 @@ func (pl *Pipeline) lint() []diag.Diagnostic {
 			return hint("not as the last step is XOR with 0xff: the modifier xor(0xff) does the same, and xor(1-255) covers every key in one pattern")
 		}
 	case "base64x":
-		if a := transform.ResolveAlphabet(last.Params.Str("alphabet")); last.Params.Str("mode") == "offsets" && transform.ModifierAlphabet(a) && len(pl.Mods) == 0 {
-			return hint("%s as the last step writes one pattern per alignment; the base64 modifier covers all three alignments in one pattern", last.Text)
+		if a := transform.ResolveAlphabet(last.Params.Str("alphabet")); last.Params.Str("mode") == "offsets" && transform.ModifierAlphabet(a) && !encoded && !pl.has(ir.Xor) && !pl.has(ir.Nocase) && !pl.has(ir.Fullword) {
+			return hint("%s as the last step writes one pattern per alignment; the base64 modifier (base64 | wide for wide text) covers all three alignments in one pattern", last.Text)
 		}
 	}
 	return nil

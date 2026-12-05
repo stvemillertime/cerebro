@@ -10,6 +10,9 @@ import (
 // Decoded strings: byte-wise schemes a decoding loop undoes at run time, after FLOSS's
 // "decoded strings". Each is here only because no YARA-X modifier can express it.
 
+// Adding 128 to a key flips the top bit of every byte, which is XOR with 0x80.
+const halfRange = "Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns."
+
 var keyRange = ParamSpec{Name: "k", Type: "range", Desc: "Starting key or range of keys, 0-255", Required: true, Bounded: true, Min: 0, Max: 255}
 
 // rolling builds a transform whose key changes with the position of the byte.
@@ -69,7 +72,7 @@ var phaseParam = enum("phase", "all: one pattern for each position of the key th
 
 func init() {
 	single := func(id, label, desc string, ex Example, f func(byte) byte) *Transform {
-		return &Transform{ID: id, Family: "arith", Kind: Bytes, Label: label, Desc: desc, CaseSensitive: true, Examples: []Example{ex},
+		return &Transform{ID: id, Family: "arith", Kind: Bytes, Label: label, Desc: desc, CaseSensitive: true, Examples: []Example{ex}, Refs: []string{refFloss},
 			Apply: func(in []byte, _ Params) ([]Variant, error) { return one(mapBytes(in, f)) }}
 	}
 	register(
@@ -80,13 +83,13 @@ func init() {
 		single("bitrev", "bits reversed", "The bits of every byte in reverse order (0x01 becomes 0x80).",
 			Example{"bitrev", "\x01k", "\x80\xd6"}, bits.Reverse8),
 
-		rolling("xorinc", "XOR with a rising key", "Byte i XORed with k+i (mod 256): the key goes up by one for each byte. A string further into the buffer just has a different k, so the full range 0-255 matches at any offset.",
+		rolling("xorinc", "XOR with a rising key", "Byte i XORed with k+i (mod 256): the key goes up by one for each byte. A string further into the buffer just has a different k, so the full range matches at any offset. "+halfRange,
 			Example{"xorinc(1)", "AAAA", "@CBE"}, func(b byte, k, i int) byte { return b ^ byte(k+i) }),
-		rolling("xordec", "XOR with a falling key", "Byte i XORed with k-i (mod 256): the key goes down by one for each byte. The full range 0-255 matches at any offset.",
+		rolling("xordec", "XOR with a falling key", "Byte i XORed with k-i (mod 256): the key goes down by one for each byte. The full range matches at any offset. "+halfRange,
 			Example{"xordec(4)", "AAAA", "EBC@"}, func(b byte, k, i int) byte { return b ^ byte(k-i) }),
-		rolling("addinc", "add a rising key", "k+i added to byte i (mod 256). The full range 0-255 matches at any offset.",
+		rolling("addinc", "add a rising key", "k+i added to byte i (mod 256). The full range matches at any offset. "+halfRange,
 			Example{"addinc(0)", "AAAA", "ABCD"}, func(b byte, k, i int) byte { return b + byte(k+i) }),
-		rolling("subinc", "subtract a rising key", "k+i subtracted from byte i (mod 256); with the full range this also covers adding a falling key. Matches at any offset.",
+		rolling("subinc", "subtract a rising key", "k+i subtracted from byte i (mod 256); with the full range this also covers adding a falling key. Matches at any offset. "+halfRange,
 			Example{"subinc(0)", "DDDD", "DCBA"}, func(b byte, k, i int) byte { return b - byte(k+i) }),
 
 		&Transform{ID: "xorprev", Family: "decoded", Kind: Bytes, Label: "XOR with the previous plain byte", MinLen: 2, CaseSensitive: true, Refs: []string{refFloss},
@@ -100,20 +103,16 @@ func init() {
 				return one(out)
 			}},
 		&Transform{ID: "xorchain", Family: "decoded", Kind: Bytes, Label: "XOR with the previous encoded byte", CaseSensitive: true, Refs: []string{refFloss},
-			Desc:     "Each byte XORed with the encoded byte before it, starting from the seed k (cipher feedback one byte wide). Inside a longer buffer the seed is whatever encoded byte comes before the string, so the full range 0-255 matches at any offset.",
-			Params:   []ParamSpec{keyRange},
-			Examples: []Example{{"xorchain(0)", "ABC", "A\x03@"}},
-			Apply: func(in []byte, p Params) ([]Variant, error) {
-				var out []Variant
-				for _, k := range p.Expand("k") {
-					b, prev := make([]byte, len(in)), byte(k.V)
-					for i, c := range in {
-						prev ^= c
-						b[i] = prev
-					}
-					out = append(out, Variant{Bytes: b, Name: k.Name})
+			Desc: "Each byte XORed with the encoded byte before it (cipher feedback one byte wide), here from a seed of zero. Any other seed, and inside a longer buffer the encoded byte before the string, " +
+				"is the same value XORed into every byte: follow with the modifier xor(0-255) to match under any seed and at any offset, in one pattern.",
+			Examples: []Example{{"xorchain", "ABC", "A\x03@"}},
+			Apply: func(in []byte, _ Params) ([]Variant, error) {
+				b, prev := make([]byte, len(in)), byte(0)
+				for i, c := range in {
+					prev ^= c
+					b[i] = prev
 				}
-				return out, nil
+				return one(b)
 			}},
 		&Transform{ID: "xorkey", Family: "decoded", Kind: Bytes, Label: "XOR with a repeating key", CaseSensitive: true, Refs: []string{refFloss},
 			Desc: "XOR with a known key of several bytes, repeated. The string can start at any position of the key, so there is one pattern for each. " +

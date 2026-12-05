@@ -39,10 +39,10 @@ func bitOffsets(in []byte, bits, groupBytes int, alphabet string) []Variant {
 	return out
 }
 
-func bitWhole(in []byte, bits, groupChars int, alphabet string) []byte {
+func bitWhole(in []byte, bits, groupChars int, alphabet string, pad byte) []byte {
 	s := bitChars(in, bits, alphabet, 0, (8*len(in)+bits-1)/bits)
 	for len(s)%groupChars != 0 {
-		s = append(s, '=')
+		s = append(s, pad)
 	}
 	return s
 }
@@ -143,13 +143,14 @@ func init() {
 					return nil, err
 				}
 				if p.Str("mode") == "whole" {
-					return one(bitWhole(in, 6, 4, a))
+					return one(bitWhole(in, 6, 4, a, alphabetPad(p.Str("alphabet"))))
 				}
 				return bitOffsets(in, 6, 3, a), nil
 			}}),
 		bn(&Transform{ID: "base32", Label: "base32 (RFC 4648, 5 offsets)", Desc: "Base32 text, one pattern per alignment. alphabet: rfc4648 (A-Z2-7), hex (RFC 4648 base32hex, 0-9A-V), zbase32, crockford. Only rfc4648 and hex are padded with = in whole mode.",
-			Refs:   []string{refRFC4648 + "#section-6", "https://philzimmermann.com/docs/human-oriented-base-32-encoding.txt", "https://www.crockford.com/base32.html"},
-			Params: []ParamSpec{mode(5), enum("alphabet", "Which 32 characters", "rfc4648", "rfc4648", "hex", "zbase32", "crockford")},
+			Refs:      []string{refRFC4648 + "#section-6"},
+			ValueRefs: map[string]string{"zbase32": "https://philzimmermann.com/docs/human-oriented-base-32-encoding.txt", "crockford": "https://www.crockford.com/base32.html"},
+			Params:    []ParamSpec{mode(5), enum("alphabet", "Which 32 characters", "rfc4648", "rfc4648", "hex", "zbase32", "crockford")},
 			Examples: []Example{{"base32", "VirtualAlloc", "KZUXE5DVMFWEC3DMN5R"}, {"base32(mode=whole)", "Hi", "JBUQ===="}, {"base32(mode=whole,alphabet=hex)", "Hi", "91KG===="},
 				{"base32(alphabet=zbase32)", "VirtualAlloc", "k3wzr7dicfsrn5dcp7t"}, {"base32(alphabet=crockford)", "VirtualAlloc", "ASMQ4X3NC5P42V3CDXH"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
@@ -158,7 +159,7 @@ func init() {
 					if s := p.Str("alphabet"); s == "zbase32" || s == "crockford" {
 						return one(bitChars(in, 5, a, 0, (8*len(in)+4)/5))
 					}
-					return one(bitWhole(in, 5, 8, a))
+					return one(bitWhole(in, 5, 8, a, '='))
 				}
 				return bitOffsets(in, 5, 5, a), nil
 			}}),
@@ -176,9 +177,10 @@ func init() {
 			Examples: []Example{{"base85", "VirtualAlloc", "R%vo{bzy8lY;131"}, {"base85(mode=whole)", "Hi", "NNE"}},
 			Apply:    func(in []byte, p Params) ([]Variant, error) { return a85(in, p, a85RFC, false), nil }}),
 		bn(&Transform{ID: "base58", Label: "base58", Align: AlignStart,
-			Desc:   "Base58 of the whole value, read as one big number. It has no fixed alignment, so this only matches when the string is the entire encoded value. alphabet: bitcoin, ripple or flickr.",
-			Refs:   []string{"https://datatracker.ietf.org/doc/html/draft-msporny-base58-03", "https://github.com/gchq/CyberChef/blob/master/src/core/lib/Base58.mjs", "https://www.flickr.com/services/api/misc.urls.html"},
-			Params: []ParamSpec{enum("alphabet", "Which 58 characters", "bitcoin", "bitcoin", "ripple", "flickr")},
+			Desc:      "Base58 of the whole value, read as one big number. It has no fixed alignment, so this only matches when the string is the entire encoded value. alphabet: bitcoin, ripple or flickr.",
+			Refs:      []string{"https://datatracker.ietf.org/doc/html/draft-msporny-base58-03"},
+			ValueRefs: map[string]string{"ripple": "https://github.com/gchq/CyberChef/blob/master/src/core/lib/Base58.mjs", "flickr": "https://www.flickr.com/services/api/misc.urls.html"},
+			Params:    []ParamSpec{enum("alphabet", "Which 58 characters", "bitcoin", "bitcoin", "ripple", "flickr")},
 			Examples: []Example{{"base58", "Hi", "6Wc"}, {"base58", "hello world", "StV1DL6CwTryKyV"}, {"base58", "\x00\x00Hi", "116Wc"},
 				{"base58(alphabet=ripple)", "hello world", "StVrDLaUATiyKyV"}, {"base58(alphabet=flickr)", "hello world", "rTu1dk6cWsRYjYu"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {

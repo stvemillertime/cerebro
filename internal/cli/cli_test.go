@@ -203,7 +203,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		`hex(style=percent),hex(case=upper),xesc,bytearray,bytearray(radix=dec,sep=comma),url(mode=reserved),vbachr(fn=ChrW),pschar(spaces=true),` +
 		`base64x(mode=whole),base32(mode=whole),ascii85(mode=whole),reverse|flipflop|rot13|hex|wide,` +
 		`xorkey(key=s3cr3t!),xorkey(key=hex:00ff10),vigenere(lemon),vigenere(key=lemon,advance=all),subst(qwertyuiopasdfghjklzxcvbnm),affine(5,8),railfence(2-16),` +
-		`xorb(1-3)|wide,xorb(1-3)|base64,xorb(250-255)|hex|nocase,xorinc(0)|wide|xor,xorchain(7)|base64(urlsafe),` +
+		`xorb(1-3)|wide,xorb(1-3)|base64,xorb(250-255)|hex|nocase,xorinc(0)|wide|xor,xorchain|base64(urlsafe),` +
 		`base64x(alphabet=binhex,mode=whole),base64x(alphabet=uu),z85(mode=whole),base85(mode=whole),base45(mode=whole),base91(mode=whole),base32(mode=whole,alphabet=zbase32),` +
 		`uuencode(mode=whole),xxencode,xxencode(mode=whole),qp,utf7(mode=std),nibbles(base=65),nibbles(base=240),ebcdic|hex,wide|base64(alphabet=bcrypt),base64(alphabet=xx)|wide`
 	code, out, _ := run(stdin, "gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0", "--hex", "00ff10203040", "--hex", "0000000041424344")
@@ -312,9 +312,12 @@ func TestNamedAlphabets(t *testing.T) {
 	if strings.Contains(out, "CyberChef") {
 		t.Error("a rule cites alphabets it does not use")
 	}
-	// The decoded set is over the default budget on purpose, and says so.
-	if code, out, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--validate", "none", "--format", "json"); code != ExitInvalid || !strings.Contains(out, "budget/exceeded") {
-		t.Errorf("decoded within default budget? exit %d", code)
+	// The decoded set fits the default budget for one input, and is refused, not cut short, under a smaller one.
+	if code, _, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--validate", "none", "--format", "json"); code != ExitOK {
+		t.Errorf("decoded over the default budget: exit %d", code)
+	}
+	if code, out, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--max-patterns", "1000", "--validate", "none", "--format", "json"); code != ExitInvalid || !strings.Contains(out, "budget/exceeded") {
+		t.Errorf("decoded within a budget of 1000? exit %d", code)
 	}
 }
 

@@ -239,11 +239,8 @@ func Generate(o Options) *Result {
 				b.pipes = addUnique(b.pipes, pl.Text)
 				b.ins = addUnique(b.ins, in.Name)
 				for _, s := range pl.Steps {
-					for _, r := range s.T.Refs {
+					for _, r := range s.T.RefsFor(s.Params) {
 						b.refs = addUnique(b.refs, r)
-					}
-					if r := transform.AlphabetRef(s.Params.Str("alphabet")); r != "" {
-						b.refs = addUnique(b.refs, r) // a named base64 alphabet brings its own source
 					}
 				}
 			}
