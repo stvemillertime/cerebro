@@ -1,0 +1,28 @@
+
+obj/m68k/chars.O0.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <chars>:
+   0:	4e56 fff0      	linkw %fp,#-16
+   4:	1d7c 006b fff3 	moveb #107,%fp@(-13)
+   a:	1d7c 0065 fff4 	moveb #101,%fp@(-12)
+  10:	1d7c 0072 fff5 	moveb #114,%fp@(-11)
+  16:	1d7c 006e fff6 	moveb #110,%fp@(-10)
+  1c:	1d7c 0065 fff7 	moveb #101,%fp@(-9)
+  22:	1d7c 006c fff8 	moveb #108,%fp@(-8)
+  28:	1d7c 0033 fff9 	moveb #51,%fp@(-7)
+  2e:	1d7c 0032 fffa 	moveb #50,%fp@(-6)
+  34:	1d7c 002e fffb 	moveb #46,%fp@(-5)
+  3a:	1d7c 0064 fffc 	moveb #100,%fp@(-4)
+  40:	1d7c 006c fffd 	moveb #108,%fp@(-3)
+  46:	1d7c 006c fffe 	moveb #108,%fp@(-2)
+  4c:	422e ffff      	clrb %fp@(-1)
+  50:	41ee fff3      	lea %fp@(-13),%a0
+  54:	2f08           	movel %a0,%sp@-
+  56:	4eb9 0000 0000 	jsr 0 <chars>
+  5c:	588f           	addql #4,%sp
+  5e:	4e71           	nop
+  60:	4e5e           	unlk %fp
+  62:	4e75           	rts

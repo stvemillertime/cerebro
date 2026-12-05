@@ -1,0 +1,35 @@
+
+obj/sh4/init.O2.o:     file format elf32-sh-linux
+
+
+Disassembly of section .text:
+
+00000000 <init>:
+   0:	22 4f       	sts.l	pr,@-r15
+   2:	09 d1       	mov.l	28 <init+0x28>,r1	! 636f6c6c
+   4:	f0 7f       	add	#-16,r15
+   6:	f3 64       	mov	r15,r4
+   8:	0d 90       	mov.w	26 <init+0x26>,r0	! 7845
+   a:	12 14       	mov.l	r1,@(8,r4)
+   c:	07 d1       	mov.l	2c <init+0x2c>,r1	! 0 <init>
+   e:	08 d2       	mov.l	30 <init+0x30>,r2	! 74726956
+  10:	08 d3       	mov.l	34 <init+0x34>,r3	! 416c6175
+  12:	46 81       	mov.w	r0,@(12,r4)
+  14:	00 e0       	mov	#0,r0
+  16:	22 24       	mov.l	r2,@r4
+  18:	31 14       	mov.l	r3,@(4,r4)
+  1a:	0b 41       	jsr	@r1
+  1c:	4e 80       	mov.b	r0,@(14,r4)
+  1e:	10 7f       	add	#16,r15
+  20:	26 4f       	lds.l	@r15+,pr
+  22:	0b 00       	rts	
+  24:	09 00       	nop	
+  26:	45 78       	add	#69,r8
+  28:	6c 6c       	extu.b	r6,r12
+  2a:	6f 63       	exts.w	r6,r3
+  2c:	00 00       	.word 0x0000
+  2e:	00 00       	.word 0x0000
+  30:	56 69       	mov.l	@r5+,r9
+  32:	72 74       	add	#114,r4
+  34:	75 61       	mov.w	@r7+,r1
+  36:	6c 41       	.word 0x416c

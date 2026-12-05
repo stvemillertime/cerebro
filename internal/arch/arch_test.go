@@ -51,7 +51,36 @@ func TestAssemblerKnownAnswers(t *testing.T) {
 		{"mips", func(a *Arch) Seq { return a.Save[1] }, 0, "", 0x10, "a3c10010"},               // sb $1, 16($fp)
 		{"mips", func(a *Arch) Seq { return a.Load[4] }, 0x2e646c6c, "", 0, "3c012e6434216c6c"}, // lui $1, 0x2e64; ori $1, $1, 0x6c6c
 		{"mipsel", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "6b000124"},
-		{"mipsel", func(a *Arch) Seq { return a.Save[2] }, 0, "", 0x12, "1200c1a7"}, // sh $1, 18($fp)
+		{"mipsel", func(a *Arch) Seq { return a.Save[2] }, 0, "", 0x12, "1200c1a7"},                   // sh $1, 18($fp)
+		{"ppc", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "3860006b"},                      // li 3, 107
+		{"ppc", func(a *Arch) Seq { return a.Save[1] }, 0, "", 0x1f, "9861001f"},                      // stb 3, 31(1)
+		{"ppc", func(a *Arch) Seq { return a.Load[4] }, 0x6b65726e, "", 0, "3c606b656063726e"},        // lis 3, 0x6b65; ori 3, 3, 0x726e
+		{"ppc", func(a *Arch) Seq { return a.Save[4] }, 0, "", 0x13, "90610013"},                      // stw 3, 19(1)
+		{"ppcle", func(a *Arch) Seq { return a.Load[4] }, 0x6e72656b, "", 0, "726e603c6b656360"},      // the same, each word least significant byte first
+		{"ppc64le", func(a *Arch) Seq { return a.Load[2] }, 0x63, "", 0, "63006038"},                  // li 3, 99
+		{"riscv32", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "1305b006"},                  // li a0, 107
+		{"riscv32", func(a *Arch) Seq { return a.Save[1] }, 0, "", 15, "a307a100"},                    // sb a0, 15(sp)
+		{"riscv32", func(a *Arch) Seq { return a.Load[4] }, 0x636f6c6c, "", 0, "37756f631305c5c6"},    // lui a0, 0x636f7; addi a0, a0, -916: the carry
+		{"riscv64", func(a *Arch) Seq { return a.Load[4] }, 0x636f6c6c, "", 0, "37756f631b05c5c6"},    // lui; addiw
+		{"riscv64", func(a *Arch) Seq { return a.Load[2] }, 0x7845, "", 0, "378500001b055584"},        // lui a0, 8; addiw a0, a0, -1979
+		{"sparc", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "b010206b"},                    // mov 107, %i0
+		{"sparc", func(a *Arch) Seq { return a.Save[1] }, 0, "", 0x1ff3, "f02fbff3"},                  // stb %i0, [%fp-13]
+		{"sparc64", func(a *Arch) Seq { return a.Save[2] }, 0, "", 0x1ff0, "f037bff0"},                // sth %i0, [%fp-16]
+		{"m68k", func(a *Arch) Seq { return a.Store[1] }, 0x6b, "", 0xfff3, "1d7c006bfff3"},           // move.b #107, -13(%fp)
+		{"m68k", func(a *Arch) Seq { return a.Store[4] }, 0x6b65726e, "", 0xfff3, "2d7c6b65726efff3"}, // move.l #0x6b65726e, -13(%fp)
+		{"m68k", func(a *Arch) Seq { return a.Store[2] }, 0x4578, "", 0xfffd, "3d7c4578fffd"},         // move.w #0x4578, -3(%fp)
+		{"sh4", func(a *Arch) Seq { return a.Load[1] }, 0x65, "", 0, "65e1"},                          // mov #101, r1
+		{"sh4eb", func(a *Arch) Seq { return a.Load[1] }, 0x65, "", 0, "e165"},                        //
+		{"wasm", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "41eb00"},                       // i32.const 107
+		{"wasm", func(a *Arch) Seq { return a.Load[4] }, 0x6c6c642e, "", 0, "41aec8b1e306"},           // i32.const 1819042862
+		{"wasm", func(a *Arch) Seq { return a.Load[8] }, 0x32336c656e72656b, "", 0, "42ebcac9f3d68cdb9932"},
+		{"wasm", func(a *Arch) Seq { return a.Load[8] }, 0x6500780065, "", 0, "42e580e083d00c"}, // i64.const 433799561317: a shorter number
+		{"wasm", func(a *Arch) Seq { return a.Save[4] }, 0, "", 0, "3600"},                      // i32.store, alignment 0
+		{"jvm", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "106b"},                    // bipush 107
+		{"jvm", func(a *Arch) Seq { return a.Save[1] }, 0, "", 0, "54"},                         // bastore
+		{"dotnet", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "1f6b"},                 // ldc.i4.s 0x6b
+		{"dalvik", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "13016b00"},             // const/16 v1, #107
+		{"dalvik", func(a *Arch) Seq { return a.Save[1] }, 0, "", 0, "4f010300"},                // aput-byte v1, v3, v0
 	} {
 		a := must(t, c.arch)
 		p, err := a.seq(c.seq(a), c.val, ^uint64(0), c.base, c.off)
@@ -82,7 +111,7 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 				sizes = []int{0}
 			}
 			for _, size := range sizes {
-				for _, o := range []Options{{}, {Nul: 1}, {Nul: 2, Rev: true}, {GapMin: 0, GapMax: 8}, {GapMin: 4, GapMax: 4, Rev: true, Nul: 1}} {
+				for _, o := range []Options{{}, {Nul: 1}, {Nul: 2, Rev: true}, {GapMin: 0, GapMax: 8}, {GapMin: 4, GapMax: 4, Rev: true, Nul: 1}, {GapMin: 2, GapMax: 40}, {GapMin: 14, GapMax: 20, Nul: 1}} {
 					o.Form, o.Size = form, size
 					for _, in := range awkward {
 						r, err := a.Emit([]byte(in), o)
@@ -91,12 +120,22 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 							continue
 						}
 						what := a.ID + " " + form + " " + in
+						if err != nil && form == "windowed" && strings.Contains(err.Error(), "too wide") && fillerWidth(a)+o.GapMax-o.GapMin > maxAltJump {
+							continue // refused: see safe
+						}
+						if o.GapMax > 30 && len(in) > 20 {
+							continue // the test's own matcher is slow on many wide jumps
+						}
 						if err != nil {
 							t.Fatalf("%s %+v: %v", what, o, err)
 						}
 						emitted++
 						if _, err := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render(); err != nil {
 							t.Fatalf("%s %+v: %v", what, o, err)
+						}
+						if unsafeForYaraX(r.Tokens) {
+							p, _ := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render()
+							t.Fatalf("%s %+v: an alternation and a long jump in one pattern: %s", what, o, p)
 						}
 						if len(r.Samples) == 0 {
 							t.Fatalf("%s: no samples", what)
@@ -115,6 +154,21 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 	if emitted < 1000 {
 		t.Errorf("only %d patterns exercised", emitted)
 	}
+}
+
+// YARA-X 1.25 misses valid matches of a pattern that has both an alternation and a jump
+// longer than ten bytes (see safe.go). No pattern may have that shape.
+func unsafeForYaraX(tokens []ir.HexToken) bool { return hasAlt(tokens) && longJump(tokens) }
+
+// fillerWidth is the widest range of the code an architecture always has between pieces.
+func fillerWidth(a *Arch) int {
+	w := 0
+	for _, f := range []*Filler{a.Lead, a.Mid} {
+		if f != nil {
+			w = max(w, f.Max-f.Min)
+		}
+	}
+	return w
 }
 
 func render(t *testing.T, arch string, in string, o Options) string {
@@ -204,6 +258,141 @@ func TestGates(t *testing.T) {
 	}
 	if g := must(t, "mips").Gate(true, false, true); g != "" {
 		t.Errorf("mips has no PE or Mach-O form, got %s", g)
+	}
+	// Big-endian ARM has no PE or Mach-O form; PowerPC's Mach-O header is big-endian.
+	if g := must(t, "arm64be").Gate(true, false, true); g != "" {
+		t.Errorf("arm64be: %s", g)
+	}
+	if g := must(t, "ppc").Gate(false, false, true); !strings.HasPrefix(g, "(uint32be(0) == 0xfeedface and uint32be(4) == 0x00000012 or ") {
+		t.Errorf("ppc Mach-O: %s", g)
+	}
+	// A universal Mach-O file shares its magic with Java class files; the next field tells them apart.
+	if g := must(t, "x64").Gate(false, false, true); !strings.HasSuffix(g, "uint32be(0) == 0xcafebabe and uint32be(4) < 45)") {
+		t.Errorf("x64 Mach-O: %s", g)
+	}
+	if g := must(t, "jvm").Gate(true, true, true); g != "uint32be(0) == 0xcafebabe and uint32be(4) >= 45" {
+		t.Errorf("jvm: %s", g)
+	}
+	if g := must(t, "jvm").Gate(false, true, false); g != "" {
+		t.Errorf("jvm --elf: %s", g)
+	}
+	if g := must(t, "dotnet").Gate(true, false, false); !strings.Contains(g, "uint32(uint32(0x3c) + 232) != 0") {
+		t.Errorf("dotnet: %s", g)
+	}
+	if g := must(t, "sparc").Gate(false, true, false); !strings.HasSuffix(g, "uint8(5) == 2 and (uint16be(18) == 2 or uint16be(18) == 18)") {
+		t.Errorf("sparc: %s", g)
+	}
+	if g := must(t, "riscv64").Gate(false, true, false); g != "uint32(0) == 0x464c457f and uint8(4) == 2 and uint8(5) == 1 and uint16(18) == 243" {
+		t.Errorf("riscv64: %s", g)
+	}
+}
+
+// WebAssembly constants are signed LEB128, whose length depends on the value. Every range
+// boundary, and a spread of other values, must assemble to what a reference encoder gives
+// and match its own pattern.
+func TestWasmConstantsAreLEB128(t *testing.T) {
+	leb := func(op byte, v int64) []byte {
+		out := []byte{op}
+		for {
+			b := byte(v & 0x7f)
+			v >>= 7
+			if (v == 0 && b&0x40 == 0) || (v == -1 && b&0x40 != 0) {
+				return append(out, b)
+			}
+			out = append(out, b|0x80)
+		}
+	}
+	a := must(t, "wasm")
+	for _, size := range []int{1, 2, 4, 8} {
+		var vals []uint64
+		top := ^uint64(0) >> (64 - 8*size)
+		for sh := 0; sh < 8*size; sh++ {
+			for _, d := range []uint64{0, 1, ^uint64(0)} {
+				vals = append(vals, (uint64(1)<<sh+d)&top, (top-uint64(1)<<sh+d+1)&top)
+			}
+		}
+		for i := uint64(1); i < 400; i++ {
+			vals = append(vals, i*0x9e3779b97f4a7c15&top)
+		}
+		for _, v := range vals {
+			want := leb(0x41, int64(int32(uint32(v))))
+			switch size {
+			case 8:
+				want = leb(0x42, int64(v))
+			case 1, 2:
+				want = leb(0x41, int64(v))
+			}
+			p, err := a.seq(a.Load[size], v, ^uint64(0), "", 0)
+			if err != nil {
+				t.Fatalf("size %d value %#x: %v", size, v, err)
+			}
+			if !bytes.Equal(p.asm[0], want) || !bytes.Equal(p.asm[1], want) {
+				t.Fatalf("size %d value %#x: assembled %x / %x, want %x", size, v, p.asm[0], p.asm[1], want)
+			}
+			if ir.FindHex(p.tokens, want) != 0 {
+				t.Fatalf("size %d value %#x: pattern does not match %x", size, v, want)
+			}
+		}
+	}
+}
+
+// RISC-V's addi sign-extends, so lui holds the upper bits plus one when bit 11 is set;
+// SPARC and PowerPC load a small value with one instruction.
+func TestSplitImmediates(t *testing.T) {
+	for _, c := range []struct {
+		arch string
+		val  uint64
+		want string
+	}{
+		{"riscv32", 0x12345678, "37553412" + "13058567"}, // lui a0, 0x12345; addi a0, a0, 0x678
+		{"riscv32", 0x12345fff, "37653412" + "1305f5ff"}, // lui a0, 0x12346; addi a0, a0, -1
+		{"riscv32", 0x12345000, "37553412"},              // lui alone
+		{"riscv32", 0x7ff, "1305f07f"},                   // li a0, 2047
+		{"riscv32", 0x800, "37150000" + "13050580"},      // lui a0, 1; addi a0, a0, -2048
+		{"sparc", 0x6b65726e, "311ad95c" + "b016226e"},   // sethi %hi(0x6b65726e), %i0; or %i0, 0x26e, %i0
+		{"sparc", 0xfff, "b0102fff"},                     // mov 4095, %i0
+		{"sparc", 0x1000, "31000004"},                    // sethi 4, %i0
+		{"ppc", 0x7fff, "38607fff"},                      // li 3, 32767
+		{"ppc", 0x10000, "3c600001"},                     // lis 3, 1
+	} {
+		a := must(t, c.arch)
+		p, err := a.seq(a.Load[4], c.val, ^uint64(0), "", 0)
+		if err != nil {
+			t.Errorf("%s %#x: %v", c.arch, c.val, err)
+			continue
+		}
+		if got := hex.EncodeToString(p.asm[0]); got != c.want {
+			t.Errorf("%s %#x: assembled %s, want %s", c.arch, c.val, got, c.want)
+		}
+		for _, s := range p.asm {
+			if ir.FindHex(p.tokens, s) != 0 {
+				t.Errorf("%s %#x: pattern does not match %x", c.arch, c.val, s)
+			}
+		}
+	}
+}
+
+// What an architecture can't do is not offered: SuperH only has byte immediates, and the
+// bytecode machines store one element at a time.
+func TestFormsFollowTheTables(t *testing.T) {
+	for id, want := range map[string]string{
+		"sh4": "load callover", "jvm": "load", "dotnet": "load", "dalvik": "load",
+		"m68k": "store push mixed windowed callover", "wasm": "load mixed windowed", "riscv64": "load mixed windowed callover",
+	} {
+		if got := strings.Join(must(t, id).Forms(), " "); got != want {
+			t.Errorf("%s forms: %s, want %s", id, got, want)
+		}
+	}
+	if a := must(t, "sh4"); a.General(2) || !a.General(1) {
+		t.Error("sh4: a 16-bit immediate is not general, a byte is")
+	}
+	// A value no instruction of the form can carry is skipped, not an error.
+	if _, err := must(t, "sh4").Emit([]byte("ke"), Options{Form: "load", Size: 2}); !errors.As(err, new(SkipError)) {
+		t.Errorf("sh4 load 2 of text: %v", err)
+	}
+	// A zero is stored the way compilers store it.
+	if got := render(t, "m68k", "ab", Options{Form: "store", Size: 1, Nul: 1}); !strings.Contains(got, "| 42 2? ?? ?? | 42 1?)") {
+		t.Errorf("m68k: no clr.b for the terminator: %s", got)
 	}
 }
 

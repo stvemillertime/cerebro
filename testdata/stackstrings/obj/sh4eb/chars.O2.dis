@@ -1,0 +1,33 @@
+
+obj/sh4eb/chars.O2.o:     file format elf32-shbig-linux
+
+
+Disassembly of section .text:
+
+00000000 <chars>:
+   0:	4f 22       	sts.l	pr,@-r15
+   2:	d1 08       	mov.l	24 <chars+0x24>,r1	! 6b65726e
+   4:	7f f0       	add	#-16,r15
+   6:	e0 00       	mov	#0,r0
+   8:	64 f3       	mov	r15,r4
+   a:	2f 12       	mov.l	r1,@r15
+   c:	d1 06       	mov.l	28 <chars+0x28>,r1	! 656c3332
+   e:	80 4c       	mov.b	r0,@(12,r4)
+  10:	1f 11       	mov.l	r1,@(4,r15)
+  12:	d1 06       	mov.l	2c <chars+0x2c>,r1	! 2e646c6c
+  14:	1f 12       	mov.l	r1,@(8,r15)
+  16:	d1 06       	mov.l	30 <chars+0x30>,r1	! 0 <chars>
+  18:	41 0b       	jsr	@r1
+  1a:	00 09       	nop	
+  1c:	7f 10       	add	#16,r15
+  1e:	4f 26       	lds.l	@r15+,pr
+  20:	00 0b       	rts	
+  22:	00 09       	nop	
+  24:	6b 65       	mov.w	@r6+,r11
+  26:	72 6e       	add	#110,r2
+  28:	65 6c       	extu.b	r6,r5
+  2a:	33 32       	cmp/hs	r3,r3
+  2c:	2e 64       	mov.b	r6,@-r14
+  2e:	6c 6c       	extu.b	r6,r12
+  30:	00 00       	.word 0x0000
+	...

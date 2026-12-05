@@ -1,0 +1,32 @@
+
+obj/riscv32/wide.O0.o:	file format elf32-littleriscv
+
+Disassembly of section .text:
+
+00000000 <wide>:
+       0: 01 11        	addi	sp, sp, -32
+       2: 06 ce        	sw	ra, 28(sp)
+       4: 22 cc        	sw	s0, 24(sp)
+       6: 00 10        	addi	s0, sp, 32
+       8: 13 05 30 06  	li	a0, 99
+       c: 23 14 a4 fe  	sh	a0, -24(s0)
+      10: 13 05 d0 06  	li	a0, 109
+      14: 23 15 a4 fe  	sh	a0, -22(s0)
+      18: 13 05 40 06  	li	a0, 100
+      1c: 23 16 a4 fe  	sh	a0, -20(s0)
+      20: 13 05 e0 02  	li	a0, 46
+      24: 23 17 a4 fe  	sh	a0, -18(s0)
+      28: 13 05 50 06  	li	a0, 101
+      2c: 23 18 a4 fe  	sh	a0, -16(s0)
+      30: 93 05 80 07  	li	a1, 120
+      34: 23 19 b4 fe  	sh	a1, -14(s0)
+      38: 23 1a a4 fe  	sh	a0, -12(s0)
+      3c: 01 45        	li	a0, 0
+      3e: 23 1b a4 fe  	sh	a0, -10(s0)
+      42: 13 05 84 fe  	addi	a0, s0, -24
+      46: 97 00 00 00  	auipc	ra, 0
+      4a: e7 80 00 00  	jalr	ra
+      4e: f2 40        	lw	ra, 28(sp)
+      50: 62 44        	lw	s0, 24(sp)
+      52: 05 61        	addi	sp, sp, 32
+      54: 82 80        	ret

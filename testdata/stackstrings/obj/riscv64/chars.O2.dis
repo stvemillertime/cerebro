@@ -1,0 +1,36 @@
+
+obj/riscv64/chars.O2.o:	file format elf64-littleriscv
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: 01 11        	addi	sp, sp, -32
+       2: 06 ec        	sd	ra, 24(sp)
+       4: 13 05 b0 06  	li	a0, 107
+       8: a3 05 a1 00  	sb	a0, 11(sp)
+       c: 13 05 50 06  	li	a0, 101
+      10: 23 06 a1 00  	sb	a0, 12(sp)
+      14: 93 05 20 07  	li	a1, 114
+      18: a3 06 b1 00  	sb	a1, 13(sp)
+      1c: 93 05 e0 06  	li	a1, 110
+      20: 23 07 b1 00  	sb	a1, 14(sp)
+      24: a3 07 a1 00  	sb	a0, 15(sp)
+      28: 13 05 c0 06  	li	a0, 108
+      2c: 23 08 a1 00  	sb	a0, 16(sp)
+      30: 93 05 30 03  	li	a1, 51
+      34: a3 08 b1 00  	sb	a1, 17(sp)
+      38: 93 05 20 03  	li	a1, 50
+      3c: 23 09 b1 00  	sb	a1, 18(sp)
+      40: 93 05 e0 02  	li	a1, 46
+      44: a3 09 b1 00  	sb	a1, 19(sp)
+      48: 93 05 40 06  	li	a1, 100
+      4c: 23 0a b1 00  	sb	a1, 20(sp)
+      50: a3 0a a1 00  	sb	a0, 21(sp)
+      54: 23 0b a1 00  	sb	a0, 22(sp)
+      58: a3 0b 01 00  	sb	zero, 23(sp)
+      5c: 13 05 b1 00  	addi	a0, sp, 11
+      60: 97 00 00 00  	auipc	ra, 0
+      64: e7 80 00 00  	jalr	ra
+      68: e2 60        	ld	ra, 24(sp)
+      6a: 05 61        	addi	sp, sp, 32
+      6c: 82 80        	ret

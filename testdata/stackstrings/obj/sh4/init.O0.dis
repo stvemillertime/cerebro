@@ -1,0 +1,45 @@
+
+obj/sh4/init.O0.o:     file format elf32-sh-linux
+
+
+Disassembly of section .text:
+
+00000000 <init>:
+   0:	e6 2f       	mov.l	r14,@-r15
+   2:	22 4f       	sts.l	pr,@-r15
+   4:	f0 7f       	add	#-16,r15
+   6:	f3 6e       	mov	r15,r14
+   8:	e3 61       	mov	r14,r1
+   a:	0c d2       	mov.l	3c <init+0x3c>,r2	! 74726956
+   c:	0c d3       	mov.l	40 <init+0x40>,r3	! 416c6175
+   e:	22 21       	mov.l	r2,@r1
+  10:	31 11       	mov.l	r3,@(4,r1)
+  12:	0c d2       	mov.l	44 <init+0x44>,r2	! 636f6c6c
+  14:	22 11       	mov.l	r2,@(8,r1)
+  16:	10 92       	mov.w	3a <init+0x3a>,r2	! 7845
+  18:	23 60       	mov	r2,r0
+  1a:	16 81       	mov.w	r0,@(12,r1)
+  1c:	00 e2       	mov	#0,r2
+  1e:	23 60       	mov	r2,r0
+  20:	1e 80       	mov.b	r0,@(14,r1)
+  22:	e3 61       	mov	r14,r1
+  24:	13 64       	mov	r1,r4
+  26:	08 d1       	mov.l	48 <init+0x48>,r1	! 0 <init>
+  28:	0b 41       	jsr	@r1
+  2a:	09 00       	nop	
+  2c:	09 00       	nop	
+  2e:	10 7e       	add	#16,r14
+  30:	e3 6f       	mov	r14,r15
+  32:	26 4f       	lds.l	@r15+,pr
+  34:	f6 6e       	mov.l	@r15+,r14
+  36:	0b 00       	rts	
+  38:	09 00       	nop	
+  3a:	45 78       	add	#69,r8
+  3c:	56 69       	mov.l	@r5+,r9
+  3e:	72 74       	add	#114,r4
+  40:	75 61       	mov.w	@r7+,r1
+  42:	6c 41       	.word 0x416c
+  44:	6c 6c       	extu.b	r6,r12
+  46:	6f 63       	exts.w	r6,r3
+  48:	00 00       	.word 0x0000
+	...

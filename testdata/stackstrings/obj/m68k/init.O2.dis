@@ -1,0 +1,21 @@
+
+obj/m68k/init.O2.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <init>:
+   0:	4e56 fff0      	linkw %fp,#-16
+   4:	2d7c 5669 7274 	movel #1449751156,%fp@(-15)
+   a:	fff1 
+   c:	2d7c 7561 6c41 	movel #1969318977,%fp@(-11)
+  12:	fff5 
+  14:	2d7c 6c6c 6f63 	movel #1819045731,%fp@(-7)
+  1a:	fff9 
+  1c:	3d7c 4578 fffd 	movew #17784,%fp@(-3)
+  22:	422e ffff      	clrb %fp@(-1)
+  26:	486e fff1      	pea %fp@(-15)
+  2a:	4eb9 0000 0000 	jsr 0 <init>
+  30:	588f           	addql #4,%sp
+  32:	4e5e           	unlk %fp
+  34:	4e75           	rts

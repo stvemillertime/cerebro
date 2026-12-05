@@ -1,0 +1,30 @@
+
+obj/wasm/init.O2.o:	file format wasm
+
+Disassembly of section CODE:
+
+00000000 <CODE>:
+        # 1 functions in section.
+
+00000001 <init>:
+        .local i32
+       5: 23 80 80 80 80 00    	global.get	0
+       b: 41 10        	i32.const	16
+       d: 6b           	i32.sub 
+       e: 22 00        	local.tee	0
+      10: 24 80 80 80 80 00    	global.set	0
+      16: 20 00        	local.get	0
+      18: 41 00        	i32.const	0
+      1a: 29 00 87 80 80 80 00 	i64.load	7:p2align=0
+      21: 37 00 07     	i64.store	7:p2align=0
+      24: 20 00        	local.get	0
+      26: 41 00        	i32.const	0
+      28: 29 00 80 80 80 80 00 	i64.load	0:p2align=0
+      2f: 37 03 00     	i64.store	0
+      32: 20 00        	local.get	0
+      34: 10 80 80 80 80 00    	call	0
+      3a: 20 00        	local.get	0
+      3c: 41 10        	i32.const	16
+      3e: 6a           	i32.add 
+      3f: 24 80 80 80 80 00    	global.set	0
+      45: 0b           	end

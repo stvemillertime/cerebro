@@ -58,7 +58,7 @@ func stackEmitter(a *arch.Arch) *Transform {
 		Desc: "The string built on the stack by " + a.Label + " code, as a hex pattern over the instructions that carry its bytes. Forms: " + strings.Join(help, "; ") + ". " +
 			"For UTF-16 put utf16le first (utf16le | " + id + "(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | " + id + "(...)). " +
 			"The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. " + a.Notes,
-		Refs:   []string{refFrenchStack, refBobStack, refFloss, refWeakSignals},
+		Refs:   append([]string{refFrenchStack, refBobStack, refFloss, refWeakSignals}, a.Refs...),
 		Params: params,
 		Check: func(p Params) error {
 			form, size := p.Str("form"), p.Str("size")

@@ -178,8 +178,19 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 			names = append(names, s.Name)
 		}
 	}
-	for _, id := range arch.IDs() {
-		tight = append(tight, "xorb(1-3)|stack_"+id+"(load,gap=0-8)", "add(254-255)|stack_"+id+"(mixed,nul=1,order=rev)", "not|utf16le|stack_"+id+"(windowed,gap=4)")
+	for _, a := range arch.All() {
+		id, forms := a.ID, " "+strings.Join(a.Forms(), " ")+" "
+		main := "load"
+		if !strings.Contains(forms, " load ") {
+			main = "store"
+		}
+		tight = append(tight, "xorb(1-3)|stack_"+id+"("+main+",gap=0-8)")
+		if strings.Contains(forms, " mixed ") {
+			tight = append(tight, "add(254-255)|stack_"+id+"(mixed,nul=1,order=rev)")
+		}
+		if strings.Contains(forms, " windowed ") {
+			tight = append(tight, "not|utf16le|stack_"+id+"(windowed,gap=4)")
+		}
 	}
 	extra := strings.Join(tight, ",") + "," + `xor(0-255),xor(7),wide|xor(3-9),ascii|wide,ascii|wide|nocase,ascii|wide|xor,fullword,wide|fullword,nocase|fullword,base64|wide,ascii|wide|base64,` +
 		`base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),wide|base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),` +
@@ -282,8 +293,8 @@ func TestArchFlags(t *testing.T) {
 	}
 	// Without --arch the stack set covers every architecture; --arch all says the same.
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "all", "--format", "json", "--validate", "none")
-	if n := len(parse(t, out).Rules); n != 12 {
-		t.Errorf("--arch all: %d rules, want 12", n)
+	if n := len(parse(t, out).Rules); n != len(arch.IDs()) {
+		t.Errorf("--arch all: %d rules, want %d", n, len(arch.IDs()))
 	}
 	// The default set carries the main forms for x86, x64, arm64 and arm, and --arch narrows it.
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--format", "json", "--validate", "none")

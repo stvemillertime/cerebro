@@ -1,0 +1,21 @@
+
+obj/m68k/wide.O2.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <wide>:
+   0:	4e56 fff0      	linkw %fp,#-16
+   4:	2d7c 0063 006d 	movel #6488173,%fp@(-16)
+   a:	fff0 
+   c:	2d7c 0064 002e 	movel #6553646,%fp@(-12)
+  12:	fff4 
+  14:	2d7c 0065 0078 	movel #6619256,%fp@(-8)
+  1a:	fff8 
+  1c:	2d7c 0065 0000 	movel #6619136,%fp@(-4)
+  22:	fffc 
+  24:	486e fff0      	pea %fp@(-16)
+  28:	4eb9 0000 0000 	jsr 0 <wide>
+  2e:	588f           	addql #4,%sp
+  30:	4e5e           	unlk %fp
+  32:	4e75           	rts

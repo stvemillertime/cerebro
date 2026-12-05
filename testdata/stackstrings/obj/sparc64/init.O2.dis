@@ -1,0 +1,56 @@
+
+obj/sparc64/init.O2.o:	file format elf64-sparc
+
+Disassembly of section .text:
+
+0000000000000000 <init>:
+       0: 9d e3 bf 40  	save %sp, -192, %sp
+       4: 31 00 00 00  	sethi 0, %i0
+       8: b0 06 20 00  	add %i0, 0, %i0
+       c: b1 2e 30 0c  	sllx %i0, 12, %i0
+      10: b2 06 20 00  	add %i0, 0, %i1
+      14: f4 0e 60 0e  	ldub [%i1+14], %i2
+      18: f6 0e 60 0c  	ldub [%i1+12], %i3
+      1c: f8 0e 60 0d  	ldub [%i1+13], %i4
+      20: f4 2f a7 fd  	stb %i2, [%fp+2045]
+      24: b5 2e e0 08  	sll %i3, 8, %i2
+      28: b4 16 80 1c  	or %i2, %i4, %i2
+      2c: f4 37 a7 fb  	sth %i2, [%fp+2043]
+      30: f4 0e 60 0a  	ldub [%i1+10], %i2
+      34: f6 0e 60 0b  	ldub [%i1+11], %i3
+      38: f8 0e 60 08  	ldub [%i1+8], %i4
+      3c: fa 0e 60 09  	ldub [%i1+9], %i5
+      40: b5 2e a0 08  	sll %i2, 8, %i2
+      44: b4 16 80 1b  	or %i2, %i3, %i2
+      48: b7 2f 20 08  	sll %i4, 8, %i3
+      4c: b6 16 c0 1d  	or %i3, %i5, %i3
+      50: b7 2e e0 10  	sll %i3, 16, %i3
+      54: b4 16 c0 1a  	or %i3, %i2, %i2
+      58: f4 27 a7 f7  	st %i2, [%fp+2039]
+      5c: f4 0e 60 06  	ldub [%i1+6], %i2
+      60: f6 0e 60 07  	ldub [%i1+7], %i3
+      64: f8 0e 60 04  	ldub [%i1+4], %i4
+      68: fa 0e 60 05  	ldub [%i1+5], %i5
+      6c: b5 2e b0 08  	sllx %i2, 8, %i2
+      70: b4 16 80 1b  	or %i2, %i3, %i2
+      74: b7 2f 30 08  	sllx %i4, 8, %i3
+      78: b6 16 c0 1d  	or %i3, %i5, %i3
+      7c: b7 2e f0 10  	sllx %i3, 16, %i3
+      80: b4 16 c0 1a  	or %i3, %i2, %i2
+      84: f6 0e 60 02  	ldub [%i1+2], %i3
+      88: f8 0e 60 03  	ldub [%i1+3], %i4
+      8c: f0 0e 20 00  	ldub [%i0], %i0
+      90: f2 0e 60 01  	ldub [%i1+1], %i1
+      94: b7 2e f0 08  	sllx %i3, 8, %i3
+      98: b6 16 c0 1c  	or %i3, %i4, %i3
+      9c: b1 2e 30 08  	sllx %i0, 8, %i0
+      a0: b0 16 00 19  	or %i0, %i1, %i0
+      a4: b1 2e 30 10  	sllx %i0, 16, %i0
+      a8: b0 16 00 1b  	or %i0, %i3, %i0
+      ac: b1 2e 30 20  	sllx %i0, 32, %i0
+      b0: b0 16 00 1a  	or %i0, %i2, %i0
+      b4: f0 77 a7 ef  	stx %i0, [%fp+2031]
+      b8: 40 00 00 00  	call 0
+      bc: 90 07 a7 ef  	add %fp, 2031, %o0
+      c0: 81 c7 e0 08  	ret
+      c4: 81 e8 00 00  	restore

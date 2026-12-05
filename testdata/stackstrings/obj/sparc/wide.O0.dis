@@ -1,0 +1,26 @@
+
+obj/sparc/wide.O0.o:	file format elf32-sparc
+
+Disassembly of section .text:
+
+00000000 <wide>:
+       0: 9d e3 bf 90  	save %sp, -112, %sp
+       4: b0 10 20 63  	mov	99, %i0
+       8: f0 37 bf f0  	sth %i0, [%fp+-16]
+       c: b0 10 20 6d  	mov	109, %i0
+      10: f0 37 bf f2  	sth %i0, [%fp+-14]
+      14: b0 10 20 64  	mov	100, %i0
+      18: f0 37 bf f4  	sth %i0, [%fp+-12]
+      1c: b0 10 20 2e  	mov	46, %i0
+      20: f0 37 bf f6  	sth %i0, [%fp+-10]
+      24: b0 10 20 65  	mov	101, %i0
+      28: f0 37 bf f8  	sth %i0, [%fp+-8]
+      2c: b2 10 20 78  	mov	120, %i1
+      30: f2 37 bf fa  	sth %i1, [%fp+-6]
+      34: f0 37 bf fc  	sth %i0, [%fp+-4]
+      38: b0 10 00 00  	mov	%g0, %i0
+      3c: f0 37 bf fe  	sth %i0, [%fp+-2]
+      40: 40 00 00 00  	call 0
+      44: 90 07 bf f0  	add %fp, -16, %o0
+      48: 81 c7 e0 08  	ret
+      4c: 81 e8 00 00  	restore

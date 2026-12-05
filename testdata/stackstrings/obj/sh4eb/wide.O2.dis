@@ -1,0 +1,33 @@
+
+obj/sh4eb/wide.O2.o:     file format elf32-shbig-linux
+
+
+Disassembly of section .text:
+
+00000000 <wide>:
+   0:	4f 22       	sts.l	pr,@-r15
+   2:	d1 08       	mov.l	24 <wide+0x24>,r1	! 63006d
+   4:	7f f0       	add	#-16,r15
+   6:	2f 12       	mov.l	r1,@r15
+   8:	d1 07       	mov.l	28 <wide+0x28>,r1	! 64002e
+   a:	1f 11       	mov.l	r1,@(4,r15)
+   c:	d1 07       	mov.l	2c <wide+0x2c>,r1	! 650078
+   e:	1f 12       	mov.l	r1,@(8,r15)
+  10:	71 88       	add	#-120,r1
+  12:	1f 13       	mov.l	r1,@(12,r15)
+  14:	d1 06       	mov.l	30 <wide+0x30>,r1	! 0 <wide>
+  16:	41 0b       	jsr	@r1
+  18:	64 f3       	mov	r15,r4
+  1a:	7f 10       	add	#16,r15
+  1c:	4f 26       	lds.l	@r15+,pr
+  1e:	00 0b       	rts	
+  20:	00 09       	nop	
+  22:	00 09       	nop	
+  24:	00 63       	.word 0x0063
+  26:	00 6d       	mov.w	@(r0,r6),r0
+  28:	00 64       	mov.b	r6,@(r0,r0)
+  2a:	00 2e       	mov.l	@(r0,r2),r0
+  2c:	00 65       	mov.w	r6,@(r0,r0)
+  2e:	00 78       	.word 0x0078
+  30:	00 00       	.word 0x0000
+	...

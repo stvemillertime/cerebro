@@ -1,0 +1,57 @@
+# sha256 8d9b6995e6a7e4674851fb11f4ca90957241413691c3261f5870a78820903618
+	.text
+	mov	107, %i0
+	stb %i0, [%fp+8]
+	mov	101, %i0
+	stb %i0, [%fp+9]
+	mov	114, %i0
+	stb %i0, [%fp+10]
+	mov	110, %i0
+	stb %i0, [%fp+11]
+	mov	101, %i0
+	stb %i0, [%fp+12]
+	mov	108, %i0
+	stb %i0, [%fp+13]
+	mov	51, %i0
+	stb %i0, [%fp+14]
+	mov	50, %i0
+	stb %i0, [%fp+15]
+	mov	107, %i0
+	stb %i0, [%fp+8]
+	mov	101, %i0
+	stb %i0, [%fp+9]
+	mov	114, %i0
+	stb %i0, [%fp+10]
+	mov	110, %i0
+	stb %i0, [%fp+11]
+	stb %i0, [%fp+12]
+	mov	108, %i0
+	stb %i0, [%fp+13]
+	mov	51, %i0
+	stb %i0, [%fp+14]
+	mov	50, %i0
+	stb %i0, [%fp+15]
+	sethi 26, %i0
+	or %i0, 869, %i0
+	sth %i0, [%fp+8]
+	sethi 28, %i0
+	or %i0, 622, %i0
+	sth %i0, [%fp+10]
+	sethi 25, %i0
+	or %i0, 364, %i0
+	sth %i0, [%fp+12]
+	sethi 12, %i0
+	or %i0, 818, %i0
+	sth %i0, [%fp+14]
+	sethi 1759580, %i0
+	or %i0, 622, %i0
+	st %i0, [%fp+8]
+	sethi 1661708, %i0
+	or %i0, 818, %i0
+	st %i0, [%fp+12]
+	sethi 1759580, %i0
+	or %i0, 622, %i0
+	st %i0, [%fp+8]
+	sethi 1661708, %i0
+	or %i0, 818, %i0
+	st %i0, [%fp+12]

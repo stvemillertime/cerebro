@@ -1,0 +1,53 @@
+
+obj/sparc/init.O2.o:	file format elf32-sparc
+
+Disassembly of section .text:
+
+00000000 <init>:
+       0: 9d e3 bf 90  	save %sp, -112, %sp
+       4: 31 00 00 00  	sethi 0, %i0
+       8: b2 06 20 00  	add %i0, 0, %i1
+       c: f4 0e 60 0e  	ldub [%i1+14], %i2
+      10: f6 0e 60 0c  	ldub [%i1+12], %i3
+      14: f8 0e 60 0d  	ldub [%i1+13], %i4
+      18: f4 2f bf fe  	stb %i2, [%fp+-2]
+      1c: b5 2e e0 08  	sll %i3, 8, %i2
+      20: b4 16 80 1c  	or %i2, %i4, %i2
+      24: f4 37 bf fc  	sth %i2, [%fp+-4]
+      28: f4 0e 60 02  	ldub [%i1+2], %i2
+      2c: f6 0e 60 03  	ldub [%i1+3], %i3
+      30: f0 0e 20 00  	ldub [%i0], %i0
+      34: f8 0e 60 01  	ldub [%i1+1], %i4
+      38: b5 2e a0 08  	sll %i2, 8, %i2
+      3c: b4 16 80 1b  	or %i2, %i3, %i2
+      40: b1 2e 20 08  	sll %i0, 8, %i0
+      44: b0 16 00 1c  	or %i0, %i4, %i0
+      48: b1 2e 20 10  	sll %i0, 16, %i0
+      4c: b0 16 00 1a  	or %i0, %i2, %i0
+      50: f0 27 bf f0  	st %i0, [%fp+-16]
+      54: f0 0e 60 0a  	ldub [%i1+10], %i0
+      58: f4 0e 60 0b  	ldub [%i1+11], %i2
+      5c: f6 0e 60 08  	ldub [%i1+8], %i3
+      60: f8 0e 60 09  	ldub [%i1+9], %i4
+      64: b1 2e 20 08  	sll %i0, 8, %i0
+      68: b0 16 00 1a  	or %i0, %i2, %i0
+      6c: b5 2e e0 08  	sll %i3, 8, %i2
+      70: b4 16 80 1c  	or %i2, %i4, %i2
+      74: b5 2e a0 10  	sll %i2, 16, %i2
+      78: b0 16 80 18  	or %i2, %i0, %i0
+      7c: f0 27 bf f8  	st %i0, [%fp+-8]
+      80: f0 0e 60 06  	ldub [%i1+6], %i0
+      84: f4 0e 60 07  	ldub [%i1+7], %i2
+      88: f6 0e 60 04  	ldub [%i1+4], %i3
+      8c: f2 0e 60 05  	ldub [%i1+5], %i1
+      90: b1 2e 20 08  	sll %i0, 8, %i0
+      94: b0 16 00 1a  	or %i0, %i2, %i0
+      98: b5 2e e0 08  	sll %i3, 8, %i2
+      9c: b2 16 80 19  	or %i2, %i1, %i1
+      a0: b3 2e 60 10  	sll %i1, 16, %i1
+      a4: b0 16 40 18  	or %i1, %i0, %i0
+      a8: f0 27 bf f4  	st %i0, [%fp+-12]
+      ac: 40 00 00 00  	call 0
+      b0: 90 07 bf f0  	add %fp, -16, %o0
+      b4: 81 c7 e0 08  	ret
+      b8: 81 e8 00 00  	restore

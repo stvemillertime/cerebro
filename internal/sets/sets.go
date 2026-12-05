@@ -70,6 +70,9 @@ func stackForms(a *arch.Arch) []string {
 				main = "store"
 			}
 			for _, n := range a.Sizes(form) {
+				if !a.General(n) {
+					continue // only small values fit: of use for UTF-16 below, not for text
+				}
 				out = append(out, fmt.Sprintf("%s(%s,size=%d)", id, form, n))
 				if n >= 4 {
 					out = append(out, fmt.Sprintf("%s(%s,size=%d,order=rev)", id, form, n))
@@ -95,8 +98,11 @@ func stackForms(a *arch.Arch) []string {
 			out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", wide, id, main, n))
 		}
 	}
-	if main == "store" {
-		out = append(out, fmt.Sprintf("%s | %s(load,size=2)", wide, id), fmt.Sprintf("utf32le | %s(store,size=4)", id)) // a character per register, a character per dword
+	if main == "store" && has(a.Sizes("load"), 2) {
+		out = append(out, fmt.Sprintf("%s | %s(load,size=2)", wide, id)) // a character per register
+	}
+	if main == "store" && has(a.Sizes("store"), 4) && !a.DataBE {
+		out = append(out, fmt.Sprintf("utf32le | %s(store,size=4)", id)) // a character per dword
 	}
 	return out
 }
@@ -111,7 +117,9 @@ func tightForms(a *arch.Arch) []string {
 	var out []string
 	for _, enc := range []string{"xorb(1-255)", "add(1-255)"} {
 		for _, n := range []int{1, 4} {
-			out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", enc, id, main, n))
+			if has(a.Sizes(main), n) && a.General(n) {
+				out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", enc, id, main, n))
+			}
 		}
 	}
 	return out
@@ -142,7 +150,7 @@ var all = []Set{
 	{"encodings", "Text encodings: hex, decimal, octal, binary, URL and escape forms, base-N.", encodings},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
 	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
-	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. About 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
+	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
 }
 
 // All returns every set.

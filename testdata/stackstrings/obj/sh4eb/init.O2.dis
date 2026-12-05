@@ -1,0 +1,35 @@
+
+obj/sh4eb/init.O2.o:     file format elf32-shbig-linux
+
+
+Disassembly of section .text:
+
+00000000 <init>:
+   0:	4f 22       	sts.l	pr,@-r15
+   2:	d1 09       	mov.l	28 <init+0x28>,r1	! 6c6c6f63
+   4:	7f f0       	add	#-16,r15
+   6:	64 f3       	mov	r15,r4
+   8:	90 0d       	mov.w	26 <init+0x26>,r0	! 4578
+   a:	14 12       	mov.l	r1,@(8,r4)
+   c:	d1 07       	mov.l	2c <init+0x2c>,r1	! 0 <init>
+   e:	d2 08       	mov.l	30 <init+0x30>,r2	! 56697274
+  10:	d3 08       	mov.l	34 <init+0x34>,r3	! 75616c41
+  12:	81 46       	mov.w	r0,@(12,r4)
+  14:	e0 00       	mov	#0,r0
+  16:	24 22       	mov.l	r2,@r4
+  18:	14 31       	mov.l	r3,@(4,r4)
+  1a:	41 0b       	jsr	@r1
+  1c:	80 4e       	mov.b	r0,@(14,r4)
+  1e:	7f 10       	add	#16,r15
+  20:	4f 26       	lds.l	@r15+,pr
+  22:	00 0b       	rts	
+  24:	00 09       	nop	
+  26:	45 78       	.word 0x4578
+  28:	6c 6c       	extu.b	r6,r12
+  2a:	6f 63       	mov	r6,r15
+  2c:	00 00       	.word 0x0000
+  2e:	00 00       	.word 0x0000
+  30:	56 69       	mov.l	@(36,r6),r6
+  32:	72 74       	add	#116,r2
+  34:	75 61       	add	#97,r5
+  36:	6c 41       	mov.w	@r4,r12

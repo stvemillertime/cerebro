@@ -1,0 +1,34 @@
+
+obj/sparc/chars.O0.o:	file format elf32-sparc
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: 9d e3 bf 90  	save %sp, -112, %sp
+       4: b0 10 20 6b  	mov	107, %i0
+       8: f0 2f bf f3  	stb %i0, [%fp+-13]
+       c: b0 10 20 65  	mov	101, %i0
+      10: f0 2f bf f4  	stb %i0, [%fp+-12]
+      14: b2 10 20 72  	mov	114, %i1
+      18: f2 2f bf f5  	stb %i1, [%fp+-11]
+      1c: b2 10 20 6e  	mov	110, %i1
+      20: f2 2f bf f6  	stb %i1, [%fp+-10]
+      24: f0 2f bf f7  	stb %i0, [%fp+-9]
+      28: b0 10 20 6c  	mov	108, %i0
+      2c: f0 2f bf f8  	stb %i0, [%fp+-8]
+      30: b2 10 20 33  	mov	51, %i1
+      34: f2 2f bf f9  	stb %i1, [%fp+-7]
+      38: b2 10 20 32  	mov	50, %i1
+      3c: f2 2f bf fa  	stb %i1, [%fp+-6]
+      40: b2 10 20 2e  	mov	46, %i1
+      44: f2 2f bf fb  	stb %i1, [%fp+-5]
+      48: b2 10 20 64  	mov	100, %i1
+      4c: f2 2f bf fc  	stb %i1, [%fp+-4]
+      50: f0 2f bf fd  	stb %i0, [%fp+-3]
+      54: f0 2f bf fe  	stb %i0, [%fp+-2]
+      58: b0 10 00 00  	mov	%g0, %i0
+      5c: f0 2f bf ff  	stb %i0, [%fp+-1]
+      60: 40 00 00 00  	call 0
+      64: 90 07 bf f3  	add %fp, -13, %o0
+      68: 81 c7 e0 08  	ret
+      6c: 81 e8 00 00  	restore

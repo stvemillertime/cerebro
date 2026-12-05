@@ -1,0 +1,28 @@
+
+obj/wasm/wide.O2.o:	file format wasm
+
+Disassembly of section CODE:
+
+00000000 <CODE>:
+        # 1 functions in section.
+
+00000001 <wide>:
+        .local i32
+       5: 23 80 80 80 80 00    	global.get	0
+       b: 41 10        	i32.const	16
+       d: 6b           	i32.sub 
+       e: 22 00        	local.tee	0
+      10: 24 80 80 80 80 00    	global.set	0
+      16: 20 00        	local.get	0
+      18: 42 e5 80 e0 83 d0 0c 	i64.const	433799561317
+      1f: 37 03 08     	i64.store	8
+      22: 20 00        	local.get	0
+      24: 42 e3 80 b4 83 c0 8c 80 17   	i64.const	12948278432563299
+      2d: 37 03 00     	i64.store	0
+      30: 20 00        	local.get	0
+      32: 10 80 80 80 80 00    	call	0
+      38: 20 00        	local.get	0
+      3a: 41 10        	i32.const	16
+      3c: 6a           	i32.add 
+      3d: 24 80 80 80 80 00    	global.set	0
+      43: 0b           	end

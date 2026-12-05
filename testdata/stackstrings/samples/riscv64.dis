@@ -1,0 +1,81 @@
+# sha256 c7ef6d0c2be2a9763da4b94b3374a213dded6601d0ffe4e7fc68982b9ef8bda8
+	.text
+	li	a0, 107
+	sb	a0, 8(sp)
+	li	a0, 101
+	sb	a0, 9(sp)
+	li	a0, 114
+	sb	a0, 10(sp)
+	li	a0, 110
+	sb	a0, 11(sp)
+	li	a0, 101
+	sb	a0, 12(sp)
+	li	a0, 108
+	sb	a0, 13(sp)
+	li	a0, 51
+	sb	a0, 14(sp)
+	li	a0, 50
+	sb	a0, 15(sp)
+	li	a0, 107
+	sb	a0, 8(sp)
+	li	a0, 101
+	sb	a0, 9(sp)
+	li	a0, 114
+	sb	a0, 10(sp)
+	li	a0, 110
+	sb	a0, 11(sp)
+	sb	a0, 12(sp)
+	li	a0, 108
+	sb	a0, 13(sp)
+	li	a0, 51
+	sb	a0, 14(sp)
+	li	a0, 50
+	sb	a0, 15(sp)
+	lui	a0, 6
+	addiw	a0, a0, 1387
+	sh	a0, 8(sp)
+	lui	a0, 7
+	addiw	a0, a0, -398
+	sh	a0, 10(sp)
+	lui	a0, 7
+	addiw	a0, a0, -923
+	sh	a0, 12(sp)
+	lui	a0, 3
+	addiw	a0, a0, 563
+	sh	a0, 14(sp)
+	lui	a0, 6
+	addiw	a0, a0, 1387
+	sh	a0, 8(sp)
+	lui	a0, 7
+	addiw	a0, a0, -398
+	sh	a0, 10(sp)
+	lui	a0, 7
+	addiw	a0, a0, -923
+	sh	a0, 12(sp)
+	lui	a0, 3
+	addiw	a0, a0, 563
+	sh	a0, 14(sp)
+	lui	a0, 452390
+	addiw	a0, a0, 1387
+	sw	a0, 8(sp)
+	lui	a0, 205623
+	addiw	a0, a0, -923
+	sw	a0, 12(sp)
+	lui	a0, 452390
+	addiw	a0, a0, 1387
+	sw	a0, 8(sp)
+	lui	a0, 205623
+	addiw	a0, a0, -923
+	sw	a0, 12(sp)
+	lui	a0, 452390
+	addiw	a0, a0, 1387
+	sw	a0, 8(sp)
+	lui	a0, 205623
+	addiw	a0, a0, -923
+	sw	a0, 12(sp)
+	lui	a0, 452390
+	addiw	a0, a0, 1387
+	sw	a0, 8(sp)
+	lui	a0, 205623
+	addiw	a0, a0, -923
+	sw	a0, 12(sp)

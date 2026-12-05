@@ -1,0 +1,20 @@
+
+obj/m68k/chars.O2.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <chars>:
+   0:	4e56 fff0      	linkw %fp,#-16
+   4:	2d7c 6b65 726e 	movel #1801810542,%fp@(-13)
+   a:	fff3 
+   c:	2d7c 656c 3332 	movel #1701589810,%fp@(-9)
+  12:	fff7 
+  14:	2d7c 2e64 6c6c 	movel #778333292,%fp@(-5)
+  1a:	fffb 
+  1c:	422e ffff      	clrb %fp@(-1)
+  20:	486e fff3      	pea %fp@(-13)
+  24:	4eb9 0000 0000 	jsr 0 <chars>
+  2a:	588f           	addql #4,%sp
+  2c:	4e5e           	unlk %fp
+  2e:	4e75           	rts

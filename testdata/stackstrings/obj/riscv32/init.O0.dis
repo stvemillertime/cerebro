@@ -1,0 +1,31 @@
+
+obj/riscv32/init.O0.o:	file format elf32-littleriscv
+
+Disassembly of section .text:
+
+00000000 <init>:
+       0: 01 11        	addi	sp, sp, -32
+       2: 06 ce        	sw	ra, 28(sp)
+       4: 22 cc        	sw	s0, 24(sp)
+       6: 00 10        	addi	s0, sp, 32
+       8: 01 45        	li	a0, 0
+       a: 23 0b a4 fe  	sb	a0, -10(s0)
+       e: 21 65        	lui	a0, 8
+      10: 13 05 55 84  	addi	a0, a0, -1979
+      14: 23 1a a4 fe  	sh	a0, -12(s0)
+      18: 37 75 6f 63  	lui	a0, 407287
+      1c: 13 05 c5 c6  	addi	a0, a0, -916
+      20: 23 28 a4 fe  	sw	a0, -16(s0)
+      24: 37 65 6c 41  	lui	a0, 267974
+      28: 13 05 55 17  	addi	a0, a0, 373
+      2c: 23 26 a4 fe  	sw	a0, -20(s0)
+      30: 37 75 72 74  	lui	a0, 476967
+      34: 13 05 65 95  	addi	a0, a0, -1706
+      38: 23 24 a4 fe  	sw	a0, -24(s0)
+      3c: 13 05 84 fe  	addi	a0, s0, -24
+      40: 97 00 00 00  	auipc	ra, 0
+      44: e7 80 00 00  	jalr	ra
+      48: f2 40        	lw	ra, 28(sp)
+      4a: 62 44        	lw	s0, 24(sp)
+      4c: 05 61        	addi	sp, sp, 32
+      4e: 82 80        	ret

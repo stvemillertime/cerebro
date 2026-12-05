@@ -10,11 +10,13 @@ import (
 type Arch struct {
 	ID     string
 	Label  string
-	Notes  string // limits a reader should know, shown by `describe`
-	Unit   int    // code unit size in bytes: 1 (x86), 2 (Thumb) or 4
-	CodeBE bool   // code units are stored most significant byte first
-	DataBE bool   // multi-byte values in memory are most significant byte first
-	ImmLE  bool   // a multi-byte immediate field is stored least significant byte first (x86)
+	Notes  string   // limits a reader should know, shown by `describe`
+	Refs   []string // where the encodings are specified
+	Unit   int      // code unit size in bytes: 1 (x86), 2 (Thumb) or 4
+	Whole  bool     // each template is one instruction, stored as a single unit of its own length (RISC-V)
+	CodeBE bool     // code units are stored most significant byte first
+	DataBE bool     // multi-byte values in memory are most significant byte first
+	ImmLE  bool     // a multi-byte immediate field is stored least significant byte first (x86)
 	Sample map[byte]uint64
 
 	Store map[int]Seq // store an immediate straight to the stack, by chunk size
@@ -24,7 +26,19 @@ type Arch struct {
 	Call  *CallSpec
 	Bases bool // the tables distinguish frame-pointer and stack-pointer addressing
 
+	// Lead is code that sits between one chunk's store and the next chunk's load whatever
+	// the compiler: on a bytecode machine, the pushes of the array and the index. Mid is
+	// the same between a chunk's load and its store.
+	Lead, Mid *Filler
+
 	gate gate
+}
+
+// Filler is a stretch of code the patterns skip: its length range, and real code of the
+// shortest and of a longer kind (as hex) for the assembled samples.
+type Filler struct {
+	Min, Max int
+	Sample   [2]string
 }
 
 // PushSpec describes pushing immediates onto the stack.
@@ -61,6 +75,12 @@ func init() {
 	x86Archs()
 	armArchs()
 	mipsArchs()
+	ppcArchs()
+	riscvArchs()
+	sparcArchs()
+	m68kArchs()
+	shArchs()
+	bytecodeArchs()
 }
 
 // Get returns the architecture with the given id.
@@ -106,7 +126,12 @@ func (a *Arch) Forms() []string {
 	if a.Push != nil {
 		out = append(out, "push")
 	}
-	out = append(out, "mixed", "windowed")
+	if len(a.generalSizes()) > 1 {
+		out = append(out, "mixed")
+		if a.General(4) && (a.General(1) || a.General(2)) {
+			out = append(out, "windowed")
+		}
+	}
 	if a.Call != nil {
 		out = append(out, "callover")
 	}
@@ -132,14 +157,36 @@ func (a *Arch) Sizes(form string) []int {
 	return out
 }
 
-// anySizes lists every chunk size the architecture can move by either route, largest first.
-func (a *Arch) anySizes() []int {
-	seen := map[int]bool{}
-	for n := range a.Store {
-		seen[n] = true
+// General reports whether the architecture can move any n-byte value with immediates. A
+// size that is not general only takes small values: SuperH loads a 16-bit value from an
+// 8-bit immediate when it fits, which is enough for a UTF-16 character and not for text.
+func (a *Arch) General(n int) bool {
+	if a.Store[n] != nil {
+		return true
 	}
-	for _, n := range a.Sizes("load") {
-		seen[n] = true
+	if a.Load[n] == nil || a.Save[n] == nil {
+		return false
+	}
+	for _, part := range a.Load[n] {
+		bounded := true
+		for _, alt := range part.Alts {
+			bounded = bounded && alt.Max != 0
+		}
+		if bounded {
+			return false
+		}
+	}
+	return true
+}
+
+// generalSizes lists every chunk size the architecture can move by either route whatever
+// the value, largest first.
+func (a *Arch) generalSizes() []int {
+	seen := map[int]bool{}
+	for _, n := range []int{1, 2, 4, 8} {
+		if a.General(n) {
+			seen[n] = true
+		}
 	}
 	var out []int
 	for n := range seen {

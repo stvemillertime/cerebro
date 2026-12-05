@@ -1,0 +1,105 @@
+
+obj/wasm/chars.O0.o:	file format wasm
+
+Disassembly of section CODE:
+
+00000000 <CODE>:
+        # 1 functions in section.
+
+00000001 <chars>:
+        .local i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32
+       6: 23 80 80 80 80 00    	global.get	0
+       c: 21 00        	local.set	0
+       e: 41 10        	i32.const	16
+      10: 21 01        	local.set	1
+      12: 20 00        	local.get	0
+      14: 20 01        	local.get	1
+      16: 6b           	i32.sub 
+      17: 21 02        	local.set	2
+      19: 20 02        	local.get	2
+      1b: 24 80 80 80 80 00    	global.set	0
+      21: 41 eb 00     	i32.const	107
+      24: 21 03        	local.set	3
+      26: 20 02        	local.get	2
+      28: 20 03        	local.get	3
+      2a: 3a 00 03     	i32.store8	3
+      2d: 41 e5 00     	i32.const	101
+      30: 21 04        	local.set	4
+      32: 20 02        	local.get	2
+      34: 20 04        	local.get	4
+      36: 3a 00 04     	i32.store8	4
+      39: 41 f2 00     	i32.const	114
+      3c: 21 05        	local.set	5
+      3e: 20 02        	local.get	2
+      40: 20 05        	local.get	5
+      42: 3a 00 05     	i32.store8	5
+      45: 41 ee 00     	i32.const	110
+      48: 21 06        	local.set	6
+      4a: 20 02        	local.get	2
+      4c: 20 06        	local.get	6
+      4e: 3a 00 06     	i32.store8	6
+      51: 41 e5 00     	i32.const	101
+      54: 21 07        	local.set	7
+      56: 20 02        	local.get	2
+      58: 20 07        	local.get	7
+      5a: 3a 00 07     	i32.store8	7
+      5d: 41 ec 00     	i32.const	108
+      60: 21 08        	local.set	8
+      62: 20 02        	local.get	2
+      64: 20 08        	local.get	8
+      66: 3a 00 08     	i32.store8	8
+      69: 41 33        	i32.const	51
+      6b: 21 09        	local.set	9
+      6d: 20 02        	local.get	2
+      6f: 20 09        	local.get	9
+      71: 3a 00 09     	i32.store8	9
+      74: 41 32        	i32.const	50
+      76: 21 0a        	local.set	10
+      78: 20 02        	local.get	2
+      7a: 20 0a        	local.get	10
+      7c: 3a 00 0a     	i32.store8	10
+      7f: 41 2e        	i32.const	46
+      81: 21 0b        	local.set	11
+      83: 20 02        	local.get	2
+      85: 20 0b        	local.get	11
+      87: 3a 00 0b     	i32.store8	11
+      8a: 41 e4 00     	i32.const	100
+      8d: 21 0c        	local.set	12
+      8f: 20 02        	local.get	2
+      91: 20 0c        	local.get	12
+      93: 3a 00 0c     	i32.store8	12
+      96: 41 ec 00     	i32.const	108
+      99: 21 0d        	local.set	13
+      9b: 20 02        	local.get	2
+      9d: 20 0d        	local.get	13
+      9f: 3a 00 0d     	i32.store8	13
+      a2: 41 ec 00     	i32.const	108
+      a5: 21 0e        	local.set	14
+      a7: 20 02        	local.get	2
+      a9: 20 0e        	local.get	14
+      ab: 3a 00 0e     	i32.store8	14
+      ae: 41 00        	i32.const	0
+      b0: 21 0f        	local.set	15
+      b2: 20 02        	local.get	2
+      b4: 20 0f        	local.get	15
+      b6: 3a 00 0f     	i32.store8	15
+      b9: 41 03        	i32.const	3
+      bb: 21 10        	local.set	16
+      bd: 20 02        	local.get	2
+      bf: 20 10        	local.get	16
+      c1: 6a           	i32.add 
+      c2: 21 11        	local.set	17
+      c4: 20 11        	local.get	17
+      c6: 21 12        	local.set	18
+      c8: 20 12        	local.get	18
+      ca: 10 80 80 80 80 00    	call	0
+      d0: 41 10        	i32.const	16
+      d2: 21 13        	local.set	19
+      d4: 20 02        	local.get	2
+      d6: 20 13        	local.get	19
+      d8: 6a           	i32.add 
+      d9: 21 14        	local.set	20
+      db: 20 14        	local.get	20
+      dd: 24 80 80 80 80 00    	global.set	0
+      e3: 0f           	return
+      e4: 0b           	end

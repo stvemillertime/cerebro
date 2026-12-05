@@ -1,0 +1,40 @@
+
+obj/riscv32/chars.O0.o:	file format elf32-littleriscv
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: 01 11        	addi	sp, sp, -32
+       2: 06 ce        	sw	ra, 28(sp)
+       4: 22 cc        	sw	s0, 24(sp)
+       6: 00 10        	addi	s0, sp, 32
+       8: 13 05 b0 06  	li	a0, 107
+       c: a3 05 a4 fe  	sb	a0, -21(s0)
+      10: 13 05 50 06  	li	a0, 101
+      14: 23 06 a4 fe  	sb	a0, -20(s0)
+      18: 93 05 20 07  	li	a1, 114
+      1c: a3 06 b4 fe  	sb	a1, -19(s0)
+      20: 93 05 e0 06  	li	a1, 110
+      24: 23 07 b4 fe  	sb	a1, -18(s0)
+      28: a3 07 a4 fe  	sb	a0, -17(s0)
+      2c: 13 05 c0 06  	li	a0, 108
+      30: 23 08 a4 fe  	sb	a0, -16(s0)
+      34: 93 05 30 03  	li	a1, 51
+      38: a3 08 b4 fe  	sb	a1, -15(s0)
+      3c: 93 05 20 03  	li	a1, 50
+      40: 23 09 b4 fe  	sb	a1, -14(s0)
+      44: 93 05 e0 02  	li	a1, 46
+      48: a3 09 b4 fe  	sb	a1, -13(s0)
+      4c: 93 05 40 06  	li	a1, 100
+      50: 23 0a b4 fe  	sb	a1, -12(s0)
+      54: a3 0a a4 fe  	sb	a0, -11(s0)
+      58: 23 0b a4 fe  	sb	a0, -10(s0)
+      5c: 01 45        	li	a0, 0
+      5e: a3 0b a4 fe  	sb	a0, -9(s0)
+      62: 13 05 b4 fe  	addi	a0, s0, -21
+      66: 97 00 00 00  	auipc	ra, 0
+      6a: e7 80 00 00  	jalr	ra
+      6e: f2 40        	lw	ra, 28(sp)
+      70: 62 44        	lw	s0, 24(sp)
+      72: 05 61        	addi	sp, sp, 32
+      74: 82 80        	ret

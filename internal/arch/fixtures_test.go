@@ -33,15 +33,37 @@ func fixtureInput(a *Arch, object string) string {
 		return "kernel32.dll"
 	case "init":
 		return "VirtualAllocEx"
+	case "wide":
+		return utf16("cmd.exe", a.DataBE)
 	}
-	return utf16("cmd.exe", a.DataBE)
+	return "kernel32.dll" // the bytecode fixtures: see src/bytecode
+}
+
+// objects lists an architecture's fixture files: everything but the listings.
+func objects(t *testing.T, a *Arch) []string {
+	t.Helper()
+	all, _ := filepath.Glob(filepath.Join(fixtures, "obj", a.ID, "*"))
+	var out []string
+	for _, f := range all {
+		if !strings.HasSuffix(f, ".dis") {
+			out = append(out, f)
+		}
+	}
+	want := 6 // three C sources at two optimisation levels
+	if a.Unit == 1 && a.ID != "x86" && a.ID != "x64" && a.ID != "wasm" {
+		want = 1 // one compiled class, dex or assembly
+	}
+	if len(out) != want {
+		t.Fatalf("%s: %d fixture objects, want %d (run testdata/stackstrings/build.sh --docker)", a.ID, len(out), want)
+	}
+	return out
 }
 
 // Reality check: the patterns must match what a real compiler emitted. Each line names an
 // object under testdata/stackstrings/obj/<arch>/ and the form that has to find its string.
 func TestPatternsMatchCompilerOutput(t *testing.T) {
 	type want struct {
-		object string
+		object string // "name" or "name:input" when the object holds more than one string
 		o      Options
 	}
 	byteWise := []want{{"chars.O0", Options{Form: "load", Size: 1}}, {"chars.O0", Options{Form: "load", Size: 1, Nul: 1}}, {"wide.O0", Options{Form: "load", Size: 2}}}
@@ -50,6 +72,10 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 		want{"init.O2", Options{Form: "load", Size: 4, Rev: true}})
 	mips32 := append(append([]want(nil), byteWise...),
 		want{"chars.O2", Options{Form: "load", Size: 4, Rev: true, GapMax: 4}}) // an unrelated sb sits between ori and sw
+	ppc32 := append(append([]want(nil), byteWise...),
+		want{"chars.O2", Options{Form: "load", Size: 4}}, want{"chars.O2", Options{Form: "mixed", Nul: 1}}, want{"init.O2", Options{Form: "load", Size: 4, Rev: true}})
+	charsO2 := append(append([]want(nil), byteWise...), want{"chars.O2", Options{Form: "load", Size: 1}}) // these compilers keep the byte stores at -O2
+	superh := []want{{"chars.O0", Options{Form: "load", Size: 1}}, {"wide.O0", Options{Form: "load", Size: 2}}}
 	for id, wants := range map[string][]want{
 		"x86": {{"chars.O0", Options{Form: "store", Size: 1}}, {"chars.O0", Options{Form: "store", Size: 1, Base: "bp", Nul: 1}},
 			{"wide.O0", Options{Form: "store", Size: 2}}, {"wide.O0", Options{Form: "store", Size: 2, Nul: 2}},
@@ -68,14 +94,43 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 		"mipsel":   mips32,
 		"mips64":   byteWise,
 		"mips64el": byteWise,
+		"ppc":      ppc32,
+		"ppcle":    ppc32,
+		"ppc64":    byteWise,
+		"ppc64le":  byteWise,
+		// lui+addi with the carry (and c.lui for "Ex"), stored with sw, c.swsp and sh
+		"riscv32": append(append([]want(nil), charsO2...), want{"init.O2", Options{Form: "load", Size: 4, Rev: true}}, want{"init.O2", Options{Form: "mixed", Rev: true, Nul: 1}}),
+		"riscv64": charsO2,
+		"sparc":   charsO2,
+		"sparc64": charsO2,
+		"m68k": {{"chars.O0", Options{Form: "store", Size: 1}}, {"wide.O0", Options{Form: "store", Size: 2}},
+			{"chars.O2", Options{Form: "store", Size: 4}}, {"init.O2", Options{Form: "mixed"}}, {"wide.O2", Options{Form: "mixed", Nul: 2}},
+			{"init.O0", Options{Form: "store", Size: 4, GapMin: 2, GapMax: 2}}}, // through (a0), which addq steps along
+		"sh4":   superh,
+		"sh4eb": superh,
+		"wasm": append(append([]want(nil), byteWise...),
+			want{"chars.O2", Options{Form: "load", Size: 8}}, want{"chars.O2", Options{Form: "mixed", Rev: true, Nul: 1}}, // i64.const, i32.const and a zero byte
+			want{"wide.O2", Options{Form: "mixed", Rev: true, Nul: 2}}),
+		"jvm":    {{"Chars", Options{Form: "load", Size: 1}}, {"Chars:VirtualAllocEx", Options{Form: "load", Size: 1}}}, // castore, and javac's byte-array initialiser
+		"dalvik": {{"classes", Options{Form: "load", Size: 1}}},
+		"dotnet": {{"Chars", Options{Form: "load", Size: 1}}, {"Chars:VirtualAllocEx", Options{Form: "load", Size: 1}}},
 	} {
 		a := must(t, id)
 		for _, w := range wants {
-			data, err := os.ReadFile(filepath.Join(fixtures, "obj", id, w.object+".o"))
-			if err != nil {
-				t.Fatalf("%v (run testdata/stackstrings/build.sh --docker)", err)
+			var data []byte
+			for _, path := range objects(t, a) {
+				if name, _, _ := strings.Cut(w.object, ":"); strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) == name {
+					data, _ = os.ReadFile(path)
+				}
 			}
-			r, err := a.Emit([]byte(fixtureInput(a, w.object)), w.o)
+			if data == nil {
+				t.Fatalf("%s: no fixture %s (run testdata/stackstrings/build.sh --docker)", id, w.object)
+			}
+			in := fixtureInput(a, w.object)
+			if _, other, ok := strings.Cut(w.object, ":"); ok {
+				in = other
+			}
+			r, err := a.Emit([]byte(in), w.o)
 			if err != nil {
 				t.Errorf("%s %s %+v: %v", id, w.object, w.o, err)
 			} else if ir.FindHex(r.Tokens, data) < 0 {
@@ -86,19 +141,19 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 }
 
 // No pattern for a string the fixtures do not contain may match any of them, and a
-// literal-pool load (AArch64 at -O2) is not a stack string: those objects match nothing.
+// literal-pool load (AArch64 and SuperH at -O2) or a data table (d8's array initialiser)
+// is not a stack string: those objects match nothing.
 func TestPatternsDoNotMatchOtherCode(t *testing.T) {
 	for _, a := range All() {
-		objects, _ := filepath.Glob(filepath.Join(fixtures, "obj", a.ID, "*.o"))
-		if len(objects) != 6 {
-			t.Fatalf("%s: %d fixture objects, want 6", a.ID, len(objects))
-		}
-		for _, path := range objects {
+		for _, path := range objects(t, a) {
 			data, _ := os.ReadFile(path)
-			object := strings.TrimSuffix(filepath.Base(path), ".o")
+			object := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 			inputs := []string{"LoadLibraryA", utf16("ntdll", a.DataBE)}
-			if strings.HasPrefix(a.ID, "arm64") && strings.HasSuffix(object, ".O2") {
+			if (strings.HasPrefix(a.ID, "arm64") || strings.HasPrefix(a.ID, "sh4")) && strings.HasSuffix(object, ".O2") && !strings.HasPrefix(object, "wide") {
 				inputs = append(inputs, fixtureInput(a, object))
+			}
+			if a.ID == "dalvik" {
+				inputs = append(inputs, "VirtualAllocEx")
 			}
 			for _, in := range inputs {
 				for _, form := range a.Forms() {
@@ -150,16 +205,27 @@ func sampleListing(a *Arch) string {
 // Regenerate with UPDATE_SAMPLES=1 go test ./internal/arch/ and then run build.sh --docker.
 func TestAssembledSamplesDisassemble(t *testing.T) {
 	mnemonics := map[string][]string{
-		"x86":   {"movb\t$107, 8(%ebp)", "movl\t$1852990827", "pushl\t$842230885", "movw\t$25963"},
-		"x64":   {"movabsq\t$3617354108609127787, %rax", "movq\t%rax, 8(%rbp)", "pushq\t%rax"},
-		"arm64": {"mov\tw8, #107", "strb\tw8, [sp, #8]", "movk\tx8, #12851, lsl #48", "str\tx8, [sp, #64]"},
-		"arm":   {"movw\tr0, #107", "strb\tr0, [sp, #8]", "movt\tr0, #28274", "str\tr0, [sp, #8]"},
-		"thumb": {"movs\tr0, #107", "strb.w\tr0, [sp, #8]", "movt\tr0, #28274", "str.w\tr0, [sp, #8]"},
-		"mips":  {"addiu\t$1, $zero, 107", "sb\t$1, 8($fp)", "lui\t$1, 27493", "ori\t$1, $1, 29294", "sw\t$1, 8($fp)"},
+		"x86":     {"movb\t$107, 8(%ebp)", "movl\t$1852990827", "pushl\t$842230885", "movw\t$25963"},
+		"x64":     {"movabsq\t$3617354108609127787, %rax", "movq\t%rax, 8(%rbp)", "pushq\t%rax"},
+		"arm64":   {"mov\tw8, #107", "strb\tw8, [sp, #8]", "movk\tx8, #12851, lsl #48", "str\tx8, [sp, #64]"},
+		"arm":     {"movw\tr0, #107", "strb\tr0, [sp, #8]", "movt\tr0, #28274", "str\tr0, [sp, #8]"},
+		"thumb":   {"movs\tr0, #107", "strb.w\tr0, [sp, #8]", "movt\tr0, #28274", "str.w\tr0, [sp, #8]"},
+		"mips":    {"addiu\t$1, $zero, 107", "sb\t$1, 8($fp)", "lui\t$1, 27493", "ori\t$1, $1, 29294", "sw\t$1, 8($fp)"},
+		"ppc":     {"li 3, 107", "stb 3, 8(1)", "stb 3, 8(31)", "lis 3, 27493", "ori 3, 3, 29294", "stw 3, 8(1)", "sth 3, 10(31)"},
+		"ppc64le": {"li 3, 107", "lis 3, 28274", "ori 3, 3, 25963", "stw 3, 8(1)"},
+		"riscv32": {"li\ta0, 107", "sb\ta0, 8(sp)", "lui\ta0, 452390", "addi\ta0, a0, 1387", "sw\ta0, 8(sp)", "sh\ta0, 8(sp)"},
+		"riscv64": {"li\ta0, 107", "lui\ta0, 452390", "addiw\ta0, a0, 1387", "sw\ta0, 8(sp)"},
+		"sparc":   {"mov\t107, %i0", "stb %i0, [%fp+8]", "sethi 1661708, %i0", "or %i0, 622, %i0", "st %i0, [%fp+8]", "sth %i0, [%fp+8]"},
+		"m68k":    {"moveb #107,%fp@(8)", "movew #27493,%fp@(8)", "movel #1801810542,%fp@(8)", "movel #1801810542,%sp@-", "pea 0x6b65726e", "moveb #107,%fp@\n"},
+		"sh4":     {"mov\t#107,r1", "mov.b\tr0,@(8,r14)", "mov\tr1,r0", "mov.b\tr1,@r14"},
+		"sh4eb":   {"mov\t#107,r1", "mov.b\tr0,@(8,r14)"},
 	}
 	for _, a := range All() {
-		if a.ID == "armeb" || a.ID == "thumbeb" {
+		switch a.ID {
+		case "armeb", "thumbeb":
 			continue // llvm-mc reads ARM code as little-endian whatever the triple; the compiled objects cover these
+		case "dotnet", "jvm", "dalvik", "wasm":
+			continue // their disassemblers read whole files, not loose bytecode; the compiled fixtures cover these
 		}
 		hexPath := filepath.Join(fixtures, "samples", a.ID+".hex")
 		want := sampleListing(a)
@@ -179,7 +245,7 @@ func TestAssembledSamplesDisassemble(t *testing.T) {
 		if !bytes.HasPrefix(dis, []byte("# sha256 "+sum(want)+"\n")) {
 			t.Errorf("samples/%s.dis was not made from the current %s.hex: rerun build.sh --docker", a.ID, a.ID)
 		}
-		for _, bad := range []string{"invalid", "warning", "error", "unknown", "<unknown>"} {
+		for _, bad := range []string{"invalid", "warning", "error", "unknown", "<unknown>", "illegal", ".word", ".short", ".byte"} {
 			if bytes.Contains(bytes.ToLower(dis), []byte(bad)) {
 				t.Errorf("samples/%s.dis: the disassembler reports %q", a.ID, bad)
 			}

@@ -13,7 +13,8 @@ import (
 //
 //	0 1     fixed bits (the opcode)
 //	a … h   immediate bits. One letter is one field; a split immediate uses several
-//	        letters, and its value is the fields joined in alphabetical order.
+//	A … H   letters, and its value is the fields joined in alphabetical order, the
+//	        lower-case letters first.
 //	?       a free bit, assembled as 0
 //	!       a free bit, assembled as 1
 //	other   a free field (register, stack offset), assembled from a sample value
@@ -25,6 +26,8 @@ type Alt struct {
 	Bits string
 	Base string // "bp" or "sp" when the encoding addresses the stack through that register
 	Max  uint64 // when set, usable only for chunk values up to Max
+	Min  uint64 // usable only for chunk values from Min
+	Zero bool   // usable only for a zero chunk (a move from the zero register)
 }
 
 // Part is a run of bytes with one or more alternative encodings. Shift selects which bits
@@ -32,6 +35,12 @@ type Alt struct {
 type Part struct {
 	Alts  []Alt
 	Shift uint
+	// Add is added to the chunk value before the shift. RISC-V's lui takes the upper bits
+	// plus a carry (Add 0x800), because the addi that follows sign-extends its 12 bits.
+	Add uint64
+	// Min leaves the part out for chunk values below it: SPARC loads a value that fits 13
+	// bits with one instruction and has no use for sethi.
+	Min uint64
 	// ZeroSkip marks an instruction that only adds bits to a value another instruction
 	// started (movk, movt, lui/ori): compilers leave it out when its bits are all zero.
 	ZeroSkip bool
@@ -50,7 +59,10 @@ func rep(c string, n int) string {
 	return s
 }
 
-func isImm(c byte) bool { return c >= 'a' && c <= 'h' }
+// immLetters are the immediate field letters, most significant field first.
+const immLetters = "abcdefghABCDEFGH"
+
+func isImm(c byte) bool { return (c >= 'a' && c <= 'h') || (c >= 'A' && c <= 'H') }
 
 // immWidth returns the number of immediate bits in a template.
 func immWidth(tmpl string) int {
@@ -77,13 +89,17 @@ func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (v
 			width[c]++
 		}
 	}
-	if len(s) == 0 || len(s)%(8*a.Unit) != 0 {
+	unit := a.Unit
+	if a.Whole {
+		unit = len(s) / 8
+	}
+	if len(s) == 0 || len(s)%8 != 0 || len(s)%(8*a.Unit) != 0 {
 		return nil, nil, nil, fmt.Errorf("%s: template %q is %d bits, not a whole number of %d-byte units", a.ID, tmpl, len(s), a.Unit)
 	}
 	immW, immAt := 0, map[byte]int{}
-	for c := byte('a'); c <= 'h'; c++ {
-		immAt[c] = immW
-		immW += width[c]
+	for i := 0; i < len(immLetters); i++ {
+		immAt[immLetters[i]] = immW
+		immW += width[immLetters[i]]
 	}
 	if a.ImmLE && immW > 8 {
 		if immW%8 != 0 {
@@ -116,8 +132,8 @@ func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (v
 		mask[i/8] |= byte(fixed) << (7 - i%8)
 	}
 	if !a.CodeBE {
-		for u := 0; u < len(val); u += a.Unit {
-			for i, j := u, u+a.Unit-1; i < j; i, j = i+1, j-1 {
+		for u := 0; u < len(val); u += unit {
+			for i, j := u, u+unit-1; i < j; i, j = i+1, j-1 {
 				val[i], val[j] = val[j], val[i]
 				mask[i], mask[j] = mask[j], mask[i]
 				immMask[i], immMask[j] = immMask[j], immMask[i]
@@ -132,6 +148,29 @@ func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (v
 type piece struct {
 	tokens []ir.HexToken
 	asm    [2][]byte
+	// pre is how many more bytes the jump in front of this piece may skip: the length of
+	// an optional load that is not spelled out (see op).
+	pre int
+}
+
+// maxLen is the longest run of bytes a token sequence can match.
+func maxLen(tokens []ir.HexToken) int {
+	n := 0
+	for _, t := range tokens {
+		switch t.T {
+		case ir.TJump:
+			n += t.Max
+		case ir.TAlt:
+			m := 0
+			for _, o := range t.Options {
+				m = max(m, maxLen(o))
+			}
+			n += m
+		default:
+			n++
+		}
+	}
+	return n
 }
 
 func (p *piece) add(q piece) {
@@ -233,7 +272,10 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 	}
 	var out piece
 	for i, part := range s {
-		if w := immWidth(part.Alts[0].Bits); part.ZeroSkip && w > 0 && w < 64 && val>>part.Shift&(1<<w-1) == 0 {
+		if val < part.Min {
+			continue
+		}
+		if w := immWidth(part.Alts[0].Bits); part.ZeroSkip && w > 0 && w < 64 && (val+part.Add)>>part.Shift&(1<<w-1) == 0 {
 			if i < len(s)-1 || len(out.tokens) > 0 {
 				continue // nothing to add; an all-zero value keeps its last instruction
 			}
@@ -241,7 +283,7 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 		type encoded struct{ v, mask, imm []byte }
 		var encs []encoded
 		for _, alt := range part.Alts {
-			if (alt.Base != "" && base != "" && base != "any" && alt.Base != base) || (alt.Max != 0 && val > alt.Max) {
+			if (alt.Base != "" && base != "" && base != "any" && alt.Base != base) || (alt.Max != 0 && val > alt.Max) || val < alt.Min || (alt.Zero && val != 0) {
 				continue
 			}
 			w := immWidth(alt.Bits)
@@ -249,13 +291,20 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 			if w < 64 {
 				m = 1<<w - 1
 			}
-			v, mask, imm, err := a.encode(alt.Bits, val>>part.Shift&m, known>>part.Shift&m, sample)
+			field, fieldKnown := (val+part.Add)>>part.Shift&m, known>>part.Shift&m
+			if part.Add != 0 {
+				fieldKnown = m // a carry mixes the bits: such a part is only used on fully known chunks
+			}
+			v, mask, imm, err := a.encode(alt.Bits, field, fieldKnown, sample)
 			if err != nil {
 				return out, err
 			}
 			encs = append(encs, encoded{v, mask, imm})
 		}
 		if len(encs) == 0 {
+			if base == "" || base == "any" {
+				return out, SkipError(fmt.Sprintf("%s has no instruction that carries the value %#x in this form, skipped", a.ID, val))
+			}
 			return out, fmt.Errorf("%s: no encoding for this value with base=%s", a.ID, base)
 		}
 		// With several alternatives, a byte that itself needs an alternation would nest.
@@ -288,7 +337,7 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 		if options == nil {
 			return out, fmt.Errorf("%s: an instruction needs more than %d alternatives", a.ID, maxOptions)
 		}
-		out.add(piece{alternation(options), [2][]byte{encs[0].v, encs[len(encs)-1].v}})
+		out.add(piece{tokens: alternation(options), asm: [2][]byte{encs[0].v, encs[len(encs)-1].v}})
 	}
 	return out, nil
 }

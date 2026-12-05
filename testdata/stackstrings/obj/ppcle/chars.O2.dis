@@ -1,0 +1,26 @@
+
+obj/ppcle/chars.O2.o:	file format elf32-powerpcle
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: a6 02 08 7c  	mflr 0
+       4: 04 00 01 90  	stw 0, 4(1)
+       8: e0 ff 21 94  	stwu 1, -32(1)
+       c: 72 6e 60 3c  	lis 3, 28274
+      10: 6b 65 63 60  	ori 3, 3, 25963
+      14: 13 00 61 90  	stw 3, 19(1)
+      18: 33 32 60 3c  	lis 3, 12851
+      1c: 65 6c 63 60  	ori 3, 3, 27749
+      20: 17 00 61 90  	stw 3, 23(1)
+      24: 6c 6c 60 3c  	lis 3, 27756
+      28: 2e 64 63 60  	ori 3, 3, 25646
+      2c: 1b 00 61 90  	stw 3, 27(1)
+      30: 00 00 60 38  	li 3, 0
+      34: 1f 00 61 98  	stb 3, 31(1)
+      38: 13 00 61 38  	addi 3, 1, 19
+      3c: 01 00 00 48  	bl 0x3c <chars+0x3c>
+      40: 24 00 01 80  	lwz 0, 36(1)
+      44: 20 00 21 38  	addi 1, 1, 32
+      48: a6 03 08 7c  	mtlr 0
+      4c: 20 00 80 4e  	blr

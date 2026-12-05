@@ -1,0 +1,96 @@
+Processing 'obj/dalvik/classes.dex'...
+Opened 'obj/dalvik/classes.dex', DEX version '038'
+Class #0            -
+  Class descriptor  : 'LChars;'
+  Access flags      : 0x0001 (PUBLIC)
+  Superclass        : 'Ljava/lang/Object;'
+  Interfaces        -
+  Static fields     -
+  Instance fields   -
+  Direct methods    -
+    #0              : (in LChars;)
+      name          : '<init>'
+      type          : '()V'
+      access        : 0x10001 (PUBLIC CONSTRUCTOR)
+      code          -
+      registers     : 1
+      ins           : 1
+      outs          : 1
+      insns size    : 4 16-bit code units
+00014c:                                        |[00014c] Chars.<init>:()V
+00015c: 7010 0300 0000                         |0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@0003
+000162: 0e00                                   |0003: return-void
+      catches       : (none)
+      positions     : 
+      locals        : 
+
+    #1              : (in LChars;)
+      name          : 'chars'
+      type          : '([C)V'
+      access        : 0x0008 (STATIC)
+      code          -
+      registers     : 4
+      ins           : 1
+      outs          : 0
+      insns size    : 59 16-bit code units
+000164:                                        |[000164] Chars.chars:([C)V
+000174: 1200                                   |0000: const/4 v0, #int 0 // #0
+000176: 1301 6b00                              |0001: const/16 v1, #int 107 // #6b
+00017a: 5001 0300                              |0003: aput-char v1, v3, v0
+00017e: 1210                                   |0005: const/4 v0, #int 1 // #1
+000180: 1301 6500                              |0006: const/16 v1, #int 101 // #65
+000184: 5001 0300                              |0008: aput-char v1, v3, v0
+000188: 1220                                   |000a: const/4 v0, #int 2 // #2
+00018a: 1302 7200                              |000b: const/16 v2, #int 114 // #72
+00018e: 5002 0300                              |000d: aput-char v2, v3, v0
+000192: 1230                                   |000f: const/4 v0, #int 3 // #3
+000194: 1302 6e00                              |0010: const/16 v2, #int 110 // #6e
+000198: 5002 0300                              |0012: aput-char v2, v3, v0
+00019c: 1240                                   |0014: const/4 v0, #int 4 // #4
+00019e: 5001 0300                              |0015: aput-char v1, v3, v0
+0001a2: 1250                                   |0017: const/4 v0, #int 5 // #5
+0001a4: 1301 6c00                              |0018: const/16 v1, #int 108 // #6c
+0001a8: 5001 0300                              |001a: aput-char v1, v3, v0
+0001ac: 1260                                   |001c: const/4 v0, #int 6 // #6
+0001ae: 1302 3300                              |001d: const/16 v2, #int 51 // #33
+0001b2: 5002 0300                              |001f: aput-char v2, v3, v0
+0001b6: 1270                                   |0021: const/4 v0, #int 7 // #7
+0001b8: 1302 3200                              |0022: const/16 v2, #int 50 // #32
+0001bc: 5002 0300                              |0024: aput-char v2, v3, v0
+0001c0: 1300 0800                              |0026: const/16 v0, #int 8 // #8
+0001c4: 1302 2e00                              |0028: const/16 v2, #int 46 // #2e
+0001c8: 5002 0300                              |002a: aput-char v2, v3, v0
+0001cc: 1300 0900                              |002c: const/16 v0, #int 9 // #9
+0001d0: 1302 6400                              |002e: const/16 v2, #int 100 // #64
+0001d4: 5002 0300                              |0030: aput-char v2, v3, v0
+0001d8: 1300 0a00                              |0032: const/16 v0, #int 10 // #a
+0001dc: 5001 0300                              |0034: aput-char v1, v3, v0
+0001e0: 1300 0b00                              |0036: const/16 v0, #int 11 // #b
+0001e4: 5001 0300                              |0038: aput-char v1, v3, v0
+0001e8: 0e00                                   |003a: return-void
+      catches       : (none)
+      positions     : 
+      locals        : 
+
+    #2              : (in LChars;)
+      name          : 'init'
+      type          : '()[B'
+      access        : 0x0008 (STATIC)
+      code          -
+      registers     : 1
+      ins           : 0
+      outs          : 0
+      insns size    : 19 16-bit code units
+000114:                                        |[000114] Chars.init:()[B
+000124: 1300 0e00                              |0000: const/16 v0, #int 14 // #e
+000128: 2300 0300                              |0002: new-array v0, v0, [B // type@0003
+00012c: 2600 0400 0000                         |0004: fill-array-data v0, 00000008 // +00000004
+000132: 1100                                   |0007: return-object v0
+000134: 0003 0100 0e00 0000 5669 7274 7561 ... |0008: array-data (11 units)
+      catches       : (none)
+      positions     : 
+      locals        : 
+
+  Virtual methods   -
+  source_file_idx   : -1 (unknown)
+

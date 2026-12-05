@@ -24,8 +24,17 @@ func arm64(id, label string, dataBE bool) *Arch {
 		Save: map[int]Seq{1: arm64Store("00"), 2: arm64Store("01"), 4: arm64Store("10"), 8: arm64Store("11")},
 		// bl over the data: the branch field counts 4-byte words from the bl itself.
 		Call: &CallSpec{Op: Seq{one("100101" + rep("a", 26))}, Imm: func(n int) uint64 { return uint64(1 + (n+3)/4) }, Align: 4},
-		gate: gate{elf: 183, elfBE: dataBE, pe: []int{0xaa64}, macho: 0x0100000c, macho64: true},
+		gate: leOnly(gate{elf: 183, elfBE: dataBE, pe: []int{0xaa64}, macho: 0x0100000c, macho64: true}),
 	}
+}
+
+// leOnly drops the PE and Mach-O identifiers from a big-endian table: those formats only
+// exist little-endian for ARM.
+func leOnly(g gate) gate {
+	if g.elfBE {
+		g.pe, g.macho, g.macho64 = nil, 0, false
+	}
+	return g
 }
 
 // bigEndianNote states what the big-endian ARM tables match: code stored big-endian.
@@ -52,7 +61,7 @@ func arm32(id, label string, be bool) *Arch {
 		},
 		// bl over the data: the branch field counts words from the bl plus 8.
 		Call: &CallSpec{Op: Seq{one("1110 1011" + rep("a", 24))}, Imm: func(n int) uint64 { return uint64((n+3)/4-1) & 0xffffff }, Align: 4},
-		gate: gate{elf: 40, elfBE: be, pe: []int{0x1c0}, macho: 12},
+		gate: leOnly(gate{elf: 40, elfBE: be, pe: []int{0x1c0}, macho: 12}),
 	}
 }
 
@@ -71,7 +80,7 @@ func thumb(id, label string, be bool) *Arch {
 			2: {{Alts: []Alt{wide("010"), {Bits: "1000 ?ooo oo??? ttt"}}}},                               // strh.w | strh (16-bit)
 			4: {{Alts: []Alt{wide("100"), {Bits: "0110 ?ooo oo??? ttt"}, {Bits: "1001 ?ttt oooooooo"}}}}, // str.w | str | str sp-relative
 		},
-		gate: gate{elf: 40, elfBE: be, pe: []int{0x1c2, 0x1c4}, macho: 12},
+		gate: leOnly(gate{elf: 40, elfBE: be, pe: []int{0x1c2, 0x1c4}, macho: 12}),
 	}
 }
 

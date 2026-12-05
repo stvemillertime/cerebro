@@ -1,6 +1,7 @@
 package arch
 
 import (
+	"encoding/hex"
 	"fmt"
 
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
@@ -57,26 +58,23 @@ func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (pie
 	if s := a.Store[len(c)]; s != nil && kind != "load" {
 		return a.seq(s, val, known, base, off)
 	}
-	load, save := a.Load[len(c)], a.Save[len(c)]
-	if load == nil || save == nil || kind == "store" {
+	if kind == "store" {
 		return piece{}, fmt.Errorf("%s has no %d-byte %s form", a.ID, len(c), kind)
 	}
-	l, err := a.seq(load, val, known, base, off)
+	l, head, tail, err := a.loadSave(c, o, off)
 	if err != nil {
-		return l, err
+		return piece{}, err
 	}
-	// The store is split after its first part (on x86, the opcode) so that an optional
-	// load can be written as one flat alternation in front of what every case shares.
-	head, err := a.seq(save[:1], 0, 0, base, off)
-	if err != nil {
-		return head, err
-	}
-	tail, err := a.seq(save[1:], 0, 0, base, off)
-	if err != nil {
-		return tail, err
-	}
-	both := join([]piece{l, head}, o) // the gap also applies between the load and its store
-	if reuse {
+	both := a.join([]piece{l, head}, o, a.Mid) // the gap also applies between the load and its store
+	inner, _, _ := a.jump(o, a.Mid)
+	outer, _, _ := a.jump(o, a.Lead)
+	switch {
+	case reuse && inner.Max > 0 && max(inner.Max, outer.Max) > maxAltJump:
+		// An optional load is an alternation, which YARA-X does not match reliably next
+		// to jumps this long (see safe). So only the store is spelled out, and the jump
+		// in front of it is let to run over a load.
+		both = piece{tokens: head.tokens, asm: [2][]byte{head.asm[0], both.asm[1]}, pre: maxLen(both.tokens) - maxLen(head.tokens)}
+	case reuse:
 		with, without := flat(both.tokens, maxFlat), flat(head.tokens, maxFlat)
 		if with != nil && without != nil {
 			both.tokens = factor(append(with, without...))
@@ -87,6 +85,25 @@ func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (pie
 	}
 	both.add(tail)
 	return both, nil
+}
+
+// loadSave encodes a chunk's load and its store. The store comes split after its first
+// part (on x86, the opcode) so that an optional load can be written as one flat
+// alternation in front of what every case shares.
+func (a *Arch) loadSave(c []byte, o Options, off uint64) (l, head, tail piece, err error) {
+	val, known := a.value(c, len(c))
+	load, save := a.Load[len(c)], a.Save[len(c)]
+	if load == nil || save == nil {
+		return l, head, tail, fmt.Errorf("%s has no %d-byte load form", a.ID, len(c))
+	}
+	if l, err = a.seq(load, val, known, o.Base, off); err != nil {
+		return
+	}
+	if head, err = a.seq(save[:1], 0, 0, o.Base, off); err != nil {
+		return
+	}
+	tail, err = a.seq(save[1:], 0, 0, o.Base, off)
+	return
 }
 
 // maxFlat caps how many alternatives an optional load is spelled out into.
@@ -122,41 +139,64 @@ func fixedChunks(data []byte, size int) ([]chunk, error) {
 	return out, nil
 }
 
-func jump(o Options) (ir.HexToken, bool) {
-	return ir.HexToken{T: ir.TJump, Min: o.GapMin, Max: o.GapMax}, o.GapMax > 0
-}
-
 // join strings pieces together with the gap between them and builds the two samples: the
-// first with the shortest gap, the second with the longest.
-func join(pieces []piece, o Options) piece {
+// first with the shortest gap, the second with the longest. f is code the architecture
+// always has between the pieces; the gap comes on top of it.
+func (a *Arch) join(pieces []piece, o Options, f *Filler) piece {
 	var out piece
-	j, gap := jump(o)
+	j, _, fill := a.jump(o, f)
 	for i, p := range pieces {
-		if i > 0 && gap {
+		if j := j; i > 0 && j.Max+p.pre > 0 {
+			j.Max += p.pre
 			out.tokens = append(out.tokens, j)
-			out.asm[0] = append(out.asm[0], make([]byte, o.GapMin)...)
-			out.asm[1] = append(out.asm[1], make([]byte, o.GapMax)...)
+			out.asm[0] = append(append(out.asm[0], fill[0]...), make([]byte, o.GapMin)...)
+			out.asm[1] = append(append(out.asm[1], fill[1]...), make([]byte, o.GapMax)...)
 		}
 		out.add(p)
 	}
 	return out
 }
 
+// jump is the jump between two pieces: the gap the caller asked for on top of the code f
+// stands for. It also returns whether there is one, and the filler code for the samples.
+func (a *Arch) jump(o Options, f *Filler) (j ir.HexToken, any bool, fill [2][]byte) {
+	j = ir.HexToken{T: ir.TJump, Min: o.GapMin, Max: o.GapMax}
+	if f != nil {
+		j.Min, j.Max = j.Min+f.Min, j.Max+f.Max
+		for i, s := range f.Sample {
+			b, err := hex.DecodeString(s)
+			if err != nil || len(b) < f.Min || len(b) > f.Max {
+				panic(fmt.Sprintf("%s: filler sample %q is not %d-%d bytes of hex", a.ID, s, f.Min, f.Max))
+			}
+			fill[i] = b
+		}
+	}
+	return j, j.Max > 0, fill
+}
+
 func wild(t ir.HexToken) bool { return t.T == ir.TMasked && t.Mask == 0 }
 
-func result(p piece) *Result {
-	t := p.tokens
-	for len(t) > 0 && wild(t[0]) { // leading and trailing wildcards say nothing
+// result finishes a pattern: it is put in a shape YARA-X matches reliably (see safe), and
+// leading and trailing wildcards, which say nothing, are dropped.
+func result(p piece, keepAlts bool) (*Result, error) {
+	t, err := safe(p.tokens, keepAlts)
+	if err != nil {
+		return nil, err
+	}
+	for len(t) > 0 && wild(t[0]) {
 		t = t[1:]
 	}
 	for len(t) > 0 && wild(t[len(t)-1]) {
 		t = t[:len(t)-1]
 	}
+	if len(t) == 0 {
+		return nil, SkipError("nothing of the string is left to match with a gap this wide, skipped")
+	}
 	r := &Result{Tokens: t, Samples: [][]byte{p.asm[0]}}
 	if string(p.asm[1]) != string(p.asm[0]) {
 		r.Samples = append(r.Samples, p.asm[1])
 	}
-	return r
+	return r, nil
 }
 
 const sampleFrame = 8 // stack offset of the first byte in assembled samples
@@ -196,7 +236,7 @@ func (a *Arch) Emit(in []byte, o Options) (*Result, error) {
 		return a.chunked(o.Form, chunks, o)
 	case "mixed":
 		var chunks []chunk
-		sizes := a.anySizes()
+		sizes := a.generalSizes()
 		for i := 0; i < len(data); {
 			n := 0
 			for _, s := range sizes {
@@ -241,7 +281,7 @@ func (a *Arch) chunked(kind string, chunks []chunk, o Options) (*Result, error) 
 		seen[string(c.bytes)] = true
 		pieces = append(pieces, p)
 	}
-	return result(join(pieces, o)), nil
+	return result(a.join(pieces, o, a.Lead), false)
 }
 
 // push builds a chain of pushes, last chunk first. Without a terminator an unaligned tail
@@ -282,7 +322,7 @@ func (a *Arch) push(in []byte, o Options) (*Result, error) {
 		}
 		pieces = append(pieces, p)
 	}
-	return result(join(pieces, o)), nil
+	return result(a.join(pieces, o, nil), false)
 }
 
 // windowed is the overlapping-window form: any 4-byte window of the string moved to the
@@ -314,9 +354,33 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	inner, hasInner, _ := a.jump(o, a.Mid)
 	var smalls [][]ir.HexToken // alternatives, each size already written compactly
+	var loads, saves [][]ir.HexToken
 	for _, size := range []int{1, 2} {
-		if a.Store[size] == nil && (a.Load[size] == nil || a.Save[size] == nil) {
+		if !a.General(size) {
+			continue
+		}
+		if a.Store[size] == nil && hasInner {
+			// A load, a jump and a store per alternative would put jumps inside the
+			// alternation, which YARA-X 1.25 does not match reliably between other jumps.
+			// So: any of the loads, the jump, any of the stores.
+			seen := map[string]bool{}
+			for i := 0; i+size <= len(data); i++ {
+				w := data[i : i+size]
+				if seen[string(w)] {
+					continue
+				}
+				seen[string(w)] = true
+				l, head, tail, err := a.loadSave(w, o, 0)
+				if err != nil {
+					return nil, err
+				}
+				loads = append(loads, l.tokens)
+				if len(seen) == 1 {
+					saves = append(saves, append(head.tokens, tail.tokens...))
+				}
+			}
 			continue
 		}
 		opts, err := windows(size)
@@ -330,7 +394,9 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 			smalls = append(smalls, c)
 		}
 	}
-	if len(smalls) == 0 {
+	if len(loads) > 0 {
+		smalls = nil
+	} else if len(smalls) == 0 {
 		return nil, fmt.Errorf("%s has no small stores for the windowed form", a.ID)
 	}
 	// The sample is the first window followed by the next byte.
@@ -343,7 +409,10 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 		return nil, err
 	}
 	head.tokens, tail.tokens = choice(bigs, ir.MaxAlternatives), alternation(smalls)
-	return result(join([]piece{head, tail}, o)), nil
+	if len(loads) > 0 {
+		tail.tokens = append(append(choice(loads, ir.MaxAlternatives), inner), choice(saves, ir.MaxAlternatives)...)
+	}
+	return result(a.join([]piece{head, tail}, o, a.Lead), true)
 }
 
 // choice writes alternatives as compactly as YARA-X compiles well: shared leading and
@@ -393,7 +462,7 @@ func (a *Arch) callOver(data []byte, o Options) (*Result, error) {
 		return nil, err
 	}
 	if c.Slot > 0 {
-		p.add(piece{[]ir.HexToken{{T: ir.TJump, Min: c.Slot, Max: c.Slot}}, [2][]byte{make([]byte, c.Slot), make([]byte, c.Slot)}})
+		p.add(piece{tokens: []ir.HexToken{{T: ir.TJump, Min: c.Slot, Max: c.Slot}}, asm: [2][]byte{make([]byte, c.Slot), make([]byte, c.Slot)}})
 	}
 	body := piece{asm: [2][]byte{data, data}}
 	for _, b := range data {
@@ -410,5 +479,5 @@ func (a *Arch) callOver(data []byte, o Options) (*Result, error) {
 		}
 		p.add(after)
 	}
-	return result(p), nil
+	return result(p, false)
 }

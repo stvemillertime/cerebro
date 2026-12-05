@@ -1,0 +1,51 @@
+# sha256 0ceaef6315a66bae4546c038d0a436a6de5ad9f93efe9a0cc793b3af06f3e9d3
+# store size 1 sample 0
+   0:	1d7c 006b 0008 	moveb #107,%fp@(8)
+   6:	1d7c 0065 0009 	moveb #101,%fp@(9)
+   c:	1d7c 0072 000a 	moveb #114,%fp@(10)
+  12:	1d7c 006e 000b 	moveb #110,%fp@(11)
+  18:	1d7c 0065 000c 	moveb #101,%fp@(12)
+  1e:	1d7c 006c 000d 	moveb #108,%fp@(13)
+  24:	1d7c 0033 000e 	moveb #51,%fp@(14)
+  2a:	1d7c 0032 000f 	moveb #50,%fp@(15)
+# store size 1 sample 1
+   0:	1cbc 006b      	moveb #107,%fp@
+   4:	1cbc 0065      	moveb #101,%fp@
+   8:	1cbc 0072      	moveb #114,%fp@
+   c:	1cbc 006e      	moveb #110,%fp@
+  10:	1cbc 0065      	moveb #101,%fp@
+  14:	1cbc 006c      	moveb #108,%fp@
+  18:	1cbc 0033      	moveb #51,%fp@
+  1c:	1cbc 0032      	moveb #50,%fp@
+# store size 2 sample 0
+   0:	3d7c 6b65 0008 	movew #27493,%fp@(8)
+   6:	3d7c 726e 000a 	movew #29294,%fp@(10)
+   c:	3d7c 656c 000c 	movew #25964,%fp@(12)
+  12:	3d7c 3332 000e 	movew #13106,%fp@(14)
+# store size 2 sample 1
+   0:	3cbc 6b65      	movew #27493,%fp@
+   4:	3cbc 726e      	movew #29294,%fp@
+   8:	3cbc 656c      	movew #25964,%fp@
+   c:	3cbc 3332      	movew #13106,%fp@
+# store size 4 sample 0
+   0:	2d7c 6b65 726e 	movel #1801810542,%fp@(8)
+   6:	0008 
+   8:	2d7c 656c 3332 	movel #1701589810,%fp@(12)
+   e:	000c 
+# store size 4 sample 1
+   0:	2cbc 6b65 726e 	movel #1801810542,%fp@
+   6:	2cbc 656c 3332 	movel #1701589810,%fp@
+# push size 0 sample 0
+   0:	2f3c 656c 3332 	movel #1701589810,%sp@-
+   6:	2f3c 6b65 726e 	movel #1801810542,%sp@-
+# push size 0 sample 1
+   0:	4879 656c 3332 	pea 0x656c3332
+   6:	4879 6b65 726e 	pea 0x6b65726e
+# mixed size 0 sample 0
+   0:	2d7c 6b65 726e 	movel #1801810542,%fp@(8)
+   6:	0008 
+   8:	2d7c 656c 3332 	movel #1701589810,%fp@(12)
+   e:	000c 
+# mixed size 0 sample 1
+   0:	2cbc 6b65 726e 	movel #1801810542,%fp@
+   6:	2cbc 656c 3332 	movel #1701589810,%fp@

@@ -1,0 +1,57 @@
+
+obj/sh4eb/wide.O0.o:     file format elf32-shbig-linux
+
+
+Disassembly of section .text:
+
+00000000 <wide>:
+   0:	2f e6       	mov.l	r14,@-r15
+   2:	4f 22       	sts.l	pr,@-r15
+   4:	7f f0       	add	#-16,r15
+   6:	6e f3       	mov	r15,r14
+   8:	61 e3       	mov	r14,r1
+   a:	e2 63       	mov	#99,r2
+   c:	21 21       	mov.w	r2,@r1
+   e:	61 e3       	mov	r14,r1
+  10:	e2 6d       	mov	#109,r2
+  12:	60 23       	mov	r2,r0
+  14:	81 11       	mov.w	r0,@(2,r1)
+  16:	61 e3       	mov	r14,r1
+  18:	e2 64       	mov	#100,r2
+  1a:	60 23       	mov	r2,r0
+  1c:	81 12       	mov.w	r0,@(4,r1)
+  1e:	61 e3       	mov	r14,r1
+  20:	e2 2e       	mov	#46,r2
+  22:	60 23       	mov	r2,r0
+  24:	81 13       	mov.w	r0,@(6,r1)
+  26:	61 e3       	mov	r14,r1
+  28:	e2 65       	mov	#101,r2
+  2a:	60 23       	mov	r2,r0
+  2c:	81 14       	mov.w	r0,@(8,r1)
+  2e:	61 e3       	mov	r14,r1
+  30:	e2 78       	mov	#120,r2
+  32:	60 23       	mov	r2,r0
+  34:	81 15       	mov.w	r0,@(10,r1)
+  36:	61 e3       	mov	r14,r1
+  38:	e2 65       	mov	#101,r2
+  3a:	60 23       	mov	r2,r0
+  3c:	81 16       	mov.w	r0,@(12,r1)
+  3e:	61 e3       	mov	r14,r1
+  40:	e2 00       	mov	#0,r2
+  42:	60 23       	mov	r2,r0
+  44:	81 17       	mov.w	r0,@(14,r1)
+  46:	61 e3       	mov	r14,r1
+  48:	64 13       	mov	r1,r4
+  4a:	d1 05       	mov.l	60 <wide+0x60>,r1	! 0 <wide>
+  4c:	41 0b       	jsr	@r1
+  4e:	00 09       	nop	
+  50:	00 09       	nop	
+  52:	7e 10       	add	#16,r14
+  54:	6f e3       	mov	r14,r15
+  56:	4f 26       	lds.l	@r15+,pr
+  58:	6e f6       	mov.l	@r15+,r14
+  5a:	00 0b       	rts	
+  5c:	00 09       	nop	
+  5e:	00 09       	nop	
+  60:	00 00       	.word 0x0000
+	...

@@ -1,0 +1,77 @@
+
+obj/sh4eb/chars.O0.o:     file format elf32-shbig-linux
+
+
+Disassembly of section .text:
+
+00000000 <chars>:
+   0:	2f e6       	mov.l	r14,@-r15
+   2:	4f 22       	sts.l	pr,@-r15
+   4:	7f f0       	add	#-16,r15
+   6:	6e f3       	mov	r15,r14
+   8:	61 e3       	mov	r14,r1
+   a:	e2 6b       	mov	#107,r2
+   c:	21 20       	mov.b	r2,@r1
+   e:	61 e3       	mov	r14,r1
+  10:	e2 65       	mov	#101,r2
+  12:	60 23       	mov	r2,r0
+  14:	80 11       	mov.b	r0,@(1,r1)
+  16:	61 e3       	mov	r14,r1
+  18:	e2 72       	mov	#114,r2
+  1a:	60 23       	mov	r2,r0
+  1c:	80 12       	mov.b	r0,@(2,r1)
+  1e:	61 e3       	mov	r14,r1
+  20:	e2 6e       	mov	#110,r2
+  22:	60 23       	mov	r2,r0
+  24:	80 13       	mov.b	r0,@(3,r1)
+  26:	61 e3       	mov	r14,r1
+  28:	e2 65       	mov	#101,r2
+  2a:	60 23       	mov	r2,r0
+  2c:	80 14       	mov.b	r0,@(4,r1)
+  2e:	61 e3       	mov	r14,r1
+  30:	e2 6c       	mov	#108,r2
+  32:	60 23       	mov	r2,r0
+  34:	80 15       	mov.b	r0,@(5,r1)
+  36:	61 e3       	mov	r14,r1
+  38:	e2 33       	mov	#51,r2
+  3a:	60 23       	mov	r2,r0
+  3c:	80 16       	mov.b	r0,@(6,r1)
+  3e:	61 e3       	mov	r14,r1
+  40:	e2 32       	mov	#50,r2
+  42:	60 23       	mov	r2,r0
+  44:	80 17       	mov.b	r0,@(7,r1)
+  46:	61 e3       	mov	r14,r1
+  48:	e2 2e       	mov	#46,r2
+  4a:	60 23       	mov	r2,r0
+  4c:	80 18       	mov.b	r0,@(8,r1)
+  4e:	61 e3       	mov	r14,r1
+  50:	e2 64       	mov	#100,r2
+  52:	60 23       	mov	r2,r0
+  54:	80 19       	mov.b	r0,@(9,r1)
+  56:	61 e3       	mov	r14,r1
+  58:	e2 6c       	mov	#108,r2
+  5a:	60 23       	mov	r2,r0
+  5c:	80 1a       	mov.b	r0,@(10,r1)
+  5e:	61 e3       	mov	r14,r1
+  60:	e2 6c       	mov	#108,r2
+  62:	60 23       	mov	r2,r0
+  64:	80 1b       	mov.b	r0,@(11,r1)
+  66:	61 e3       	mov	r14,r1
+  68:	e2 00       	mov	#0,r2
+  6a:	60 23       	mov	r2,r0
+  6c:	80 1c       	mov.b	r0,@(12,r1)
+  6e:	61 e3       	mov	r14,r1
+  70:	64 13       	mov	r1,r4
+  72:	d1 05       	mov.l	88 <chars+0x88>,r1	! 0 <chars>
+  74:	41 0b       	jsr	@r1
+  76:	00 09       	nop	
+  78:	00 09       	nop	
+  7a:	7e 10       	add	#16,r14
+  7c:	6f e3       	mov	r14,r15
+  7e:	4f 26       	lds.l	@r15+,pr
+  80:	6e f6       	mov.l	@r15+,r14
+  82:	00 0b       	rts	
+  84:	00 09       	nop	
+  86:	00 09       	nop	
+  88:	00 00       	.word 0x0000
+	...

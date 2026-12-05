@@ -1,0 +1,34 @@
+
+obj/sparc64/chars.O0.o:	file format elf64-sparc
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: 9d e3 bf 40  	save %sp, -192, %sp
+       4: b0 10 20 6b  	mov	107, %i0
+       8: f0 2f a7 f2  	stb %i0, [%fp+2034]
+       c: b0 10 20 65  	mov	101, %i0
+      10: f0 2f a7 f3  	stb %i0, [%fp+2035]
+      14: b2 10 20 72  	mov	114, %i1
+      18: f2 2f a7 f4  	stb %i1, [%fp+2036]
+      1c: b2 10 20 6e  	mov	110, %i1
+      20: f2 2f a7 f5  	stb %i1, [%fp+2037]
+      24: f0 2f a7 f6  	stb %i0, [%fp+2038]
+      28: b0 10 20 6c  	mov	108, %i0
+      2c: f0 2f a7 f7  	stb %i0, [%fp+2039]
+      30: b2 10 20 33  	mov	51, %i1
+      34: f2 2f a7 f8  	stb %i1, [%fp+2040]
+      38: b2 10 20 32  	mov	50, %i1
+      3c: f2 2f a7 f9  	stb %i1, [%fp+2041]
+      40: b2 10 20 2e  	mov	46, %i1
+      44: f2 2f a7 fa  	stb %i1, [%fp+2042]
+      48: b2 10 20 64  	mov	100, %i1
+      4c: f2 2f a7 fb  	stb %i1, [%fp+2043]
+      50: f0 2f a7 fc  	stb %i0, [%fp+2044]
+      54: f0 2f a7 fd  	stb %i0, [%fp+2045]
+      58: b0 10 00 00  	mov	%g0, %i0
+      5c: f0 2f a7 fe  	stb %i0, [%fp+2046]
+      60: 40 00 00 00  	call 0
+      64: 90 07 a7 f2  	add %fp, 2034, %o0
+      68: 81 c7 e0 08  	ret
+      6c: 81 e8 00 00  	restore
