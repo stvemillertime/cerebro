@@ -53,6 +53,14 @@ func TestStackEmitters(t *testing.T) {
 	}
 }
 
+// A rotation moves the key's bits too, so xorb with a range of keys in front of it is not
+// the xor modifier over the same range behind it.
+func TestXorbBeforeRotationResolves(t *testing.T) {
+	if _, err := Resolve("xorb(1-9) | rol(3)"); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestStackEmitterErrors(t *testing.T) {
 	for text, want := range map[string]string{
 		"stack_arm64(push)":           "form must be one of", // arm64 has no push form

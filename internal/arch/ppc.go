@@ -16,8 +16,10 @@ func ppc(id, label string, le, is64 bool) *Arch {
 	a := &Arch{ID: id, Label: label, Unit: 4, CodeBE: !le, DataBE: !le, Sample: map[byte]uint64{'t': 3, 's': 3}, Notes: notes,
 		Refs: []string{"https://openpowerfoundation.org/specifications/isa/"},
 		Load: map[int]Seq{
-			1: {one(li)},
-			2: {one(li)},
+			// A byte with its top bit set is loaded zero-extended by clang and sign-extended
+			// by GCC, so the upper half of the immediate is left open.
+			1: {one("001110 ttttt 00000 ????????" + rep("a", 8))},
+			2: {{Alts: []Alt{{Bits: li}, {Bits: "011000 sssss ttttt" + imm16, Min: 0x8000}}}}, // li, or clang's ori onto a zeroed register
 			4: {{Alts: []Alt{{Bits: "001111 ttttt 00000" + imm16}}, Shift: 16, ZeroSkip: true}, // lis
 				{Alts: []Alt{{Bits: "011000 sssss ttttt" + imm16, Min: 0x8000}, {Bits: li, Max: 0x7fff}}, ZeroSkip: true}}, // ori, or li alone for a small value
 		},

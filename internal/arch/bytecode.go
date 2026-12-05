@@ -38,7 +38,7 @@ func dalvik() *Arch {
 	return &Arch{ID: "dalvik", Label: "Dalvik bytecode (DEX)", Unit: 1, ImmLE: true, Sample: map[byte]uint64{'t': 1, 'n': 3},
 		Refs:  []string{"https://source.android.com/docs/core/runtime/dalvik-bytecode"},
 		Notes: "Models const/16 followed by aput-byte or aput-char, once per element, with the const that loads the index skipped." + fileNote + " A dex file inside an apk is compressed: scan it unpacked.",
-		Load:  map[int]Seq{1: {{Alts: []Alt{{Bits: "00010011 tttttttt aaaaaaaa 00000000"}, {Bits: "00010010 0000 tttt", Zero: true}}}}}, // const/16 vAA, #imm | const/4 vA, #0
+		Load:  map[int]Seq{1: {{Alts: []Alt{{Bits: "00010011 tttttttt aaaaaaaa ????????"}, {Bits: "00010010 0000 tttt", Zero: true}}}}}, // const/16 vAA, #imm (the high byte is the sign of a byte element) | const/4 vA, #0
 		Save:  map[int]Seq{1: {{Alts: []Alt{{Bits: "01001111"}, {Bits: "01010000"}}}, one("tttttttt nnnnnnnn ????????")}},               // aput-byte | aput-char, then vAA, vBB, vCC
 		Mid:   &Filler{Max: 4, Sample: [2]string{"", "13000900"}},                                                                       // const/16 v0, #9
 		Lead:  &Filler{Max: 4, Sample: [2]string{"", "1200"}},                                                                           // const/4 v0, #0

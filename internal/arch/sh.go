@@ -21,8 +21,8 @@ func sh(id, label string, be bool) *Arch {
 			1: {{Alts: []Alt{{Bits: "1000 0000 nnnn oooo"}, {Bits: "0010 nnnn tttt 0000"}}}}, // mov.b r0, @(disp,Rn) | mov.b Rm, @Rn
 			2: {{Alts: []Alt{{Bits: "1000 0001 nnnn oooo"}, {Bits: "0010 nnnn tttt 0001"}}}}, // mov.w r0, @(disp,Rn) | mov.w Rm, @Rn
 		},
-		Mid:  &Filler{Max: 2, Sample: [2]string{"", code("1360", "6013")}}, // mov r1, r0
-		Lead: &Filler{Max: 2, Sample: [2]string{"", code("e361", "61e3")}}, // mov r14, r1
+		Mid:  &Filler{Max: 2, Sample: [2]string{"", code("1360", "6013")}},         // mov r1, r0
+		Lead: &Filler{Max: 4, Sample: [2]string{"", code("e3611071", "61e37110")}}, // mov r14, r1; add #16, r1 (past offset 15)
 		// bsr over the data: the field counts 16-bit units from the end of the delay slot.
 		Call: &CallSpec{Op: Seq{one("1011" + rep("a", 12))}, Imm: func(n int) uint64 { return uint64((n+1)/2) & 0xfff }, Slot: 2, Align: 2},
 		gate: gate{elf: 42, elfBE: be},

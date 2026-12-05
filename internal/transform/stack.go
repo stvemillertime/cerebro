@@ -123,12 +123,13 @@ func fixedBytes(tokens []ir.HexToken) []byte {
 
 func init() {
 	xorb := keyed("xorb", "byte XOR k (pipeline step)", "Every byte XORed with k, as a step before another step or a stack-string form: xorb(1-255) | stack_x64(mixed) is a tight string. "+
-		"On its own, or followed only by steps that move or flip bits (reverse, not, rol), it would only repeat YARA-X's xor modifier at one pattern per key, so a pipeline can't end that way.", "k", 255,
+		"On its own, or followed only by steps that move or invert bytes (reverse, flipflop, not), it would only repeat YARA-X's xor modifier at one pattern per key, so a pipeline can't end that way.", "k", 255,
 		Example{"xorb(1) | add(1)", "HAL", "JAN"}, func(b byte, k int) byte { return b ^ byte(k) })
 	xorb.StepOnly = true
-	// After these a byte XOR is still a byte XOR (of the moved bytes, or with a flipped or
-	// rotated key), so xorb in front of them is the xor modifier behind them.
-	for _, id := range []string{"reverse", "flipflop", "swap4", "swap8", "halves", "utf16swap", "not", "rol", "ror"} {
+	// After these a byte XOR is still a byte XOR with the same key (of the moved or
+	// inverted bytes), so xorb in front of them is the xor modifier behind them. Not so
+	// for a rotation, which rotates the key too.
+	for _, id := range []string{"reverse", "flipflop", "swap4", "swap8", "halves", "utf16swap", "not"} {
 		t, ok := registry[id]
 		if !ok {
 			panic("no transform " + id)

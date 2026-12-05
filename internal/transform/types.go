@@ -112,7 +112,7 @@ type Transform struct {
 	CaseSensitive bool                 // output must not be combined with nocase
 	Arch          string               // processor architecture of an emitter's patterns; --arch filters on it
 	StepOnly      bool                 // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
-	KeepsXor      bool                 // moves or flips bits without mixing bytes: a byte XOR before this step is still a byte XOR after it
+	KeepsXor      bool                 // moves or inverts bytes: a byte XOR before this step is the same XOR after it
 	NamedIdents   bool                 // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
 	Check         func(p Params) error // optional check across parameters, run when a pipeline is resolved
 	Apply         func(in []byte, p Params) ([]Variant, error)

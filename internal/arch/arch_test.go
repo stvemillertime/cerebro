@@ -157,7 +157,7 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 	}
 	// Where every instruction has one encoding (the nibble alternations aside), a wide
 	// gap is fine; x86 has several addressing forms and is refused.
-	if refused["arm64 load"] != 0 || refused["mips load"] != 0 || refused["ppc load"] != 0 || refused["dotnet load"] != 0 || refused["x86 store"] == 0 || refused["arm64 windowed"] == 0 {
+	if refused["arm64 load"] != 0 || refused["mips load"] != 0 || refused["dotnet load"] != 0 || refused["x86 store"] == 0 || refused["arm64 windowed"] == 0 {
 		t.Errorf("wide gaps refused: %v", refused)
 	}
 }

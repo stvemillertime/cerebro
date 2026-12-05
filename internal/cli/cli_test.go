@@ -195,7 +195,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 	}
 	// Gaps past what YARA-X matches reliably next to an alternation: see internal/arch/safe.go.
 	tight = append(tight, "stack_arm64(load,gap=0-24)", "xorb(1-2)|stack_dotnet(load,gap=0-20)", "stack_x86(store,gap=12-20)", "stack_jvm(load,gap=23-30)",
-		"stack_riscv64(load,gap=10-18)", "stack_wasm(mixed,gap=0-12)", "stack_sh4(load,gap=0-8)", "stack_ppc(load,size=4,gap=0-40)")
+		"stack_riscv64(load,gap=10-18)", "stack_wasm(mixed,gap=0-12)", "stack_sh4(load,gap=0-6)", "stack_ppc(load,size=4,gap=0-40)")
 	extra := strings.Join(tight, ",") + "," + `xor(0-255),xor(7),wide|xor(3-9),ascii|wide,ascii|wide|nocase,ascii|wide|xor,fullword,wide|fullword,nocase|fullword,base64|wide,ascii|wide|base64,` +
 		`base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),wide|base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),` +
 		`add(1-255)|xor,sub(250-255),ror(1-7),not|wide,utf16le|base64x,utf16le|utf16swap,swap4(tail=reverse),swap8(tail=reverse),` +
