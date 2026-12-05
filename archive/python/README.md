@@ -1,7 +1,11 @@
-# Legacy Cerebro (Python)
+# Legacy Cerebro, Python (archived)
 
-The original Cerebro scripts and sample rules, kept for reference. Cerebro 2
-(`packages/`) supersedes them. Bug fixes applied in the Cerebro 2 rebuild:
+The original Cerebro scripts and sample rules from 2022, with the bug fixes listed below.
+**Not maintained.** The Go tool at the top of this repository takes their place. The files
+were moved here from `legacy/`, and the wordlists they read are now in `lists/`, so the
+commands at the end of this file need those paths adjusted.
+
+Bug fixes applied when the TypeScript version (now in `archive/typescript/`) was built:
 
 1. **FALLCHILL** range is now inclusive (`a`–`z`): `abcz.dll` → `zyxa.woo`.
 2. **stackpushnull / stackpushdoublenull** model the real push sequence. An unaligned
@@ -24,8 +28,8 @@ The original Cerebro scripts and sample rules, kept for reference. Cerebro 2
    regexes are raw strings (no `'\W'` SyntaxWarning on Python 3.12+). Blank lines in input files are skipped.
 
 ```
-python3 legacy/cerebro-string-basic.py -s kernel32.dll -m all
-python3 legacy/cerebro-file-basic.py -f common_windows_dlls.txt -m flipflop
+python3 archive/python/cerebro-string-basic.py -s kernel32.dll -m all
+python3 archive/python/cerebro-file-basic.py -f lists/common_windows_dlls.txt -m flipflop
 ```
 
-Check all `.yar` files with YARA-X: `scripts/yr-check-all.sh [--strict]`.
+Check the sample rules with the YARA-X command-line tool: `yr check archive/python/`.

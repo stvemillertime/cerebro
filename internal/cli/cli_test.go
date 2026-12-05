@@ -49,6 +49,9 @@ func parse(t *testing.T, out string) report {
 func needEngine(t *testing.T) {
 	t.Helper()
 	if _, err := validate.Find(""); err != nil {
+		if os.Getenv("CEREBRO_REQUIRE_YARA_X") != "" { // set in CI so these tests cannot be skipped unnoticed
+			t.Fatal("YARA-X command-line tool (yr) not installed, and CEREBRO_REQUIRE_YARA_X is set")
+		}
 		t.Skip("YARA-X command-line tool (yr) not installed")
 	}
 }

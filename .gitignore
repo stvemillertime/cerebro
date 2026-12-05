@@ -1,4 +1,19 @@
 .DS_Store
+
+# Go
+/cerebro
+/cerebro.exe
+/dist/
+*.test
+*.out
+coverage.*
+
+# Editors and local tooling
+.idea/
+.vscode/
+.superpowers/
+
+# Archived TypeScript workspace (archive/typescript)
 node_modules/
 dist/
 *.tsbuildinfo

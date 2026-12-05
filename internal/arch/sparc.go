@@ -21,6 +21,7 @@ func sparc(id, label string, v9 bool) *Arch {
 		return Seq{one("11 ttttt " + op3 + " !1110 1" + rep("o", 13))}
 	}
 	a := &Arch{ID: id, Label: label, Unit: 4, CodeBE: true, DataBE: true, Sample: map[byte]uint64{'t': 24, 's': 24},
+		Refs:  []string{"https://sparc.org/technical-documents/"},
 		Notes: "Models mov and sethi+or, then stb/sth/st through %sp or %fp. Compilers often copy longer strings from read-only data instead, which the plain-text pattern finds.",
 		Load:  map[int]Seq{1: {{Alts: []Alt{{Bits: "10 ttttt 000010 00000 1 ????? aaaaaaaa"}, zero}}}, 2: narrow, 4: wide}, // the bits above a byte are its sign under GCC
 		Save:  map[int]Seq{1: store("000101"), 2: store("000110"), 4: store("000100")},                                     // stb, sth, st

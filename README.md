@@ -1,133 +1,261 @@
 # Cerebro
 
-! Note ! This is a (slightly enhanced) project based on previous work here https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations.
+Cerebro generates rules for **YARA-X**. Classic YARA is not supported. Give it strings such
+as `kernel32.dll` or `VirtualAlloc`; it works out the encoded, encrypted and obfuscated
+forms malware might carry instead of the plain text, and writes YARA-X rules that find those
+forms. When the YARA-X command-line tool (`yr`) is installed, every rule is compiled and
+every pattern is tested against a sample that contains it before you get the output.
 
-**Cerebro** brute-forces YARA-friendly string mutations. Give it a string, a list or a
-wordlist bucket. It generates the common encodings and mutations of each value and
-emits **YARA-X** rules that compile, are de-duplicated and documented, and have been
-validated: every pattern is scanned against a planted sample that contains its encoded form.
+It is one static binary, built for shell one-liners, pipelines and AI agents: it never
+prompts, its output is deterministic, and everything it prints can be had as JSON.
 
-- Reference Blog: https://stairwell.com/news/hunting-with-weak-signals/
-- Plan: [PLAN.md](PLAN.md) · Credits: [CREDITS.md](CREDITS.md)
+Cerebro is a detection-engineering tool. It only produces detection rules and encoded forms
+of the strings you supply. The rules label a technique ("this file holds `VirtualAlloc`
+with its byte pairs swapped"); they are not a verdict that a file is malicious.
 
-## Quick start: `cerebro.html`
+This tool continues [Stairwell's Cerebro](https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations)
+and the idea behind it, [hunting with weak signals](https://stairwell.com/news/hunting-with-weak-signals/).
+Every source is credited in [CREDITS.md](CREDITS.md).
 
-`cerebro.html` is a single standalone page. Open it in a browser straight from disk; it needs no
-server, build or install. Type a string (one per line), pick from about 100 built-in mutations,
-and copy or download the YARA rule. To add a mutation, append one `add(group, id, label, fn)`
-line to the `MUTATIONS` section of the file.
+## Install
 
-## Cerebro 2 (TypeScript, YARA-X only)
+Cerebro needs Go 1.27 or later to build:
 
-```
-npm install
-npm run cerebro -- gen -s VirtualAlloc -t flipflop,fallchill,"reverse|wide|base64"
-printf 'kernel32.dll\nVirtualAlloc\n' | npm run -s cerebro -- gen -t flipflop -F json
-npm run cerebro -- gen --spec examples/stairwell-classic.json
-npm run cerebro -- transforms        # what's available (--json for tools)
-npm run cerebro -- check rules.yar   # compile with YARA-X
+```sh
+go install github.com/stvemillertime/Cerebro-NG/cmd/cerebro@latest
 ```
 
-- **Pipelines** chain steps with `|`: byte transforms first, native modifiers last.
-  Order matters where YARA-X semantics do: `wide | base64` → `wide base64` (PowerShell
-  `-EncodedCommand`), `base64 | wide` → `base64wide`.
-- **Validation**: rules are compiled with `yr check` when installed (else the pinned
-  YARA-X WASM), then every pattern is scanned against planted samples (real base64 at
-  each alignment, real XOR keys, case flips) with the WASM build.
-- **Automation**: `--spec job.json` ([schema/spec.v1.json](schema/spec.v1.json)), stdin
-  input, `--format yar|json|jsonl`. Exit codes: `0` ok, `1` YARA-X compile errors, `2`
-  validation failures (bad spec/pipeline, incompatible modifiers, planted-sample misses,
-  warnings with `--strict`).
-- **Library**: `@cerebro/core` (`packages/core`) exposes `generate(spec, {validator, scanner})`.
-  It has no DOM or Node dependency; YARA-X is injected.
+or from a checkout: `go build -o cerebro ./cmd/cerebro`.
 
-Development: `npm run check` (typecheck + tests + `yr check` on all .yar). Tests run on
-the TS sources directly with Node ≥ 22.18 (`node --test`). They compile every generated
-rule with YARA-X and run planted-sample scans and round-trip decodes.
+Validation needs YARA-X, which is a separate install from classic YARA. Its command is
+`yr`. See the [YARA-X installation page](https://virustotal.github.io/yara-x/docs/intro/installation/)
+(`brew install yara-x`, `cargo install yara-x-cli`, or a release binary). Cerebro looks for
+`yr` on your `PATH`; `--yara-x PATH` or the `CEREBRO_YARA_X` variable points it elsewhere.
+Without YARA-X the rules are still written, and validation is reported as skipped.
+`cerebro version` shows which engine it found.
 
-### Transforms (Phase 1)
+## A 60-second example
 
-- Tier 0, native modifiers: `ascii`, `wide`, `nocase`, `fullword`, `private`, `xor(key)`,
-  `base64(alphabet)`, `base64wide(alphabet)`
-- Tier 1, rearrangements: `reverse`, `flipflop`, `swap4`, `swap8`, `utf16swap`,
-  `fallchill`, `rot13`, `rot47`, `atbash`, `caesar(n)`, `add(k)`, `sub(k)`, `rol(n)`,
-  `ror(n)` (keys can be ranges such as `add(k=1-16)`), `lower`, `upper`, `title`, `alternate`
+```console
+$ cerebro gen -s VirtualAlloc -t 'flipflop,reverse|wide,fallchill'
+// Generated by Cerebro 0.1.0-dev for YARA-X. Regenerate rather than editing by hand.
 
-The original Python scripts (bug-fixed) live in [legacy/](legacy/).
+rule cerebro_rearrange {
+  meta:
+    description = "Looks for files containing 'VirtualAlloc' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    date = "2026-01-01"
+    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    cerebro_version = "0.1.0-dev"
+    cerebro_pipeline = "flipflop; reverse | wide"
+  strings:
+    $VirtualAlloc_flipflop = "iVtrauAlllco" // VirtualAlloc | flipflop [good]
+    $VirtualAlloc_reverse_wide = "collAlautriV" wide // VirtualAlloc | reverse | wide [good]
+  condition:
+    any of them
+}
 
-## Mutations
+rule cerebro_substitute {
+  ...
+    $VirtualAlloc_fallchill = "VrigfzoAoolx" // VirtualAlloc | fallchill [good]
+  ...
+}
 
-- flipflop - Flipping every two bytes, encoding used in many malware families including Nobelium's FLIPFLOP
-- stackpush - Meterpreter-style x86 stack strings, where four byte chunks are PUSH'd to the stack. There are stackpushnull and stackpushdoublenull to create mutations where the string is single or double null terminated.
-- fallchill - Custom string encoding routine used by Lazarus (aka HIDDEN COBRA) in FALLCHILL malware [[ref tweet](https://twitter.com/stvemillertime/status/1485990404948381698)]
-- reverse - Simple reverse strings
-- hex - Simple hexidecimal values in a string form.
-
-## Lists
-
-We compiled a couple of lists of Windows DLL and function names by cherry picking subsets of the Windows API. 
-- Windows API index: https://docs.microsoft.com/en-us/windows/win32/apiindex/windows-api-list
-
-We recommend evaluating these, breaking them into sensible buckets (such as by their associated utility), and experimenting to find out which sets work well in rules. Add additional ones, or other file or function names that may not be listed here. 
-
-## Legacy Cerebro File Usage Example
-
-Use the script take the list of newline separated strings and mutate those using the flipflop function and print them into YARA terms. You can jam these into YARA rules, or expand the script to print them out in different ways or forms that are most easily useful for you. Have fun fiddling!
-
+cerebro: 2 rule(s), 3 pattern(s) · YARA-X 1.25.0: compiled · self-test 3/3 · 0 error(s), 0 warning(s) · exit 0
 ```
 
-steve@CFO-MBP % python3 legacy/cerebro-file-basic.py --mutation flipflop --file common_windows_dlls.txt
+The rules go to standard output and the summary line to standard error. More:
 
-        $kernel32dll_flipflop = "eknrle23d.ll" nocase
-        $ws2_32dll_flipflop = "sw_223d.ll" nocase
-        $msvcrtdll_flipflop = "smcvtrd.ll" nocase
-        $kernelbasedll_flipflop = "eknrleabesd.ll" nocase
-        $advapi32dll_flipflop = "daavip23d.ll" nocase
-        $advapires32dll_flipflop = "daaviper3s.2ldl" nocase
-        $gdi32dll_flipflop = "dg3i.2ldl" nocase
-        $gdiplusdll_flipflop = "dgpiul.sldl" nocase
-        $win32ksys_flipflop = "iw3nk2s.sy" nocase
-        $user32dll_flipflop = "sure23d.ll" nocase
-        $comctl32dll_flipflop = "occmlt23d.ll" nocase
-        $commdlgdll_flipflop = "ocmmld.gldl" nocase
-        $comdlg32dll_flipflop = "ocdmgl23d.ll" nocase
-        $commctrldll_flipflop = "ocmmtclrd.ll" nocase
-        $shelldll_flipflop = "hsle.lldl" nocase
-        $shell32dll_flipflop = "hsle3l.2ldl" nocase
-        $shlwapidll_flipflop = "hswlpa.ildl" nocase
-        $netapi32dll_flipflop = "enatip23d.ll" nocase
-        $shdocvwdll_flipflop = "hsodvc.wldl" nocase
-        $mshtmldll_flipflop = "smthlmd.ll" nocase
-        $urlmondll_flipflop = "rumlnod.ll" nocase
-        $iphlpapidll_flipflop = "pilhapipd.ll" nocase
-        $httpapidll_flipflop = "thptpa.ildl" nocase
-        $msvbvm60dll_flipflop = "smbvmv06d.ll" nocase
-        $shfolderdll_flipflop = "hsofdlred.ll" nocase
-        $ole32dll_flipflop = "lo3e.2ldl" nocase
-        $wininetdll_flipflop = "iwinen.tldl" nocase
-        $wsock32dll_flipflop = "swco3k.2ldl" nocase
+```sh
+cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 12 rules, about 120 patterns
+printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
+cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
+cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
+cerebro gen -s kernel32.dll --set crypto --keys-file keys.txt
+cerebro estimate -s kernel32.dll --set decoded,crypto  # count patterns without generating
+cerebro list                                           # every mutation, set, alphabet, key set, wordlist
+cerebro describe aes                                   # parameters, limits, examples, references
+cerebro check rules.yar                                # compile rule files with YARA-X
 ```
 
+`cerebro help` prints every flag.
 
-## Legacy Cerebro String Usage Example
+## Pipelines
 
-```
-steve:~$ python3 legacy/cerebro-string-basic.py -s kernel32.dll --mut all
+A mutation is a pipeline: steps joined with `|`, byte steps first, YARA-X modifiers last.
+`-t` takes a comma-separated list of them.
 
-	$kernel32dll_flipflop = "eknrle23d.ll" nocase
-	$kernel32dll_reverse = "lld.23lenrek" nocase
-	$kernel32dll_hex_enc_str = "6b65726e656c33322e646c6c" nocase
-	$kernel32dll_decimal = "107 101 114 110 101 108 51 50 46 100 108 108" nocase
-	$kernel32dll_fallchill = "pvimvo32.woo" nocase
-	$kernel32dll_stackpush = "h.dllhel32hkern" ascii
-	$kernel32dll_stackpushnull = "j\x00h.dllhel32hkern" ascii
-	$kernel32dll_hex_movebp = {c645??6bc645??65c645??72c645??6ec645??65c645??6cc645??33c645??32c645??2ec645??64c645??6cc645??6c}
-	$kernel32dll_rot13 = "xreary32.qyy" nocase
+```sh
+cerebro gen -s VirtualAlloc -t 'reverse|wide|base64'       # reversed, UTF-16, then base64 at any alignment
+cerebro gen -s VirtualAlloc -t 'add(1-8)|xor'              # (byte + n) ^ k for n = 1..8 and every k
+cerebro gen -s VirtualAlloc -t 'xorb(1-255)|stack_x64(form=store)'   # a tight string
+cerebro gen -s VirtualAlloc -t 'aes(key="YELLOW SUBMARINE")'
 ```
 
+Cerebro lets YARA-X do the fan-out wherever a modifier can. Single-byte XOR is the `xor`
+modifier, case variants are `nocase`, base64 at its three alignments is the `base64`
+modifier (with a custom alphabet if you name one). A pipeline that only reproduces a
+modifier is refused or flagged, with the modifier to use instead.
 
-## TO DO
+## Sets
 
-- Add some simplified wildcard stack strings (Cerebro 2, Phase 2)
-- Add functions for api hashing (Cerebro 2, Phase 4)
-- Add shortened DLL and function name lists
+A set is a named list of pipelines for `--set`. Counts are for one 12-character input
+(`kernel32.dll`); `cerebro estimate` gives the count for yours.
+
+| Set | What it covers | Patterns per input |
+|---|---|---|
+| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 120 |
+| `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
+| `rearrange` | The same bytes in another order: reversed, pairs swapped, halves swapped, UTF-16 variants | 7 |
+| `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
+| `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
+| `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 115 |
+| `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
+| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation) | about 1,700 |
+| `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys | about 450 to 650 |
+| `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 255 for all 27 architectures, 21 for x64 |
+| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture |
+
+Stack, tight and decoded strings are the categories of hidden string that
+[FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
+patterns over the instructions that build the string, for x86, x64, ARM64, ARM, Thumb,
+MIPS, PowerPC, RISC-V, SPARC, 68000 and SuperH in their byte orders, and for .NET, JVM,
+Dalvik and WebAssembly bytecode.
+
+**The budget.** `--max-patterns` (default 2,000) is checked before anything is generated.
+Over it, Cerebro stops with exit code 2 and the estimate. It never truncates silently.
+Rules too large for YARA-X are split automatically (`name_001`, `name_002`).
+
+**Wordlists.** `--list NAME` reads a built-in list of Windows DLL and API names (see
+`cerebro list`), or a path to your own file with one string per line. The built-in lists
+are the files in [`lists/`](lists/). Mind the budget: patterns multiply by the number of
+inputs.
+
+## For agents
+
+Cerebro is meant to be driven by programs.
+
+- **Input.** With no input flag, lines are read from standard input. It never prompts.
+- **Discovery.** `cerebro list --json` returns every mutation, set, alphabet, key set,
+  architecture and wordlist. `cerebro describe ID --json` returns one mutation or set:
+  `id, family, kind, label, description, params, minLen, align, limits, references, examples`.
+  Read `align` and `limits` before trusting a pattern; see [Limits](#limits).
+- **Plan before generating.** `cerebro estimate` takes the same inputs and sets as `gen`
+  and returns only counts.
+- **Determinism.** The same arguments give the same bytes. `--date YYYY-MM-DD` pins the one
+  field that depends on the clock.
+- **JSON.** `--format json` writes one report to standard output, including on failure:
+
+  ```json
+  {
+    "version": "0.1.0-dev",
+    "exitCode": 0,
+    "validation": {
+      "status": "ok",
+      "engine": "YARA-X 1.25.0",
+      "compiled": true,
+      "selfTest": { "samples": 1, "passed": 1, "failed": [] }
+    },
+    "rules": [
+      { "name": "cerebro_rearrange", "condition": "any of them",
+        "patterns": ["$VirtualAlloc_flipflop"], "meta": { "…": "…" } }
+    ],
+    "patterns": [
+      { "id": "$VirtualAlloc_flipflop", "rule": "cerebro_rearrange",
+        "input": "VirtualAlloc", "pipeline": "flipflop", "family": "rearrange",
+        "kind": "text", "align": "any", "rendered": "\"iVtrauAlllco\"",
+        "noise": { "length": 12, "atom": 12, "fixedBits": 96, "uniqueBytes": 10,
+                   "entropy": 3.19, "quality": "good", "reasons": [] },
+        "sources": [ { "input": "VirtualAlloc", "pipeline": "flipflop" } ] }
+    ],
+    "diagnostics": [],
+    "yar": "// Generated by Cerebro …"
+  }
+  ```
+
+  A pattern that matches only in some positions also carries `limit`, a sentence saying
+  which. `--format jsonl` writes the same content as one object per line, each with a
+  `type`: `rule`, `pattern`, then a final `summary` holding `exitCode`, `validation` and
+  `yar`.
+- **Diagnostics.** Each has `severity` (`error`, `warning`, `info`), a stable `code`, a
+  `message`, and where it applies the `rule`, `input` and `pipeline`. Codes include
+  `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
+  `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
+  `validate/skipped`, `validate/failed` and `selftest/miss`.
+- **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
+  with a `reason` means YARA-X was not found and the rules are unchecked; `--validate
+  yara-x` makes that an error instead.
+- **Exit codes.**
+
+  | Code | Meaning |
+  |---|---|
+  | `0` | Rules written; compiled and self-tested if YARA-X was found |
+  | `1` | YARA-X refused to compile the rules |
+  | `2` | Usage error, pattern budget exceeded, or validation failure (including warnings under `--strict`) |
+  | `3` | Internal error |
+
+## Validation
+
+- **Compile.** The rules are written to a temporary file and compiled with `yr check`.
+- **Self-test.** For every pattern Cerebro builds a sample that contains the mutated string
+  among random bytes (a random XOR key for `xor`, each alignment for `base64`, real
+  instruction bytes for stack strings), scans the samples with `yr scan`, and reports any
+  pattern that did not find its own sample as `selftest/miss`.
+- Classic YARA (`yara`, `yarac`) is never used. A binary named `yara` is accepted only if
+  it identifies itself as YARA-X.
+
+## Limits
+
+The rules are narrower than their names can suggest. `cerebro describe ID` states each
+mutation's limit, and rule comments repeat it per pattern.
+
+- **Alignment.** Most patterns match the string anywhere in a file. Some match only at the
+  start of the encoded data (base58, base62, CBC, stream ciphers at offset 0, XXTEA) or only
+  on a cipher block boundary (ECB). The `align` field says which: `any`, `start` or `block`.
+- **Encryption** is found only under exactly the keys tried, with an all-zero IV or nonce,
+  and only at the positions above. A string shorter than one cipher block matches only when
+  it ends the plaintext or is followed by zero bytes. The `crypto` set is a check for lazy
+  encryption, not a way to find encrypted strings in general.
+- **Stack strings.** Compilers reorder and interleave stores; the `gap` and `order` options
+  cover the usual cases, not all of them. A string loaded from a literal pool (common on
+  ARM and SuperH) sits in the file as plain bytes, which the plain-text pattern already
+  finds. On RISC processors a pattern for a 1 to 3 character string has few fixed bits and is
+  scored `weak`. Not every instruction form is confirmed against compiler output; see
+  [CREDITS.md](CREDITS.md) and `testdata/stackstrings/`.
+- **Short strings** give weak patterns everywhere. Each pattern is scored `weak`, `ok` or
+  `good`; `--min-quality` drops the low ones.
+- **YARA-X itself** has matching limits Cerebro works around (alternations next to long
+  jumps, match length, base64 alphabets). They were measured on YARA-X 1.25 and are written
+  up in [`testdata/yarax/`](testdata/yarax/README.md).
+- **Not included:** API hashing, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys, and plain
+  single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`
+  modifiers).
+- **Scan cost.** Thousands of patterns scan slowly. Prefer narrow sets, `--arch`, and file
+  format gates (`--pe`, `--elf`, `--macho`, `--max-filesize`).
+
+## Development
+
+```sh
+go vet ./...
+go test ./...        # with yr on PATH this also compiles and self-tests every mutation and set
+```
+
+Tests that need YARA-X or `openssl` are skipped when those are missing; set
+`CEREBRO_REQUIRE_YARA_X=1` to make a missing YARA-X a failure, as CI does. The stack-string
+fixtures in `testdata/stackstrings/` are compiler output, rebuilt with `build.sh` only when
+the fixtures change.
+
+Layout: `cmd/cerebro` (entry point), `internal/transform` (the mutations),
+`internal/arch` (instruction tables for stack strings), `internal/pipeline`, `internal/sets`,
+`internal/gen`, `internal/render`, `internal/validate`, `internal/cli`, `lists/` (embedded
+wordlists).
+
+## Earlier versions
+
+The original Python scripts, the TypeScript version and the standalone `cerebro.html` are
+kept in [`archive/`](archive/) for reference. They are not maintained.
+
+## Licence
+
+MIT; see [LICENSE](LICENSE). Sources, and the licences of what Cerebro builds on, are in
+[CREDITS.md](CREDITS.md).
