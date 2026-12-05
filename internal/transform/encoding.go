@@ -1,0 +1,193 @@
+package transform
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+var caseParam = enum("case", "Hex digit case", "lower", "lower", "upper")
+
+func hx(v int, upper bool, width int) string {
+	s := fmt.Sprintf("%0*x", width, v)
+	if upper {
+		return strings.ToUpper(s)
+	}
+	return s
+}
+
+// each maps every byte to text and joins the pieces.
+func each(in []byte, sep string, f func(b byte) string) []byte {
+	parts := make([]string, len(in))
+	for i, b := range in {
+		parts[i] = f(b)
+	}
+	return []byte(strings.Join(parts, sep))
+}
+
+var hexStyles = map[string][2]string{
+	"plain": {"", ""}, "space": {"", " "}, "xesc": {`\x`, ""}, "0x": {"0x", ","}, "0xs": {"0x", ", "}, "percent": {"%", ""},
+}
+
+func hexText(in []byte, style string, upper bool) []byte {
+	st := hexStyles[style]
+	return each(in, st[1], func(b byte) string { return st[0] + hx(int(b), upper, 2) })
+}
+
+func dec(b byte) string { return strconv.Itoa(int(b)) }
+
+func init() {
+	enc := func(t *Transform) *Transform { t.Family, t.Kind = "encoding", Bytes; return t }
+	upper := func(p Params) bool { return p.Str("case") == "upper" }
+	caseUpper := caseParam
+	caseUpper.Default = "upper"
+	register(
+		enc(&Transform{ID: "hex", Label: "hex text", Refs: []string{refWeakSignals},
+			Desc:   `Hex digits as text. style: plain (4b65), space (4b 65), xesc (\x4b\x65), 0x (0x4b,0x65), 0xs (0x4b, 0x65), percent (%4b%65). Add nocase to match either digit case.`,
+			Params: []ParamSpec{enum("style", "Digit prefix and separator", "plain", "plain", "space", "xesc", "0x", "0xs", "percent"), caseParam},
+			Examples: []Example{{"hex", "Hi!", "486921"}, {"hex(style=space,case=upper)", "Hi!", "48 69 21"}, {"hex(style=xesc)", "kern", `\x6b\x65\x72\x6e`},
+				{"hex(style=0x)", "kern", "0x6b,0x65,0x72,0x6e"}, {"hex(style=0xs,case=upper)", "kern", "0x6B, 0x65, 0x72, 0x6E"}, {"hex(style=percent)", "kern", "%6b%65%72%6e"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) { return one(hexText(in, p.Str("style"), upper(p))) }}),
+		enc(&Transform{ID: "xesc", Label: `\x escapes`, Desc: `Each byte as \xNN, as in C, Python and shell string literals.`, Params: []ParamSpec{caseParam},
+			Examples: []Example{{"xesc", "Hi", `\x48\x69`}, {"xesc(case=upper)", "kern", `\x6B\x65\x72\x6E`}},
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return one(hexText(in, "xesc", upper(p))) }}),
+		enc(&Transform{ID: "decimal", Label: "decimal text", Refs: []string{refWeakSignals}, Desc: "Each byte as a decimal number.",
+			Params:   []ParamSpec{enum("sep", "Separator", "space", "space", "comma", "commaspace")},
+			Examples: []Example{{"decimal", "Hi!", "72 105 33"}, {"decimal(sep=commaspace)", "Hi!", "72, 105, 33"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				return one(each(in, map[string]string{"space": " ", "comma": ",", "commaspace": ", "}[p.Str("sep")], dec))
+			}}),
+		enc(&Transform{ID: "octal", Label: "octal text", Desc: `Each byte as three octal digits, escaped (\153) or space-separated.`,
+			Params:   []ParamSpec{enum("style", "escaped or space", "escaped", "escaped", "space")},
+			Examples: []Example{{"octal", "Hi", `\110\151`}, {"octal(style=space)", "Hi", "110 151"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				if p.Str("style") == "space" {
+					return one(each(in, " ", func(b byte) string { return fmt.Sprintf("%03o", b) }))
+				}
+				return one(each(in, "", func(b byte) string { return fmt.Sprintf(`\%03o`, b) }))
+			}}),
+		enc(&Transform{ID: "binary", Label: "binary text", Desc: "Each byte as eight binary digits.",
+			Params:   []ParamSpec{enum("sep", "Separator between bytes", "space", "space", "none")},
+			Examples: []Example{{"binary", "Hi", "01001000 01101001"}, {"binary(sep=none)", "Hi", "0100100001101001"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				return one(each(in, map[string]string{"space": " ", "none": ""}[p.Str("sep")], func(b byte) string { return fmt.Sprintf("%08b", b) }))
+			}}),
+		enc(&Transform{ID: "bytearray", Label: "byte-array initialiser", Desc: "The body of a byte-array literal: 0x6b, 0x65 or 107, 101.",
+			Params: []ParamSpec{enum("radix", "hex (0x48) or dec (72)", "hex", "hex", "dec"),
+				enum("sep", "Separator: comma (`,`) or commaspace (`, `)", "commaspace", "comma", "commaspace"), caseParam},
+			Examples: []Example{{"bytearray", "Hi", "0x48, 0x69"}, {"bytearray(radix=dec,sep=comma)", "Hi", "72,105"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				sep := map[string]string{"comma": ",", "commaspace": ", "}[p.Str("sep")]
+				if p.Str("radix") == "dec" {
+					return one(each(in, sep, dec))
+				}
+				return one(each(in, sep, func(b byte) string { return "0x" + hx(int(b), upper(p), 2) }))
+			}}),
+		enc(&Transform{ID: "url", Label: "URL percent-encoding", Desc: "Percent-encoded bytes. mode all encodes every byte; reserved leaves letters, digits and -._~ alone.",
+			Params:   []ParamSpec{enum("mode", "all or reserved", "all", "all", "reserved"), caseUpper},
+			Examples: []Example{{"url", "a b/", "%61%20%62%2F"}, {"url(mode=reserved,case=lower)", "a b/", "a%20b%2f"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				return one(each(in, "", func(b byte) string {
+					if p.Str("mode") == "reserved" && (b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || strings.IndexByte("-._~", b) >= 0) {
+						return string(b)
+					}
+					return "%" + hx(int(b), upper(p), 2)
+				}))
+			}}),
+		enc(&Transform{ID: "percentu", Label: "%uXXXX escapes",
+			Desc:     "JavaScript escape()/unescape() %uXXXX form. unit byte: one %u00NN per byte. unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948); an odd last byte is %NN.",
+			Params:   []ParamSpec{enum("unit", "byte or pair", "byte", "byte", "pair"), caseUpper},
+			Examples: []Example{{"percentu", "Hi", "%u0048%u0069"}, {"percentu(unit=pair)", "Hi!", "%u6948%21"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				up := upper(p)
+				if p.Str("unit") != "pair" {
+					return one(each(in, "", func(b byte) string { return "%u" + hx(int(b), up, 4) }))
+				}
+				var sb strings.Builder
+				for i := 0; i < len(in); i += 2 {
+					if i+1 < len(in) {
+						sb.WriteString("%u" + hx(int(in[i])|int(in[i+1])<<8, up, 4))
+					} else {
+						sb.WriteString("%" + hx(int(in[i]), up, 2))
+					}
+				}
+				return one([]byte(sb.String()))
+			}}),
+		enc(&Transform{ID: "htmlent", Label: "HTML numeric entities", Desc: "Each byte as &#N; or &#xN;.",
+			Params:   []ParamSpec{enum("radix", "dec or hex", "dec", "dec", "hex"), caseParam},
+			Examples: []Example{{"htmlent", "Hi", "&#72;&#105;"}, {"htmlent(radix=hex)", "Hi", "&#x48;&#x69;"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				return one(each(in, "", func(b byte) string {
+					if p.Str("radix") == "hex" {
+						return "&#x" + hx(int(b), upper(p), 2) + ";"
+					}
+					return "&#" + dec(b) + ";"
+				}))
+			}}),
+		enc(&Transform{ID: "uesc", Label: `\uXXXX escapes`, Desc: `Each byte as \u00NN, as in JavaScript, JSON, Java and C# string literals.`, Params: []ParamSpec{caseParam},
+			Examples: []Example{{"uesc", "Hi", `\u0048\u0069`}, {"uesc(case=upper)", "\xff", `\u00FF`}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				return one(each(in, "", func(b byte) string { return `\u` + hx(int(b), upper(p), 4) }))
+			}}),
+	)
+
+	script := func(t *Transform) *Transform { t.Family, t.Kind = "script", Bytes; return t }
+	spaces := ParamSpec{Name: "spaces", Type: "bool", Desc: "Spaces around the concatenation operator", Default: false}
+	spacesOn := spaces
+	spacesOn.Default = true
+	register(
+		script(&Transform{ID: "fromcharcode", Label: "String.fromCharCode(…)", Desc: "JavaScript String.fromCharCode( with the character codes; the closing bracket is left off so longer calls still match.",
+			Params:   []ParamSpec{enum("sep", "Separator: comma (`,`) or commaspace (`, `)", "comma", "comma", "commaspace")},
+			Examples: []Example{{"fromcharcode", "Hi", "String.fromCharCode(72,105"}, {"fromcharcode(sep=commaspace)", "Hi", "String.fromCharCode(72, 105"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				sep := map[string]string{"comma": ",", "commaspace": ", "}[p.Str("sep")]
+				return one(append([]byte("String.fromCharCode("), each(in, sep, dec)...))
+			}}),
+		script(&Transform{ID: "vbachr", Label: "VBA Chr() concatenation", Desc: "Chr(107) & Chr(101) …, as in VBA and VBScript.",
+			Params:   []ParamSpec{enum("fn", "Function name", "Chr", "Chr", "ChrW", "ChrB"), spacesOn},
+			Examples: []Example{{"vbachr", "Hi", "Chr(72) & Chr(105)"}, {"vbachr(fn=ChrW,spaces=false)", "Hi", "ChrW(72)&ChrW(105)"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				sep := "&"
+				if p.Bool("spaces") {
+					sep = " & "
+				}
+				return one(each(in, sep, func(b byte) string { return p.Str("fn") + "(" + dec(b) + ")" }))
+			}}),
+		script(&Transform{ID: "pschar", Label: "PowerShell [char] concatenation", Desc: "[char]107+[char]101 …, as in PowerShell.", Params: []ParamSpec{spaces},
+			Examples: []Example{{"pschar", "Hi", "[char]72+[char]105"}, {"pschar(spaces=true)", "Hi", "[char]72 + [char]105"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				sep := "+"
+				if p.Bool("spaces") {
+					sep = " + "
+				}
+				return one(each(in, sep, func(b byte) string { return "[char]" + dec(b) }))
+			}}),
+		script(&Transform{ID: "split", Label: "split and concatenated", MinLen: 2, CaseSensitive: false,
+			Desc:     `The string cut in half and joined with a quote-plus-quote, as in "Virtua"+"lAlloc".`,
+			Params:   []ParamSpec{enum("quote", "dq (\") or sq (')", "dq", "dq", "sq")},
+			Examples: []Example{{"split", "cmd.exe", `cmd"+".exe`}, {"split(quote=sq)", "cmd.exe", `cmd'+'.exe`}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				q := map[string]string{"dq": `"+"`, "sq": `'+'`}[p.Str("quote")]
+				h := len(in) / 2
+				return one([]byte(string(in[:h]) + q + string(in[h:])))
+			}}),
+		script(&Transform{ID: "caret", Label: "cmd.exe caret-escaped", MinLen: 2, Desc: "A ^ between every character, as in cmd.exe obfuscation (p^o^w^e^r).",
+			Examples: []Example{{"caret", "cmd", "c^m^d"}},
+			Apply: func(in []byte, _ Params) ([]Variant, error) {
+				return one(each(in, "^", func(b byte) string { return string(b) }))
+			}}),
+		script(&Transform{ID: "backtick", Label: "PowerShell backtick-escaped", MinLen: 2,
+			Desc:     "A backtick after every character, except where it would form a PowerShell escape (`0 `a `b `f `n `r `t `v).",
+			Examples: []Example{{"backtick", "iex", "i`e`x"}, {"backtick", "net", "n`et"}},
+			Apply: func(in []byte, _ Params) ([]Variant, error) {
+				var out []byte
+				for i, b := range in {
+					out = append(out, b)
+					if i+1 < len(in) && strings.IndexByte("0abfnrtvABFNRTV", in[i+1]) < 0 {
+						out = append(out, '`')
+					}
+				}
+				return one(out)
+			}}),
+	)
+}

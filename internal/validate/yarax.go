@@ -1,0 +1,155 @@
+// Package validate checks generated rules with YARA-X.
+//
+// YARA-X is VirusTotal's Rust implementation of YARA; its command-line tool is `yr`.
+// Cerebro targets YARA-X only. Classic YARA (`yara`, `yarac`) is never used.
+package validate
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/diag"
+)
+
+// InstallURL is where to get the YARA-X command-line tool.
+const InstallURL = "https://virustotal.github.io/yara-x/docs/intro/installation/"
+
+// EnvPath names the environment variable that overrides the YARA-X location.
+const EnvPath = "CEREBRO_YARA_X"
+
+// Engine is a located YARA-X command-line tool.
+type Engine struct {
+	Path    string
+	Version string // e.g. "YARA-X 1.25.0"
+}
+
+var versionRe = regexp.MustCompile(`yara-x\S*\s+(\d[\w.\-]*)`)
+
+func probe(path string) (*Engine, error) {
+	out, err := exec.Command(path, "--version").CombinedOutput()
+	if err != nil {
+		return nil, err
+	}
+	m := versionRe.FindStringSubmatch(strings.ToLower(string(out)))
+	if m == nil {
+		return nil, fmt.Errorf("%s is not YARA-X (its --version says %q)", path, strings.TrimSpace(string(out)))
+	}
+	return &Engine{Path: path, Version: "YARA-X " + m[1]}, nil
+}
+
+// Find locates YARA-X: an explicit path, then $CEREBRO_YARA_X, then `yr` on PATH, then a
+// `yara` on PATH that identifies itself as YARA-X.
+func Find(explicit string) (*Engine, error) {
+	for _, p := range []string{explicit, os.Getenv(EnvPath)} {
+		if p != "" {
+			e, err := probe(p)
+			if err != nil {
+				return nil, fmt.Errorf("YARA-X command-line tool not usable at %s: %v", p, err)
+			}
+			return e, nil
+		}
+	}
+	for _, name := range []string{"yr", "yara"} {
+		if p, err := exec.LookPath(name); err == nil {
+			if e, err := probe(p); err == nil {
+				return e, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("YARA-X command-line tool (yr) not found on PATH; install it from %s or set %s. Classic YARA is not supported", InstallURL, EnvPath)
+}
+
+var headRe = regexp.MustCompile(`^(error|warning)(?:\[([^\]]+)\])?: (.*)$`)
+var locRe = regexp.MustCompile(`^\s*--> .*?:(\d+):(\d+)`)
+
+// parse reads YARA-X compiler output into diagnostics.
+func parse(out string) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	for _, line := range strings.Split(out, "\n") {
+		if m := headRe.FindStringSubmatch(line); m != nil {
+			code := m[2]
+			if code == "" {
+				code = "yara-x"
+			}
+			ds = append(ds, diag.Diagnostic{Severity: m[1], Code: code, Message: m[3], Origin: "yara-x"})
+		} else if m := locRe.FindStringSubmatch(line); m != nil && len(ds) > 0 && ds[len(ds)-1].Line == 0 {
+			ds[len(ds)-1].Line, _ = strconv.Atoi(m[1])
+			ds[len(ds)-1].Column, _ = strconv.Atoi(m[2])
+		}
+	}
+	return ds
+}
+
+// Check compiles a rules file and returns the compiler's errors and warnings. Rules must
+// be a real file: YARA-X silently ignores rules given through a pipe.
+func (e *Engine) Check(path string) ([]diag.Diagnostic, error) {
+	out, err := exec.Command(e.Path, "check", path).CombinedOutput()
+	ds := parse(string(out))
+	if _, isExit := err.(*exec.ExitError); err != nil && !isExit {
+		return ds, err
+	}
+	if err != nil && len(ds) == 0 {
+		return ds, fmt.Errorf("YARA-X failed: %s", strings.TrimSpace(string(out)))
+	}
+	return ds, nil
+}
+
+// CheckSource writes the source to a temporary file and compiles it.
+func (e *Engine) CheckSource(src string) ([]diag.Diagnostic, error) {
+	dir, err := os.MkdirTemp("", "cerebro-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "rules.yar")
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		return nil, err
+	}
+	return e.Check(path)
+}
+
+// scan runs the rules over every file in dir and returns, per file name, the set of
+// "rule\x00$pattern" pairs that matched.
+func (e *Engine) scan(rulesPath, dir string) (map[string]map[string]bool, error) {
+	cmd := exec.Command(e.Path, "scan", "-s", "-o", "ndjson", "--disable-console-logs", "--max-matches-per-pattern", "1", rulesPath, dir)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("YARA-X scan failed: %v: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	hits := map[string]map[string]bool{}
+	sc := bufio.NewScanner(&stdout)
+	sc.Buffer(make([]byte, 1<<20), 1<<28)
+	for sc.Scan() {
+		var rec struct {
+			Path  string `json:"path"`
+			Rules []struct {
+				Identifier string `json:"identifier"`
+				Strings    []struct {
+					Identifier string `json:"identifier"`
+				} `json:"strings"`
+			} `json:"rules"`
+		}
+		if json.Unmarshal(sc.Bytes(), &rec) != nil || rec.Path == "" {
+			continue
+		}
+		name := filepath.Base(rec.Path)
+		if hits[name] == nil {
+			hits[name] = map[string]bool{}
+		}
+		for _, r := range rec.Rules {
+			for _, s := range r.Strings {
+				hits[name][r.Identifier+"\x00"+s.Identifier] = true
+			}
+		}
+	}
+	return hits, sc.Err()
+}

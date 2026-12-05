@@ -1,0 +1,178 @@
+// Package transform holds the registry of mutations: byte transforms, native YARA-X
+// modifiers and code-pattern emitters.
+package transform
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+)
+
+// Kinds of transform.
+const (
+	Bytes    = "bytes"    // bytes in, one or more byte variants out
+	Modifier = "modifier" // a native YARA-X modifier, applied by the engine
+	Emitter  = "emitter"  // bytes in, ready-made patterns out (e.g. stack strings)
+)
+
+// Where in a buffer a transform's output can match.
+const (
+	AlignAny   = "any"   // anywhere: the string may sit at any offset of the encoded data
+	AlignStart = "start" // only when the string starts the encoded data
+	AlignBlock = "block" // only when the string starts on a cipher block boundary
+)
+
+// Range is an inclusive integer range parameter value.
+type Range struct{ Min, Max int }
+
+// Params holds resolved parameter values: int, Range, string or bool.
+type Params map[string]any
+
+// Str returns a string parameter ("" if absent).
+func (p Params) Str(name string) string { s, _ := p[name].(string); return s }
+
+// Int returns an int parameter (0 if absent).
+func (p Params) Int(name string) int { n, _ := p[name].(int); return n }
+
+// Bool returns a bool parameter (false if absent).
+func (p Params) Bool(name string) bool { b, _ := p[name].(bool); return b }
+
+// Keyed is one value of an expanded range, with its variant suffix.
+type Keyed struct {
+	V    int
+	Name string
+}
+
+// Expand lists every value of an int-or-range parameter. A single value has no variant
+// name; a range names each value `<param><hex>`, e.g. k01 … kff.
+func (p Params) Expand(name string) []Keyed {
+	switch v := p[name].(type) {
+	case int:
+		return []Keyed{{V: v}}
+	case Range:
+		out := make([]Keyed, 0, v.Max-v.Min+1)
+		for i := v.Min; i <= v.Max; i++ {
+			out = append(out, Keyed{V: i, Name: fmt.Sprintf("%s%02x", name, i)})
+		}
+		return out
+	}
+	return nil
+}
+
+// ParamSpec describes one parameter of a transform.
+type ParamSpec struct {
+	Name     string   `json:"name"`
+	Type     string   `json:"type"` // int | range | string | enum | bool
+	Desc     string   `json:"description"`
+	Required bool     `json:"required,omitempty"`
+	Default  any      `json:"default,omitempty"`
+	Bounded  bool     `json:"-"`
+	Min      int      `json:"min,omitempty"`
+	Max      int      `json:"max,omitempty"`
+	Values   []string `json:"values,omitempty"`
+}
+
+// Variant is one output of a bytes transform.
+type Variant struct {
+	Bytes []byte
+	Name  string // appended to the pattern identifier; empty when there is a single output
+}
+
+// Emitted is one output of an emitter.
+type Emitted struct {
+	Pattern ir.Pattern
+	Name    string
+	Samples [][]byte // concrete bytes the pattern must match, for the planted-sample test
+}
+
+// Example is a known-answer vector: Step is pipeline text such as `hex(style=space)`.
+type Example struct {
+	Step   string `json:"step"`
+	Input  string `json:"input"`
+	Output string `json:"output"` // raw bytes as a Go string
+}
+
+// Transform is one registered mutation.
+type Transform struct {
+	ID            string
+	Family        string // modifier | rearrange | substitute | arith | encoding | script | basen | …
+	Kind          string
+	Label         string
+	Desc          string
+	Refs          []string
+	Params        []ParamSpec
+	MinLen        int
+	Align         string
+	CaseSensitive bool // output must not be combined with nocase
+	Apply         func(in []byte, p Params) ([]Variant, error)
+	Modifier      func(p Params) ir.Modifier
+	Emit          func(in []byte, p Params) ([]Emitted, error)
+	Examples      []Example
+}
+
+var (
+	registry = map[string]*Transform{}
+	order    []string
+)
+
+// Families lists the families in registry order.
+var Families []string
+
+func register(ts ...*Transform) {
+	for _, t := range ts {
+		if _, dup := registry[t.ID]; dup {
+			panic("duplicate transform id " + t.ID)
+		}
+		if t.Align == "" {
+			t.Align = AlignAny
+		}
+		registry[t.ID] = t
+		order = append(order, t.ID)
+		seen := false
+		for _, f := range Families {
+			seen = seen || f == t.Family
+		}
+		if !seen {
+			Families = append(Families, t.Family)
+		}
+	}
+}
+
+// Get returns the transform with the given id.
+func Get(id string) (*Transform, bool) { t, ok := registry[id]; return t, ok }
+
+// All returns every transform in registration order.
+func All() []*Transform {
+	out := make([]*Transform, len(order))
+	for i, id := range order {
+		out[i] = registry[id]
+	}
+	return out
+}
+
+// IDs returns every transform id, sorted.
+func IDs() []string {
+	out := append([]string(nil), order...)
+	sort.Strings(out)
+	return out
+}
+
+func one(b []byte) ([]Variant, error) { return []Variant{{Bytes: b}}, nil }
+
+func mapBytes(in []byte, f func(byte) byte) []byte {
+	out := make([]byte, len(in))
+	for i, b := range in {
+		out[i] = f(b)
+	}
+	return out
+}
+
+func enum(name, desc, def string, values ...string) ParamSpec {
+	return ParamSpec{Name: name, Type: "enum", Desc: desc, Default: def, Values: values}
+}
+
+const (
+	refWeakSignals = "https://stairwell.com/news/hunting-with-weak-signals/"
+	refYaraX       = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+)

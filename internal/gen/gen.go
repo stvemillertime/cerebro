@@ -1,0 +1,352 @@
+// Package gen turns inputs and pipelines into rules.
+package gen
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/diag"
+	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/Cerebro-NG/internal/pipeline"
+	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+)
+
+// Version is the tool version, overridden at build time with -ldflags.
+var Version = "0.1.0-dev"
+
+// Input is one value to mutate.
+type Input struct {
+	Value []byte
+	Name  string // used in identifiers and comments
+}
+
+// Grouping modes: how patterns are divided into rules.
+const (
+	PerFamily   = "per-family"
+	PerPipeline = "per-pipeline"
+	PerInput    = "per-input"
+	Combined    = "combined"
+)
+
+// Groupings lists the valid grouping modes.
+var Groupings = []string{PerFamily, PerPipeline, PerInput, Combined}
+
+// Options controls generation.
+type Options struct {
+	Inputs      []Input
+	Pipelines   []string
+	Grouping    string // default per-family
+	Prefix      string // default "cerebro"
+	Name        string // rule name for combined grouping
+	Condition   string // any | all | N
+	PE          bool
+	ELF         bool
+	MachO       bool
+	MaxFilesize string
+	Tags        []string
+	Author      string
+	Description string
+	Date        string
+	Meta        [][2]string
+	NoComments  bool
+	NoDedupe    bool
+	MinQuality  string
+	MaxPatterns int // 0 = no budget
+}
+
+// Source records an input/pipeline pair that produced a pattern.
+type Source struct {
+	Input    string `json:"input"`
+	Pipeline string `json:"pipeline"`
+}
+
+// Pattern is one generated pattern with its provenance.
+type Pattern struct {
+	ID       string     `json:"id"`
+	Rule     string     `json:"rule"`
+	Input    string     `json:"input"`
+	Pipeline string     `json:"pipeline"`
+	Family   string     `json:"family"`
+	Variant  string     `json:"variant,omitempty"`
+	Kind     string     `json:"kind"`
+	Align    string     `json:"align"`
+	Rendered string     `json:"rendered"`
+	Noise    Noise      `json:"noise"`
+	Sources  []Source   `json:"sources"`
+	IR       ir.Pattern `json:"-"`
+	Samples  [][]byte   `json:"-"`
+}
+
+// Rule is one generated rule.
+type Rule struct {
+	Name      string      `json:"name"`
+	Tags      []string    `json:"tags,omitempty"`
+	Meta      [][2]string `json:"-"`
+	Condition string      `json:"condition"`
+	Patterns  []*Pattern  `json:"-"`
+	IDs       []string    `json:"patterns"`
+}
+
+// Result is everything a run produced.
+type Result struct {
+	Rules       []*Rule
+	Patterns    []*Pattern
+	Diagnostics []diag.Diagnostic
+}
+
+type ruleBuild struct {
+	rule  *Rule
+	ids   allocator
+	seen  map[string]*Pattern
+	pipes []string
+	refs  []string
+	ins   []string
+}
+
+func addUnique(list []string, v string) []string {
+	for _, x := range list {
+		if x == v {
+			return list
+		}
+	}
+	return append(list, v)
+}
+
+func align(pl *pipeline.Pipeline) string {
+	a := transform.AlignAny
+	for _, s := range pl.Steps {
+		if s.T.Align == transform.AlignBlock || (s.T.Align == transform.AlignStart && a == transform.AlignAny) {
+			a = s.T.Align
+		}
+	}
+	return a
+}
+
+// Generate runs every pipeline over every input and groups the patterns into rules.
+func Generate(o Options) *Result {
+	res := &Result{}
+	if o.Grouping == "" {
+		o.Grouping = PerFamily
+	}
+	if o.Prefix == "" {
+		o.Prefix = "cerebro"
+	}
+	var pls []*pipeline.Pipeline
+	seenPl := map[string]bool{}
+	for _, text := range o.Pipelines {
+		pl, err := pipeline.Resolve(text)
+		if err != nil {
+			d := diag.New(diag.Error, "pipeline/invalid", "%v", err)
+			d.Pipeline = text
+			res.Diagnostics = append(res.Diagnostics, d)
+			continue
+		}
+		if !seenPl[pl.Text] {
+			seenPl[pl.Text] = true
+			pls = append(pls, pl)
+		}
+	}
+	names := allocator{}
+	builds := map[string]*ruleBuild{}
+	var order []*ruleBuild
+	for _, in := range o.Inputs {
+		for _, pl := range pls {
+			var base string
+			switch o.Grouping {
+			case PerPipeline:
+				base = o.Prefix + "_" + pl.Ident
+			case PerInput:
+				base = o.Prefix + "_" + Sanitize(in.Name)
+			case Combined:
+				base = o.Name
+				if base == "" {
+					base = o.Prefix
+				}
+			default:
+				base = o.Prefix + "_" + pl.Family
+			}
+			outs, ds := pl.Run(in.Value)
+			for _, d := range ds {
+				d.Input, d.Pipeline = in.Name, pl.Text
+				res.Diagnostics = append(res.Diagnostics, d)
+			}
+			if len(outs) == 0 {
+				continue
+			}
+			key := base
+			if o.Grouping == PerInput {
+				key += "\x00" + in.Name // two inputs can sanitise to the same name
+			}
+			b := builds[key]
+			if b == nil {
+				b = &ruleBuild{rule: &Rule{Name: names.allocate(RuleName(base)), Tags: o.Tags}, ids: allocator{}, seen: map[string]*Pattern{}}
+				builds[key] = b
+				order = append(order, b)
+			}
+			for _, out := range outs {
+				id := "$" + Sanitize(in.Name) + "_" + pl.Ident
+				if out.Variant != "" {
+					id += "_" + out.Variant
+				}
+				bad := false
+				for _, d := range out.Diagnostics {
+					d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, b.rule.Name
+					res.Diagnostics = append(res.Diagnostics, d)
+					bad = bad || d.Severity == diag.Error
+				}
+				if bad {
+					continue
+				}
+				rendered, err := out.Pattern.Render()
+				if err != nil {
+					d := diag.New(diag.Error, "pattern/render", "%v", err)
+					d.Input, d.Pipeline = in.Name, pl.Text
+					res.Diagnostics = append(res.Diagnostics, d)
+					continue
+				}
+				noise := Score(out.Pattern, string(in.Value))
+				if o.MinQuality != "" && qualityRank(noise.Quality) < qualityRank(o.MinQuality) {
+					d := diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; "))
+					d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, b.rule.Name
+					res.Diagnostics = append(res.Diagnostics, d)
+					continue
+				}
+				key := rendered
+				if out.Pattern.Kind == ir.Text && out.Pattern.Has(ir.Nocase) {
+					key = strings.ToLower(key)
+				}
+				if first := b.seen[key]; first != nil && !o.NoDedupe {
+					first.Sources = append(first.Sources, Source{in.Name, pl.Text})
+					d := diag.New(diag.Info, "pattern/duplicate", "same pattern as %s, merged", first.ID)
+					d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, b.rule.Name
+					res.Diagnostics = append(res.Diagnostics, d)
+					continue
+				}
+				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
+					Kind: out.Pattern.Kind, Align: align(pl), Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
+					IR: out.Pattern, Samples: out.Samples}
+				b.seen[key] = p
+				b.rule.Patterns = append(b.rule.Patterns, p)
+				b.rule.IDs = append(b.rule.IDs, p.ID)
+				b.pipes = addUnique(b.pipes, pl.Text)
+				b.ins = addUnique(b.ins, in.Name)
+				for _, s := range pl.Steps {
+					for _, r := range s.T.Refs {
+						b.refs = addUnique(b.refs, r)
+					}
+				}
+			}
+		}
+	}
+	for _, b := range order {
+		r := b.rule
+		if len(r.Patterns) == 0 {
+			continue
+		}
+		cond, d := condition(o, len(r.Patterns))
+		if d != nil {
+			d.Rule = r.Name
+			res.Diagnostics = append(res.Diagnostics, *d)
+		}
+		r.Condition = cond
+		r.Meta = meta(o, b)
+		res.Rules = append(res.Rules, r)
+		res.Patterns = append(res.Patterns, r.Patterns...)
+	}
+	if o.MaxPatterns > 0 && len(res.Patterns) > o.MaxPatterns {
+		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "budget/exceeded",
+			"%d patterns exceed the budget of %d; narrow the sets or pipelines, or raise --max-patterns", len(res.Patterns), o.MaxPatterns))
+	}
+	return res
+}
+
+func condition(o Options, n int) (string, *diag.Diagnostic) {
+	var d *diag.Diagnostic
+	body := "any of them"
+	switch c := strings.TrimSpace(o.Condition); c {
+	case "", "any":
+	case "all":
+		body = "all of them"
+	default:
+		var k int
+		if _, err := fmt.Sscanf(c, "%d", &k); err != nil || k < 1 || fmt.Sprint(k) != c {
+			w := diag.New(diag.Error, "condition/invalid", "condition must be any, all or a positive number, got %q", c)
+			return body, &w
+		}
+		if k > n {
+			w := diag.New(diag.Warning, "condition/unreachable", "condition needs %d patterns but the rule has only %d", k, n)
+			d = &w
+		}
+		body = fmt.Sprintf("%d of them", k)
+	}
+	var gates []string
+	var magics []string
+	if o.PE {
+		magics = append(magics, "uint16(0) == 0x5a4d")
+	}
+	if o.ELF {
+		magics = append(magics, "uint32(0) == 0x464c457f")
+	}
+	if o.MachO {
+		magics = append(magics, "uint32(0) == 0xfeedface", "uint32(0) == 0xfeedfacf", "uint32(0) == 0xcefaedfe", "uint32(0) == 0xcffaedfe", "uint32(0) == 0xbebafeca")
+	}
+	if len(magics) == 1 {
+		gates = append(gates, magics[0])
+	} else if len(magics) > 1 {
+		gates = append(gates, "("+strings.Join(magics, " or ")+")")
+	}
+	if o.MaxFilesize != "" {
+		gates = append(gates, "filesize < "+o.MaxFilesize)
+	}
+	if len(gates) == 0 {
+		return body, d
+	}
+	return strings.Join(gates, " and ") + " and " + body, d
+}
+
+func quoteList(items []string) string {
+	q := make([]string, 0, 3)
+	for i, s := range items {
+		if i == 3 {
+			break
+		}
+		q = append(q, "'"+s+"'")
+	}
+	switch {
+	case len(items) > 3:
+		return fmt.Sprintf("%s and %d more", strings.Join(q, ", "), len(items)-3)
+	case len(q) > 1:
+		return strings.Join(q[:len(q)-1], ", ") + " and " + q[len(q)-1]
+	}
+	return strings.Join(q, "")
+}
+
+func meta(o Options, b *ruleBuild) [][2]string {
+	var m [][2]string
+	if o.Author != "" {
+		m = append(m, [2]string{"author", o.Author})
+	}
+	desc := o.Description
+	if desc == "" {
+		target := "files"
+		switch {
+		case o.PE && !o.ELF && !o.MachO:
+			target = "PE files"
+		case o.ELF && !o.PE && !o.MachO:
+			target = "ELF files"
+		case o.MachO && !o.PE && !o.ELF:
+			target = "Mach-O files"
+		}
+		desc = fmt.Sprintf("Looks for %s containing %s in mutated or encoded form. Methodology rule: labels a technique, not a verdict.", target, quoteList(b.ins))
+	}
+	m = append(m, [2]string{"description", desc}, [2]string{"date", o.Date})
+	for _, r := range b.refs {
+		m = append(m, [2]string{"reference", r})
+	}
+	m = append(m, o.Meta...)
+	pipes := strings.Join(b.pipes, "; ")
+	if len(b.pipes) > 12 {
+		pipes = fmt.Sprintf("%s; and %d more", strings.Join(b.pipes[:12], "; "), len(b.pipes)-12)
+	}
+	return append(m, [2]string{"cerebro_version", Version}, [2]string{"cerebro_pipeline", pipes})
+}

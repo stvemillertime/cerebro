@@ -1,0 +1,73 @@
+package transform
+
+import "fmt"
+
+// chunkSwap reverses each full n-byte chunk; the tail is kept or reversed.
+func chunkSwap(in []byte, n int, reverseTail bool) []byte {
+	out := append([]byte(nil), in...)
+	rev := func(b []byte) {
+		for i, j := 0, len(b)-1; i < j; i, j = i+1, j-1 {
+			b[i], b[j] = b[j], b[i]
+		}
+	}
+	full := len(out) / n * n
+	for i := 0; i < full; i += n {
+		rev(out[i : i+n])
+	}
+	if reverseTail {
+		rev(out[full:])
+	}
+	return out
+}
+
+func init() {
+	tail := enum("tail", "What to do with a partial last chunk", "keep", "keep", "reverse")
+	rearr := func(t *Transform) *Transform { t.Family, t.Kind = "rearrange", Bytes; return t }
+	register(
+		rearr(&Transform{ID: "reverse", Label: "reversed", Desc: "The bytes in reverse order.", Refs: []string{refWeakSignals},
+			Examples: []Example{{"reverse", "kernel32.dll", "lld.23lenrek"}},
+			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(chunkSwap(in, len(in)+1, true)) }}),
+		rearr(&Transform{ID: "flipflop", Label: "byte pairs swapped (FLIPFLOP)", Refs: []string{refWeakSignals},
+			Desc:     "Every pair of bytes swapped, as in APT29's FLIPFLOP. An odd last byte stays in place.",
+			Examples: []Example{{"flipflop", "kernel32.dll", "eknrle23d.ll"}, {"flipflop", "abcde", "badce"}},
+			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(chunkSwap(in, 2, false)) }}),
+		rearr(&Transform{ID: "swap4", Label: "each 4 bytes reversed", Desc: "Each 4-byte chunk reversed (a dword byte swap).", Params: []ParamSpec{tail},
+			Examples: []Example{{"swap4", "kernel32.dll", "nrek23lelld."}, {"swap4", "abcdef", "dcbaef"}, {"swap4(tail=reverse)", "abcdef", "dcbafe"}},
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return one(chunkSwap(in, 4, p.Str("tail") == "reverse")) }}),
+		rearr(&Transform{ID: "swap8", Label: "each 8 bytes reversed", Desc: "Each 8-byte chunk reversed (a qword byte swap).", Params: []ParamSpec{tail},
+			Examples: []Example{{"swap8", "kernel32.dll", "23lenrek.dll"}},
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return one(chunkSwap(in, 8, p.Str("tail") == "reverse")) }}),
+		rearr(&Transform{ID: "halves", Label: "halves swapped", Desc: "The second half followed by the first half.",
+			Examples: []Example{{"halves", "abcdef", "defabc"}, {"halves", "abcde", "cdeab"}},
+			Apply: func(in []byte, _ Params) ([]Variant, error) {
+				h := len(in) / 2
+				return one(append(append([]byte(nil), in[h:]...), in[:h]...))
+			}}),
+		rearr(&Transform{ID: "utf16be", Label: "UTF-16BE", Desc: "Each byte preceded by 00 (big-endian wide text). Use the wide modifier for little-endian.",
+			Examples: []Example{{"utf16be", "Hi", "\x00H\x00i"}},
+			Apply: func(in []byte, _ Params) ([]Variant, error) {
+				out := make([]byte, 0, len(in)*2)
+				for _, b := range in {
+					out = append(out, 0, b)
+				}
+				return one(out)
+			}}),
+		rearr(&Transform{ID: "utf16le", Label: "UTF-16LE as bytes", Desc: "Each byte followed by 00, as a pipeline step. On its own, prefer the wide modifier.",
+			Examples: []Example{{"utf16le", "Hi", "H\x00i\x00"}},
+			Apply: func(in []byte, _ Params) ([]Variant, error) {
+				out := make([]byte, 0, len(in)*2)
+				for _, b := range in {
+					out = append(out, b, 0)
+				}
+				return one(out)
+			}}),
+		rearr(&Transform{ID: "utf16swap", Label: "UTF-16 byte order swapped", Desc: "Swaps the two bytes of each 16-bit unit; input must have even length.",
+			Examples: []Example{{"utf16swap", "H\x00i\x00", "\x00H\x00i"}},
+			Apply: func(in []byte, _ Params) ([]Variant, error) {
+				if len(in)%2 != 0 {
+					return nil, fmt.Errorf("utf16swap needs an even number of bytes, got %d", len(in))
+				}
+				return one(chunkSwap(in, 2, false))
+			}}),
+	)
+}

@@ -1,0 +1,95 @@
+package pipeline
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/diag"
+	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+)
+
+// Output is one pattern a pipeline produced for one input.
+type Output struct {
+	Pattern     ir.Pattern
+	Variant     string
+	Samples     [][]byte
+	Diagnostics []diag.Diagnostic
+}
+
+type item struct {
+	bytes    []byte
+	variants []string
+}
+
+func join(vs []string, v string) []string {
+	if v == "" {
+		return vs
+	}
+	return append(append([]string(nil), vs...), v)
+}
+
+// Run applies the pipeline to one input. A step that can't handle the input gives no
+// outputs and one diagnostic.
+func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
+	cur := []item{{bytes: input}}
+	var emitted []transform.Emitted
+	var emittedVariants [][]string
+	fail := func(sev string, st Step, err error) ([]Output, []diag.Diagnostic) {
+		return nil, []diag.Diagnostic{diag.New(sev, "pipeline/apply", "%s: %v", st.Text, err)}
+	}
+	for _, st := range pl.Steps {
+		switch st.T.Kind {
+		case transform.Bytes:
+			var next []item
+			for _, c := range cur {
+				if len(c.bytes) < st.T.MinLen {
+					return fail(diag.Info, st, fmt.Errorf("needs at least %d bytes, skipped", st.T.MinLen))
+				}
+				vs, err := st.T.Apply(c.bytes, st.Params)
+				if err != nil {
+					return fail(diag.Error, st, err)
+				}
+				for _, v := range vs {
+					next = append(next, item{v.Bytes, join(c.variants, v.Name)})
+				}
+			}
+			cur = next
+		case transform.Emitter:
+			for _, c := range cur {
+				if len(c.bytes) < st.T.MinLen {
+					return fail(diag.Info, st, fmt.Errorf("needs at least %d bytes, skipped", st.T.MinLen))
+				}
+				es, err := st.T.Emit(c.bytes, st.Params)
+				if err != nil {
+					return fail(diag.Error, st, err)
+				}
+				for _, e := range es {
+					emitted = append(emitted, e)
+					emittedVariants = append(emittedVariants, join(c.variants, e.Name))
+				}
+			}
+		case transform.Modifier:
+			for _, c := range cur {
+				if len(c.bytes) < st.T.MinLen {
+					return fail(diag.Info, st, fmt.Errorf("needs at least %d bytes, skipped", st.T.MinLen))
+				}
+			}
+		}
+	}
+	var outs []Output
+	if pl.hasEmitter() {
+		for i, e := range emitted {
+			p := e.Pattern
+			p.Mods = ir.SortMods(append(append([]ir.Modifier(nil), p.Mods...), pl.Mods...))
+			outs = append(outs, Output{Pattern: p, Variant: strings.Join(emittedVariants[i], "_"), Samples: e.Samples,
+				Diagnostics: checkModifiers(p.Kind, p.Mods, "")})
+		}
+		return outs, nil
+	}
+	for _, c := range cur {
+		p := ir.Pattern{Kind: ir.Text, Value: c.bytes, Mods: pl.Mods}
+		outs = append(outs, Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Diagnostics: checkValue(p)})
+	}
+	return outs, nil
+}

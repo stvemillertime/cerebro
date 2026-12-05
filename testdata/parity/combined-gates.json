@@ -1,0 +1,534 @@
+{
+  "cerebroVersion": "2.0.0-alpha.0",
+  "exitCode": 0,
+  "validation": {},
+  "rules": [
+    {
+      "name": "Cerebro_Injection_APIs_Mutated",
+      "condition": "uint16(0) == 0x5a4d and filesize < 10MB and ((#VirtualAlloc_reverse + #VirtualAlloc_flipflop + #WriteProcessMemory_reverse + #WriteProcessMemory_flipflop + #CreateRemoteThread_reverse + #CreateRemoteThread_flipflop) > 1)",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for PE files carrying 3 process-injection API names ('VirtualAlloc', 'WriteProcessMemory' and 'CreateRemoteThread') in rearranged form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Here the strings appear with every pair of bytes swapped (flipflop). Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Here the strings appear as UTF-16LE (wide) text. Here the strings appear base64-encoded. Here the strings appear XOR-encoded with a single-byte key.",
+        "date": "2026-10-26",
+        "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "reference": [
+          "https://stairwell.com/news/hunting-with-weak-signals/",
+          "https://twitter.com/greglesnewich",
+          "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+        ],
+        "tlp": "clear",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "reverse; flipflop; hex; wide | base64; xor"
+      },
+      "patterns": [
+        "$VirtualAlloc_reverse",
+        "$VirtualAlloc_flipflop",
+        "$_VirtualAlloc_hex",
+        "$_VirtualAlloc_wide_base64",
+        "$_VirtualAlloc_xor",
+        "$WriteProcessMemory_reverse",
+        "$WriteProcessMemory_flipflop",
+        "$_WriteProcessMemory_hex",
+        "$_WriteProcessMemory_wide_base64",
+        "$_WriteProcessMemory_xor",
+        "$CreateRemoteThread_reverse",
+        "$CreateRemoteThread_flipflop",
+        "$_CreateRemoteThread_hex",
+        "$_CreateRemoteThread_wide_base64",
+        "$_CreateRemoteThread_xor"
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "$VirtualAlloc_reverse",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"collAlautriV\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "636f6c6c416c617574726956",
+      "preview": "collAlautriV",
+      "line": 16
+    },
+    {
+      "id": "$VirtualAlloc_flipflop",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"iVtrauAlllco\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "695674726175416c6c6c636f",
+      "preview": "iVtrauAlllco",
+      "line": 17
+    },
+    {
+      "id": "$_VirtualAlloc_hex",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"5669727475616c416c6c6f63\"",
+      "modifiers": [],
+      "noise": {
+        "length": 24,
+        "atom": 24,
+        "uniqueBytes": 10,
+        "entropy": 2.94,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "hex"
+        }
+      ],
+      "bytesHex": "353636393732373437353631366334313663366336663633",
+      "preview": "5669727475616c416c6c6f63",
+      "line": 18
+    },
+    {
+      "id": "$_VirtualAlloc_wide_base64",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"VirtualAlloc\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "5669727475616c416c6c6f63",
+      "preview": "VirtualAlloc",
+      "line": 19
+    },
+    {
+      "id": "$_VirtualAlloc_xor",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "xor",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"VirtualAlloc\" xor(1-255)",
+      "modifiers": [
+        "xor(1-255)"
+      ],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "xor"
+        }
+      ],
+      "bytesHex": "5669727475616c416c6c6f63",
+      "preview": "VirtualAlloc",
+      "line": 20
+    },
+    {
+      "id": "$WriteProcessMemory_reverse",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "WriteProcessMemory",
+        "name": "WriteProcessMemory",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"yromeMssecorPetirW\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 12,
+        "entropy": 3.42,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WriteProcessMemory",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "79726f6d654d737365636f72506574697257",
+      "preview": "yromeMssecorPetirW",
+      "line": 21
+    },
+    {
+      "id": "$WriteProcessMemory_flipflop",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "WriteProcessMemory",
+        "name": "WriteProcessMemory",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"rWtiPeorecsseMomyr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 12,
+        "entropy": 3.42,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WriteProcessMemory",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "7257746950656f7265637373654d6f6d7972",
+      "preview": "rWtiPeorecsseMomyr",
+      "line": 22
+    },
+    {
+      "id": "$_WriteProcessMemory_hex",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "WriteProcessMemory",
+        "name": "WriteProcessMemory",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"577269746550726f636573734d656d6f7279\"",
+      "modifiers": [],
+      "noise": {
+        "length": 36,
+        "atom": 36,
+        "uniqueBytes": 10,
+        "entropy": 3.03,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WriteProcessMemory",
+          "pipeline": "hex"
+        }
+      ],
+      "bytesHex": "353737323639373436353530373236663633363537333733346436353664366637323739",
+      "preview": "577269746550726f636573734d656d6f7279",
+      "line": 23
+    },
+    {
+      "id": "$_WriteProcessMemory_wide_base64",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "WriteProcessMemory",
+        "name": "WriteProcessMemory",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"WriteProcessMemory\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 12,
+        "entropy": 3.42,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WriteProcessMemory",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "577269746550726f636573734d656d6f7279",
+      "preview": "WriteProcessMemory",
+      "line": 24
+    },
+    {
+      "id": "$_WriteProcessMemory_xor",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "WriteProcessMemory",
+        "name": "WriteProcessMemory",
+        "encoding": "ascii"
+      },
+      "pipeline": "xor",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"WriteProcessMemory\" xor(1-255)",
+      "modifiers": [
+        "xor(1-255)"
+      ],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 12,
+        "entropy": 3.42,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WriteProcessMemory",
+          "pipeline": "xor"
+        }
+      ],
+      "bytesHex": "577269746550726f636573734d656d6f7279",
+      "preview": "WriteProcessMemory",
+      "line": 25
+    },
+    {
+      "id": "$CreateRemoteThread_reverse",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "CreateRemoteThread",
+        "name": "CreateRemoteThread",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"daerhTetomeRetaerC\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 11,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateRemoteThread",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "64616572685465746f6d6552657461657243",
+      "preview": "daerhTetomeRetaerC",
+      "line": 26
+    },
+    {
+      "id": "$CreateRemoteThread_flipflop",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "CreateRemoteThread",
+        "name": "CreateRemoteThread",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"rCaeeteRomethTerda\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 11,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateRemoteThread",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "72436165657465526f6d6574685465726461",
+      "preview": "rCaeeteRomethTerda",
+      "line": 27
+    },
+    {
+      "id": "$_CreateRemoteThread_hex",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "CreateRemoteThread",
+        "name": "CreateRemoteThread",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"43726561746552656d6f7465546872656164\"",
+      "modifiers": [],
+      "noise": {
+        "length": 36,
+        "atom": 36,
+        "uniqueBytes": 10,
+        "entropy": 2.83,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateRemoteThread",
+          "pipeline": "hex"
+        }
+      ],
+      "bytesHex": "343337323635363137343635353236353664366637343635353436383732363536313634",
+      "preview": "43726561746552656d6f7465546872656164",
+      "line": 28
+    },
+    {
+      "id": "$_CreateRemoteThread_wide_base64",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "CreateRemoteThread",
+        "name": "CreateRemoteThread",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"CreateRemoteThread\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 11,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateRemoteThread",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "43726561746552656d6f7465546872656164",
+      "preview": "CreateRemoteThread",
+      "line": 29
+    },
+    {
+      "id": "$_CreateRemoteThread_xor",
+      "rule": "Cerebro_Injection_APIs_Mutated",
+      "input": {
+        "value": "CreateRemoteThread",
+        "name": "CreateRemoteThread",
+        "encoding": "ascii"
+      },
+      "pipeline": "xor",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"CreateRemoteThread\" xor(1-255)",
+      "modifiers": [
+        "xor(1-255)"
+      ],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 11,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateRemoteThread",
+          "pipeline": "xor"
+        }
+      ],
+      "bytesHex": "43726561746552656d6f7465546872656164",
+      "preview": "CreateRemoteThread",
+      "line": 30
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "info",
+      "code": "rule/unused-pattern",
+      "message": "9 pattern(s) outside the condition are kept as $_ context patterns",
+      "origin": "cerebro",
+      "rule": "Cerebro_Injection_APIs_Mutated"
+    }
+  ],
+  "yar": "// Generated by Cerebro 2.0.0-alpha.0 for YARA-X. Regenerate from the spec rather than editing by hand.\n\nrule Cerebro_Injection_APIs_Mutated : methodology {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for PE files carrying 3 process-injection API names ('VirtualAlloc', 'WriteProcessMemory' and 'CreateRemoteThread') in rearranged form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Here the strings appear with every pair of bytes swapped (flipflop). Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Here the strings appear as UTF-16LE (wide) text. Here the strings appear base64-encoded. Here the strings appear XOR-encoded with a single-byte key.\"\n    date = \"2026-10-26\"\n    hash = \"0000000000000000000000000000000000000000000000000000000000000000\"\n    reference = \"https://stairwell.com/news/hunting-with-weak-signals/\"\n    reference = \"https://twitter.com/greglesnewich\"\n    reference = \"https://virustotal.github.io/yara-x/docs/writing_rules/patterns/\"\n    tlp = \"clear\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"reverse; flipflop; hex; wide | base64; xor\"\n  strings:\n    $VirtualAlloc_reverse = \"collAlautriV\" // VirtualAlloc | reverse [good]\n    $VirtualAlloc_flipflop = \"iVtrauAlllco\" // VirtualAlloc | flipflop [good]\n    $_VirtualAlloc_hex = \"5669727475616c416c6c6f63\" // VirtualAlloc | hex [good]\n    $_VirtualAlloc_wide_base64 = \"VirtualAlloc\" wide base64 // VirtualAlloc | wide | base64 [good]\n    $_VirtualAlloc_xor = \"VirtualAlloc\" xor(1-255) // VirtualAlloc | xor [good]\n    $WriteProcessMemory_reverse = \"yromeMssecorPetirW\" // WriteProcessMemory | reverse [good]\n    $WriteProcessMemory_flipflop = \"rWtiPeorecsseMomyr\" // WriteProcessMemory | flipflop [good]\n    $_WriteProcessMemory_hex = \"577269746550726f636573734d656d6f7279\" // WriteProcessMemory | hex [good]\n    $_WriteProcessMemory_wide_base64 = \"WriteProcessMemory\" wide base64 // WriteProcessMemory | wide | base64 [good]\n    $_WriteProcessMemory_xor = \"WriteProcessMemory\" xor(1-255) // WriteProcessMemory | xor [good]\n    $CreateRemoteThread_reverse = \"daerhTetomeRetaerC\" // CreateRemoteThread | reverse [good]\n    $CreateRemoteThread_flipflop = \"rCaeeteRomethTerda\" // CreateRemoteThread | flipflop [good]\n    $_CreateRemoteThread_hex = \"43726561746552656d6f7465546872656164\" // CreateRemoteThread | hex [good]\n    $_CreateRemoteThread_wide_base64 = \"CreateRemoteThread\" wide base64 // CreateRemoteThread | wide | base64 [good]\n    $_CreateRemoteThread_xor = \"CreateRemoteThread\" xor(1-255) // CreateRemoteThread | xor [good]\n  condition:\n    uint16(0) == 0x5a4d and filesize < 10MB and ((#VirtualAlloc_reverse + #VirtualAlloc_flipflop + #WriteProcessMemory_reverse + #WriteProcessMemory_flipflop + #CreateRemoteThread_reverse + #CreateRemoteThread_flipflop) > 1)\n}\n"
+}

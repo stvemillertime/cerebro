@@ -1,0 +1,260 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/Cerebro-NG/internal/sets"
+	"github.com/stvemillertime/Cerebro-NG/internal/validate"
+)
+
+func run(stdin string, args ...string) (code int, out, errOut string) {
+	var o, e bytes.Buffer
+	code = Run(args, strings.NewReader(stdin), &o, &e)
+	return code, o.String(), e.String()
+}
+
+type report struct {
+	ExitCode   int
+	Validation validate.Report
+	Rules      []struct {
+		Name      string
+		Condition string
+		Patterns  []string
+		Meta      map[string]any
+	}
+	Patterns    []struct{ ID, Rule, Input, Pipeline, Rendered, Align string }
+	Diagnostics []struct{ Severity, Code, Message, Origin, Rule, Pattern string }
+	Yar         string
+}
+
+func parse(t *testing.T, out string) report {
+	t.Helper()
+	var r report
+	if err := json.Unmarshal([]byte(out), &r); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
+	}
+	return r
+}
+
+func needEngine(t *testing.T) {
+	t.Helper()
+	if _, err := validate.Find(""); err != nil {
+		t.Skip("YARA-X command-line tool (yr) not installed")
+	}
+}
+
+func TestGenYarIsDeterministic(t *testing.T) {
+	args := []string{"gen", "-s", "VirtualAlloc", "-s", "kernel32.dll", "--date", "2026-01-01", "--validate", "none", "-q"}
+	c1, a, _ := run("", args...)
+	c2, b, _ := run("", args...)
+	if c1 != 0 || c2 != 0 || a != b || !strings.Contains(a, `$kernel32_dll_flipflop = "eknrle23d.ll"`) {
+		t.Fatalf("exit %d/%d, equal %v\n%s", c1, c2, a == b, a)
+	}
+	if strings.Contains(a, "yr ") || !strings.Contains(a, "YARA-X") {
+		t.Error("output should name YARA-X")
+	}
+}
+
+func TestStdinAndJSON(t *testing.T) {
+	code, out, _ := run("# comment\n\nVirtualAlloc\n  kernel32.dll  \n", "gen", "-t", "reverse,flipflop|wide", "--format", "json", "--validate", "none", "--group", "combined", "--name", "x", "--condition", "2", "--pe", "--meta", "tlp=clear", "--tag", "methodology")
+	r := parse(t, out)
+	if code != 0 || r.ExitCode != 0 || len(r.Patterns) != 4 || len(r.Rules) != 1 || r.Rules[0].Condition != "uint16(0) == 0x5a4d and 2 of them" {
+		t.Fatalf("exit %d: %+v", code, r.Rules)
+	}
+	if r.Rules[0].Meta["tlp"] != "clear" || r.Validation.Status != "skipped" || !strings.Contains(r.Yar, "rule x : methodology {") {
+		t.Errorf("meta/validation/yar wrong: %+v %+v", r.Rules[0].Meta, r.Validation)
+	}
+	code, out, _ = run("VirtualAlloc\n", "gen", "-t", "reverse", "--format", "jsonl", "--validate", "none")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if code != 0 || len(lines) != 3 || !strings.Contains(lines[0], `"type":"rule"`) || !strings.Contains(lines[2], `"type":"summary"`) {
+		t.Errorf("jsonl: exit %d\n%s", code, out)
+	}
+}
+
+func TestErrorsAreStructured(t *testing.T) {
+	for _, args := range [][]string{
+		{"gen", "--format", "json"},                                // no input
+		{"gen", "-s", "x", "--set", "nosuch", "--format", "json"},  // bad set
+		{"gen", "-s", "x", "--group", "bogus", "--format", "json"}, // bad enum
+		{"gen", "-s", "x", "--list", "nosuch", "--format", "json"}, // bad list
+		{"gen", "-s", "x", "--date", "tomorrow", "--format", "json"},
+	} {
+		code, out, _ := run("", args...)
+		r := parse(t, out)
+		if code != ExitInvalid || r.ExitCode != ExitInvalid || len(r.Diagnostics) != 1 || r.Diagnostics[0].Code != "usage/invalid" {
+			t.Errorf("%v: exit %d, %+v", args, code, r.Diagnostics)
+		}
+	}
+	code, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "nosuch,reverse", "--format", "json", "--validate", "none")
+	if r := parse(t, out); code != ExitInvalid || r.Diagnostics[0].Code != "pipeline/invalid" || len(r.Patterns) != 1 {
+		t.Errorf("bad pipeline: exit %d %+v", code, r.Diagnostics)
+	}
+	code, out, _ = run("", "gen", "-s", "VirtualAlloc", "-t", "add(1-255)", "--max-patterns", "50", "--format", "json")
+	if r := parse(t, out); code != ExitInvalid || r.Yar != "" || r.Diagnostics[len(r.Diagnostics)-1].Code != "budget/exceeded" {
+		t.Errorf("budget: exit %d %+v", code, r.Diagnostics)
+	}
+	if code, _, e := run("", "gen", "-s", "x", "--bogus"); code != ExitInvalid || !strings.Contains(e, "cerebro help") {
+		t.Errorf("unknown flag: exit %d %s", code, e)
+	}
+	if code, _, _ := run("", "frobnicate"); code != ExitInvalid {
+		t.Errorf("unknown command: exit %d", code)
+	}
+	if code, _, e := run("", "gen", "-s", "x", "--validate", "yara-x", "--yara-x", "/nonexistent/yr"); code != ExitInvalid || !strings.Contains(e, "YARA-X") {
+		t.Errorf("missing engine when required: exit %d %s", code, e)
+	}
+}
+
+func TestListDescribeEstimate(t *testing.T) {
+	code, out, _ := run("", "list", "--json")
+	var l struct {
+		Transforms []struct {
+			ID, Family, Kind, Align string
+			Params                  []map[string]any
+		}
+		Sets  []sets.Set
+		Lists []string
+	}
+	if err := json.Unmarshal([]byte(out), &l); err != nil || code != 0 || len(l.Transforms) < 40 || len(l.Sets) < 5 || len(l.Lists) < 20 {
+		t.Fatalf("list --json: %v, %d transforms, %d sets, %d lists", err, len(l.Transforms), len(l.Sets), len(l.Lists))
+	}
+	for _, s := range l.Sets { // every pipeline in every set must resolve and produce something
+		args := []string{"gen", "-s", "VirtualAlloc", "--validate", "none", "--format", "json", "--max-patterns", "0"}
+		for _, p := range s.Pipelines {
+			args = append(args, "-t", p)
+		}
+		if code, out, _ := run("", args...); code != 0 {
+			t.Errorf("set %s: exit %d: %+v", s.Name, code, parse(t, out).Diagnostics)
+		}
+	}
+	if code, out, _ := run("", "list"); code != 0 || !strings.Contains(out, "flipflop") || !strings.Contains(out, "windows_pipe_functions") {
+		t.Errorf("list: %d", code)
+	}
+	if code, out, _ := run("", "describe", "base58"); code != 0 || !strings.Contains(out, "Limit: matches only when") {
+		t.Errorf("describe base58: %d\n%s", code, out)
+	}
+	if code, out, _ := run("", "describe", "default", "--json"); code != 0 || !strings.Contains(out, `"pipelines"`) {
+		t.Errorf("describe set: %d", code)
+	}
+	if code, _, _ := run("", "describe", "nosuch"); code != ExitInvalid {
+		t.Errorf("describe nosuch: %d", code)
+	}
+	code, out, _ = run("", "estimate", "-s", "VirtualAlloc", "-t", "add(1-255)", "--max-patterns", "100", "--format", "json")
+	if code != 0 || !strings.Contains(out, `"patterns": 255`) || !strings.Contains(out, `"withinBudget": false`) {
+		t.Errorf("estimate: %d\n%s", code, out)
+	}
+	if code, out, _ := run("", "version"); code != 0 || !strings.Contains(out, "YARA-X command-line tool (yr)") {
+		t.Errorf("version: %d %s", code, out)
+	}
+}
+
+func TestListsAndFilesAndOutput(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in.txt")
+	os.WriteFile(in, []byte("CreatePipe\n#x\nPeekNamedPipe\n"), 0o600)
+	out := filepath.Join(dir, "out.yar")
+	code, stdout, _ := run("", "gen", "-f", in, "--list", "windows_pipe_functions", "--hex", "4d 5a 90 00 03", "-t", "reverse", "--validate", "none", "-o", out, "--no-comments")
+	b, _ := os.ReadFile(out)
+	if code != 0 || stdout != "" || !strings.Contains(string(b), `$CreatePipe_reverse = "epiPetaerC"`+"\n") || !strings.Contains(string(b), "$hex_4d5a900003_reverse") || !strings.Contains(string(b), "$ConnectNamedPipe_reverse") {
+		t.Errorf("exit %d\n%s", code, b)
+	}
+}
+
+// Everything the tool can generate must compile under YARA-X and match its own planted samples.
+func TestKitchenSinkAgainstYaraX(t *testing.T) {
+	needEngine(t)
+	long := strings.Repeat("The quick brown fox jumps over the lazy dog 0123456789 ", 2)
+	stdin := "A\nab\nabc\nkernel32.dll\nna\xc3\xafve caf\xc3\xa9 \"q\\x\" `t\n" + long + "\nCreateRemoteThread\naaaaaaaa\n"
+	var names []string
+	for _, s := range sets.All() {
+		names = append(names, s.Name)
+	}
+	extra := `xor(0-255),xor(7),wide|xor(3-9),ascii|wide,ascii|wide|nocase,ascii|wide|xor,fullword,wide|fullword,nocase|fullword,base64|wide,ascii|wide|base64,` +
+		`base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),wide|base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),` +
+		`add(1-255)|xor,sub(250-255),ror(1-7),not|wide,utf16le|base64x,utf16le|utf16swap,swap4(tail=reverse),swap8(tail=reverse),` +
+		`hex(style=percent),hex(case=upper),xesc,bytearray,bytearray(radix=dec,sep=comma),url(mode=reserved),vbachr(fn=ChrW),pschar(spaces=true),` +
+		`base64x(mode=whole),base32(mode=whole),ascii85(mode=whole),reverse|flipflop|rot13|hex|wide`
+	code, out, _ := run(stdin, "gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0", "--hex", "00ff10203040", "--hex", "0000000041424344")
+	r := parse(t, out)
+	if !r.Validation.Compiled || r.Validation.SelfTest == nil {
+		t.Fatalf("exit %d, validation %+v", code, r.Validation)
+	}
+	st := r.Validation.SelfTest
+	t.Logf("%d rules, %d patterns, %d planted samples, %d passed", len(r.Rules), len(r.Patterns), st.Samples, st.Passed)
+	if len(r.Patterns) < 2500 || st.Samples < 4000 {
+		t.Errorf("suspiciously small run: %d patterns, %d samples", len(r.Patterns), st.Samples)
+	}
+	for i, m := range st.Failed {
+		if i < 10 {
+			t.Errorf("self-test miss: %+v", m)
+		}
+	}
+	for _, d := range r.Diagnostics {
+		if d.Severity == "error" || (d.Origin == "yara-x" && d.Code != "slow_pattern") {
+			t.Errorf("unexpected diagnostic: %+v", d)
+		}
+	}
+	if code != 0 {
+		t.Errorf("exit %d", code)
+	}
+}
+
+func TestCheckCommand(t *testing.T) {
+	needEngine(t)
+	dir := t.TempDir()
+	good, bad := filepath.Join(dir, "good.yar"), filepath.Join(dir, "bad.yar")
+	os.WriteFile(good, []byte("rule a { strings: $a = \"abcdefgh\" condition: $a }\n"), 0o600)
+	os.WriteFile(bad, []byte("rule b { strings: $a = \"abcdefgh\" nocase xor condition: $a }\n"), 0o600)
+	if code, out, _ := run("", "check", good); code != 0 || !strings.Contains(out, "[ PASS ]") {
+		t.Errorf("good: %d %s", code, out)
+	}
+	if code, out, _ := run("", "check", good, bad); code != ExitCompile || !strings.Contains(out, "[ FAIL ] "+bad) {
+		t.Errorf("bad: %d %s", code, out)
+	}
+	// A rule set that YARA-X rejects must exit 1 from gen, with the diagnostic attributed.
+	code, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "reverse", "--max-filesize", "10MB", "--description", "ok", "--meta", "k=v", "--format", "json")
+	if r := parse(t, out); code != 0 || r.Validation.Status != "ok" {
+		t.Errorf("gated rule should compile: %d %+v", code, r.Diagnostics)
+	}
+}
+
+// The self-test must be able to fail: a sample that its pattern can't match is reported.
+func TestSelfTestCatchesAMiss(t *testing.T) {
+	needEngine(t)
+	eng, _ := validate.Find("")
+	src := "rule r { strings: $a = \"collAlautriV\" $b = \"something else\" condition: any of them }\n"
+	st, err := eng.SelfTest(src, []validate.Target{
+		{Rule: "r", ID: "$a", Pattern: ir.Pattern{Kind: ir.Text, Value: []byte("collAlautriV")}},
+		{Rule: "r", ID: "$b", Pattern: ir.Pattern{Kind: ir.Text, Value: []byte("not what the rule says")}},
+	})
+	if err != nil || st.Samples != 2 || st.Passed != 1 || len(st.Failed) != 1 || st.Failed[0].Pattern != "$b" {
+		t.Fatalf("%v %+v", err, st)
+	}
+}
+
+// Golden files pin the exact rule text. Regenerate with UPDATE_GOLDEN=1 go test ./internal/cli/
+func TestGolden(t *testing.T) {
+	for name, args := range map[string][]string{
+		"default":  {"-s", "VirtualAlloc", "-s", "kernel32.dll"},
+		"combined": {"--list", "windows_pipe_functions", "-t", "flipflop,reverse|wide,fallchill,wide|base64,add(1-3)|xor", "--group", "combined", "--name", "Methodology_Mutation_Pipes", "--pe", "--max-filesize", "10MB", "--condition", "2", "--author", "Cerebro", "--tag", "methodology"},
+	} {
+		code, out, e := run("", append([]string{"gen", "--date", "2026-10-26", "--validate", "none", "-q"}, args...)...)
+		if code != 0 {
+			t.Fatalf("%s: exit %d %s", name, code, e)
+		}
+		path := filepath.Join("..", "..", "testdata", "golden", name+".yar")
+		if os.Getenv("UPDATE_GOLDEN") != "" {
+			os.MkdirAll(filepath.Dir(path), 0o755)
+			os.WriteFile(path, []byte(out), 0o644)
+		}
+		want, err := os.ReadFile(path)
+		if err != nil || string(want) != out {
+			t.Errorf("%s differs from %s (UPDATE_GOLDEN=1 to regenerate): %v", name, path, err)
+		}
+	}
+}

@@ -1,0 +1,2894 @@
+{
+  "cerebroVersion": "2.0.0-alpha.0",
+  "exitCode": 0,
+  "validation": {},
+  "rules": [
+    {
+      "name": "Cerebro_Encoding_hex",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://twitter.com/greglesnewich",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "hex"
+      },
+      "patterns": [
+        "$VirtualAlloc_hex",
+        "$kernel32_dll_hex",
+        "$IsDebuggerPresent_hex"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_hex_xesc",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://twitter.com/greglesnewich",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "hex(style=xesc)"
+      },
+      "patterns": [
+        "$VirtualAlloc_hex_xesc",
+        "$kernel32_dll_hex_xesc",
+        "$IsDebuggerPresent_hex_xesc"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_hex_0xs_upper",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://twitter.com/greglesnewich",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "hex(style=0xs,case=upper)"
+      },
+      "patterns": [
+        "$VirtualAlloc_hex_0xs_upper",
+        "$kernel32_dll_hex_0xs_upper",
+        "$IsDebuggerPresent_hex_0xs_upper"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_decimal_comma",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as lists of decimal byte values. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "decimal(sep=comma)"
+      },
+      "patterns": [
+        "$VirtualAlloc_decimal_comma",
+        "$kernel32_dll_decimal_comma",
+        "$IsDebuggerPresent_decimal_comma"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_octal",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as octal byte escapes. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "octal"
+      },
+      "patterns": [
+        "$VirtualAlloc_octal",
+        "$kernel32_dll_octal",
+        "$IsDebuggerPresent_octal"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_fromcharcode",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime with JavaScript String.fromCharCode(). Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "fromcharcode"
+      },
+      "patterns": [
+        "$VirtualAlloc_fromcharcode",
+        "$kernel32_dll_fromcharcode",
+        "$IsDebuggerPresent_fromcharcode"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_vbachr_nocase",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime from VBA Chr() calls joined with &. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "vbachr | nocase"
+      },
+      "patterns": [
+        "$VirtualAlloc_vbachr_nocase",
+        "$kernel32_dll_vbachr_nocase",
+        "$IsDebuggerPresent_vbachr_nocase"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_pschar_nocase",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime from PowerShell [char] casts joined with +. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "pschar | nocase"
+      },
+      "patterns": [
+        "$VirtualAlloc_pschar_nocase",
+        "$kernel32_dll_pschar_nocase",
+        "$IsDebuggerPresent_pschar_nocase"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_bytearray",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are embedded as byte-array literals in source code. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "bytearray"
+      },
+      "patterns": [
+        "$VirtualAlloc_bytearray",
+        "$kernel32_dll_bytearray",
+        "$IsDebuggerPresent_bytearray"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_url",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear URL percent-encoded. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "url"
+      },
+      "patterns": [
+        "$VirtualAlloc_url",
+        "$kernel32_dll_url",
+        "$IsDebuggerPresent_url"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_percentu",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as %uXXXX escapes, as in JavaScript unescape() payloads. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "percentu"
+      },
+      "patterns": [
+        "$VirtualAlloc_percentu",
+        "$kernel32_dll_percentu",
+        "$IsDebuggerPresent_percentu"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_htmlent",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as HTML numeric character entities. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "htmlent"
+      },
+      "patterns": [
+        "$VirtualAlloc_htmlent",
+        "$kernel32_dll_htmlent",
+        "$IsDebuggerPresent_htmlent"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_uesc",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as \\uXXXX escapes inside a string literal. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "uesc"
+      },
+      "patterns": [
+        "$VirtualAlloc_uesc",
+        "$kernel32_dll_uesc",
+        "$IsDebuggerPresent_uesc"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_base64x",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear base64-encoded at any alignment. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "base64x"
+      },
+      "patterns": [
+        "$VirtualAlloc_base64x_o0",
+        "$VirtualAlloc_base64x_o1",
+        "$VirtualAlloc_base64x_o2",
+        "$kernel32_dll_base64x_o0",
+        "$kernel32_dll_base64x_o1",
+        "$kernel32_dll_base64x_o2",
+        "$IsDebuggerPresent_base64x_o0",
+        "$IsDebuggerPresent_base64x_o1",
+        "$IsDebuggerPresent_base64x_o2"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_base32",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear base32-encoded. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "base32"
+      },
+      "patterns": [
+        "$VirtualAlloc_base32_o0",
+        "$VirtualAlloc_base32_o1",
+        "$VirtualAlloc_base32_o2",
+        "$VirtualAlloc_base32_o3",
+        "$VirtualAlloc_base32_o4",
+        "$kernel32_dll_base32_o0",
+        "$kernel32_dll_base32_o1",
+        "$kernel32_dll_base32_o2",
+        "$kernel32_dll_base32_o3",
+        "$kernel32_dll_base32_o4",
+        "$IsDebuggerPresent_base32_o0",
+        "$IsDebuggerPresent_base32_o1",
+        "$IsDebuggerPresent_base32_o2",
+        "$IsDebuggerPresent_base32_o3",
+        "$IsDebuggerPresent_base32_o4"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_ascii85",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear ascii85 (base85) encoded. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "ascii85"
+      },
+      "patterns": [
+        "$VirtualAlloc_ascii85_o0",
+        "$VirtualAlloc_ascii85_o1",
+        "$VirtualAlloc_ascii85_o2",
+        "$VirtualAlloc_ascii85_o3",
+        "$kernel32_dll_ascii85_o0",
+        "$kernel32_dll_ascii85_o1",
+        "$kernel32_dll_ascii85_o2",
+        "$kernel32_dll_ascii85_o3",
+        "$IsDebuggerPresent_ascii85_o0",
+        "$IsDebuggerPresent_ascii85_o1",
+        "$IsDebuggerPresent_ascii85_o2",
+        "$IsDebuggerPresent_ascii85_o3"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_base58",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear base58-encoded. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "base58"
+      },
+      "patterns": [
+        "$VirtualAlloc_base58",
+        "$kernel32_dll_base58",
+        "$IsDebuggerPresent_base58"
+      ]
+    },
+    {
+      "name": "Cerebro_Encoding_reverse_hex",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": [
+          "https://stairwell.com/news/hunting-with-weak-signals/",
+          "https://twitter.com/greglesnewich"
+        ],
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "reverse | hex"
+      },
+      "patterns": [
+        "$VirtualAlloc_reverse_hex",
+        "$kernel32_dll_reverse_hex",
+        "$IsDebuggerPresent_reverse_hex"
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "$VirtualAlloc_hex",
+      "rule": "Cerebro_Encoding_hex",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"5669727475616c416c6c6f63\"",
+      "modifiers": [],
+      "noise": {
+        "length": 24,
+        "atom": 24,
+        "uniqueBytes": 10,
+        "entropy": 2.94,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "hex"
+        }
+      ],
+      "bytesHex": "353636393732373437353631366334313663366336663633",
+      "preview": "5669727475616c416c6c6f63",
+      "line": 12
+    },
+    {
+      "id": "$kernel32_dll_hex",
+      "rule": "Cerebro_Encoding_hex",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"6b65726e656c33322e646c6c\"",
+      "modifiers": [],
+      "noise": {
+        "length": 24,
+        "atom": 24,
+        "uniqueBytes": 9,
+        "entropy": 2.82,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "hex"
+        }
+      ],
+      "bytesHex": "366236353732366536353663333333323265363436633663",
+      "preview": "6b65726e656c33322e646c6c",
+      "line": 13
+    },
+    {
+      "id": "$IsDebuggerPresent_hex",
+      "rule": "Cerebro_Encoding_hex",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"4973446562756767657250726573656e74\"",
+      "modifiers": [],
+      "noise": {
+        "length": 34,
+        "atom": 34,
+        "uniqueBytes": 9,
+        "entropy": 2.79,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "hex"
+        }
+      ],
+      "bytesHex": "34393733343436353632373536373637363537323530373236353733363536653734",
+      "preview": "4973446562756767657250726573656e74",
+      "line": 14
+    },
+    {
+      "id": "$VirtualAlloc_hex_xesc",
+      "rule": "Cerebro_Encoding_hex_xesc",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex(style=xesc)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\x56\\\\x69\\\\x72\\\\x74\\\\x75\\\\x61\\\\x6c\\\\x41\\\\x6c\\\\x6c\\\\x6f\\\\x63\"",
+      "modifiers": [],
+      "noise": {
+        "length": 48,
+        "atom": 48,
+        "uniqueBytes": 12,
+        "entropy": 2.97,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "hex(style=xesc)"
+        }
+      ],
+      "bytesHex": "5c7835365c7836395c7837325c7837345c7837355c7836315c7836635c7834315c7836635c7836635c7836665c783633",
+      "preview": "\\\\x56\\\\x69\\\\x72\\\\x74\\\\x75\\\\x61\\\\x6c\\\\x41\\\\x6c\\\\x6c\\\\x6f\\\\x63",
+      "line": 28
+    },
+    {
+      "id": "$kernel32_dll_hex_xesc",
+      "rule": "Cerebro_Encoding_hex_xesc",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex(style=xesc)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\x6b\\\\x65\\\\x72\\\\x6e\\\\x65\\\\x6c\\\\x33\\\\x32\\\\x2e\\\\x64\\\\x6c\\\\x6c\"",
+      "modifiers": [],
+      "noise": {
+        "length": 48,
+        "atom": 48,
+        "uniqueBytes": 11,
+        "entropy": 2.91,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "hex(style=xesc)"
+        }
+      ],
+      "bytesHex": "5c7836625c7836355c7837325c7836655c7836355c7836635c7833335c7833325c7832655c7836345c7836635c783663",
+      "preview": "\\\\x6b\\\\x65\\\\x72\\\\x6e\\\\x65\\\\x6c\\\\x33\\\\x32\\\\x2e\\\\x64\\\\x6c\\\\x6c",
+      "line": 29
+    },
+    {
+      "id": "$IsDebuggerPresent_hex_xesc",
+      "rule": "Cerebro_Encoding_hex_xesc",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex(style=xesc)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\x49\\\\x73\\\\x44\\\\x65\\\\x62\\\\x75\\\\x67\\\\x67\\\\x65\\\\x72\\\\x50\\\\x72\\\\x65\\\\x73\\\\x65\\\\x6e\\\\x74\"",
+      "modifiers": [],
+      "noise": {
+        "length": 68,
+        "atom": 68,
+        "uniqueBytes": 11,
+        "entropy": 2.89,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "hex(style=xesc)"
+        }
+      ],
+      "bytesHex": "5c7834395c7837335c7834345c7836355c7836325c7837355c7836375c7836375c7836355c7837325c7835305c7837325c7836355c7837335c7836355c7836655c783734",
+      "preview": "\\\\x49\\\\x73\\\\x44\\\\x65\\\\x62\\\\x75\\\\x67\\\\x67\\\\x65\\\\x72\\\\x50\\\\x72\\\\x65\\\\x73\\\\x65\\\\x6e\\\\x74",
+      "line": 30
+    },
+    {
+      "id": "$VirtualAlloc_hex_0xs_upper",
+      "rule": "Cerebro_Encoding_hex_0xs_upper",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex(style=0xs,case=upper)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"0x56, 0x69, 0x72, 0x74, 0x75, 0x61, 0x6C, 0x41, 0x6C, 0x6C, 0x6F, 0x63\"",
+      "modifiers": [],
+      "noise": {
+        "length": 70,
+        "atom": 70,
+        "uniqueBytes": 14,
+        "entropy": 3.25,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "hex(style=0xs,case=upper)"
+        }
+      ],
+      "bytesHex": "307835362c20307836392c20307837322c20307837342c20307837352c20307836312c20307836432c20307834312c20307836432c20307836432c20307836462c2030783633",
+      "preview": "0x56, 0x69, 0x72, 0x74, 0x75, 0x61, 0x6C, 0x41, 0x6C, 0x6C, 0x6F, 0x63",
+      "line": 44
+    },
+    {
+      "id": "$kernel32_dll_hex_0xs_upper",
+      "rule": "Cerebro_Encoding_hex_0xs_upper",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex(style=0xs,case=upper)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"0x6B, 0x65, 0x72, 0x6E, 0x65, 0x6C, 0x33, 0x32, 0x2E, 0x64, 0x6C, 0x6C\"",
+      "modifiers": [],
+      "noise": {
+        "length": 70,
+        "atom": 70,
+        "uniqueBytes": 13,
+        "entropy": 3.21,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "hex(style=0xs,case=upper)"
+        }
+      ],
+      "bytesHex": "307836422c20307836352c20307837322c20307836452c20307836352c20307836432c20307833332c20307833322c20307832452c20307836342c20307836432c2030783643",
+      "preview": "0x6B, 0x65, 0x72, 0x6E, 0x65, 0x6C, 0x33, 0x32, 0x2E, 0x64, 0x6C, 0x6C",
+      "line": 45
+    },
+    {
+      "id": "$IsDebuggerPresent_hex_0xs_upper",
+      "rule": "Cerebro_Encoding_hex_0xs_upper",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "hex(style=0xs,case=upper)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"0x49, 0x73, 0x44, 0x65, 0x62, 0x75, 0x67, 0x67, 0x65, 0x72, 0x50, 0x72, 0x65, 0x73, 0x65, 0x6E, 0x74\"",
+      "modifiers": [],
+      "noise": {
+        "length": 100,
+        "atom": 100,
+        "uniqueBytes": 12,
+        "entropy": 3.14,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "hex(style=0xs,case=upper)"
+        }
+      ],
+      "bytesHex": "307834392c20307837332c20307834342c20307836352c20307836322c20307837352c20307836372c20307836372c20307836352c20307837322c20307835302c20307837322c20307836352c20307837332c20307836352c20307836452c2030783734",
+      "preview": "0x49, 0x73, 0x44, 0x65, 0x62, 0x75, 0x67, 0x67, 0x65, 0x72, 0x50, 0x72, 0x65, 0x73, 0x65, 0x6E, 0x74",
+      "line": 46
+    },
+    {
+      "id": "$VirtualAlloc_decimal_comma",
+      "rule": "Cerebro_Encoding_decimal_comma",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "decimal(sep=comma)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"86,105,114,116,117,97,108,65,108,108,111,99\"",
+      "modifiers": [],
+      "noise": {
+        "length": 43,
+        "atom": 43,
+        "uniqueBytes": 9,
+        "entropy": 2.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "decimal(sep=comma)"
+        }
+      ],
+      "bytesHex": "38362c3130352c3131342c3131362c3131372c39372c3130382c36352c3130382c3130382c3131312c3939",
+      "preview": "86,105,114,116,117,97,108,65,108,108,111,99",
+      "line": 59
+    },
+    {
+      "id": "$kernel32_dll_decimal_comma",
+      "rule": "Cerebro_Encoding_decimal_comma",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "decimal(sep=comma)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"107,101,114,110,101,108,51,50,46,100,108,108\"",
+      "modifiers": [],
+      "noise": {
+        "length": 44,
+        "atom": 44,
+        "uniqueBytes": 8,
+        "entropy": 2.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "decimal(sep=comma)"
+        }
+      ],
+      "bytesHex": "3130372c3130312c3131342c3131302c3130312c3130382c35312c35302c34362c3130302c3130382c313038",
+      "preview": "107,101,114,110,101,108,51,50,46,100,108,108",
+      "line": 60
+    },
+    {
+      "id": "$IsDebuggerPresent_decimal_comma",
+      "rule": "Cerebro_Encoding_decimal_comma",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "decimal(sep=comma)",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"73,115,68,101,98,117,103,103,101,114,80,114,101,115,101,110,116\"",
+      "modifiers": [],
+      "noise": {
+        "length": 63,
+        "atom": 63,
+        "uniqueBytes": 10,
+        "entropy": 2.56,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "decimal(sep=comma)"
+        }
+      ],
+      "bytesHex": "37332c3131352c36382c3130312c39382c3131372c3130332c3130332c3130312c3131342c38302c3131342c3130312c3131352c3130312c3131302c313136",
+      "preview": "73,115,68,101,98,117,103,103,101,114,80,114,101,115,101,110,116",
+      "line": 61
+    },
+    {
+      "id": "$VirtualAlloc_octal",
+      "rule": "Cerebro_Encoding_octal",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "octal",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\126\\\\151\\\\162\\\\164\\\\165\\\\141\\\\154\\\\101\\\\154\\\\154\\\\157\\\\143\"",
+      "modifiers": [],
+      "noise": {
+        "length": 48,
+        "atom": 48,
+        "uniqueBytes": 9,
+        "entropy": 2.61,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "octal"
+        }
+      ],
+      "bytesHex": "5c3132365c3135315c3136325c3136345c3136355c3134315c3135345c3130315c3135345c3135345c3135375c313433",
+      "preview": "\\\\126\\\\151\\\\162\\\\164\\\\165\\\\141\\\\154\\\\101\\\\154\\\\154\\\\157\\\\143",
+      "line": 74
+    },
+    {
+      "id": "$kernel32_dll_octal",
+      "rule": "Cerebro_Encoding_octal",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "octal",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\153\\\\145\\\\162\\\\156\\\\145\\\\154\\\\063\\\\062\\\\056\\\\144\\\\154\\\\154\"",
+      "modifiers": [],
+      "noise": {
+        "length": 48,
+        "atom": 48,
+        "uniqueBytes": 8,
+        "entropy": 2.76,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "octal"
+        }
+      ],
+      "bytesHex": "5c3135335c3134355c3136325c3135365c3134355c3135345c3036335c3036325c3035365c3134345c3135345c313534",
+      "preview": "\\\\153\\\\145\\\\162\\\\156\\\\145\\\\154\\\\063\\\\062\\\\056\\\\144\\\\154\\\\154",
+      "line": 75
+    },
+    {
+      "id": "$IsDebuggerPresent_octal",
+      "rule": "Cerebro_Encoding_octal",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "octal",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\111\\\\163\\\\104\\\\145\\\\142\\\\165\\\\147\\\\147\\\\145\\\\162\\\\120\\\\162\\\\145\\\\163\\\\145\\\\156\\\\164\"",
+      "modifiers": [],
+      "noise": {
+        "length": 68,
+        "atom": 68,
+        "uniqueBytes": 9,
+        "entropy": 2.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "octal"
+        }
+      ],
+      "bytesHex": "5c3131315c3136335c3130345c3134355c3134325c3136355c3134375c3134375c3134355c3136325c3132305c3136325c3134355c3136335c3134355c3135365c313634",
+      "preview": "\\\\111\\\\163\\\\104\\\\145\\\\142\\\\165\\\\147\\\\147\\\\145\\\\162\\\\120\\\\162\\\\145\\\\163\\\\145\\\\156\\\\164",
+      "line": 76
+    },
+    {
+      "id": "$VirtualAlloc_fromcharcode",
+      "rule": "Cerebro_Encoding_fromcharcode",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "fromcharcode",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"String.fromCharCode(86,105,114,116,117,97,108,65,108,108,111,99\"",
+      "modifiers": [],
+      "noise": {
+        "length": 63,
+        "atom": 63,
+        "uniqueBytes": 25,
+        "entropy": 4,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "fromcharcode"
+        }
+      ],
+      "bytesHex": "537472696e672e66726f6d43686172436f64652838362c3130352c3131342c3131362c3131372c39372c3130382c36352c3130382c3130382c3131312c3939",
+      "preview": "String.fromCharCode(86,105,114,116,117,97,108,65,108,108,111,99",
+      "line": 89
+    },
+    {
+      "id": "$kernel32_dll_fromcharcode",
+      "rule": "Cerebro_Encoding_fromcharcode",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "fromcharcode",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"String.fromCharCode(107,101,114,110,101,108,51,50,46,100,108,108\"",
+      "modifiers": [],
+      "noise": {
+        "length": 64,
+        "atom": 64,
+        "uniqueBytes": 24,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "fromcharcode"
+        }
+      ],
+      "bytesHex": "537472696e672e66726f6d43686172436f6465283130372c3130312c3131342c3131302c3130312c3130382c35312c35302c34362c3130302c3130382c313038",
+      "preview": "String.fromCharCode(107,101,114,110,101,108,51,50,46,100,108,108",
+      "line": 90
+    },
+    {
+      "id": "$IsDebuggerPresent_fromcharcode",
+      "rule": "Cerebro_Encoding_fromcharcode",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "fromcharcode",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"String.fromCharCode(73,115,68,101,98,117,103,103,101,114,80,114,101,115,101,110,116\"",
+      "modifiers": [],
+      "noise": {
+        "length": 83,
+        "atom": 83,
+        "uniqueBytes": 26,
+        "entropy": 3.67,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "fromcharcode"
+        }
+      ],
+      "bytesHex": "537472696e672e66726f6d43686172436f64652837332c3131352c36382c3130312c39382c3131372c3130332c3130332c3130312c3131342c38302c3131342c3130312c3131352c3130312c3131302c313136",
+      "preview": "String.fromCharCode(73,115,68,101,98,117,103,103,101,114,80,114,101,115,101,110,116",
+      "line": 91
+    },
+    {
+      "id": "$VirtualAlloc_vbachr_nocase",
+      "rule": "Cerebro_Encoding_vbachr_nocase",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "vbachr | nocase",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"Chr(86) & Chr(105) & Chr(114) & Chr(116) & Chr(117) & Chr(97) & Chr(108) & Chr(65) & Chr(108) & Chr(108) & Chr(111) & Chr(99)\" nocase",
+      "modifiers": [
+        "nocase"
+      ],
+      "noise": {
+        "length": 125,
+        "atom": 125,
+        "uniqueBytes": 15,
+        "entropy": 3.53,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "vbachr | nocase"
+        }
+      ],
+      "bytesHex": "4368722838362920262043687228313035292026204368722831313429202620436872283131362920262043687228313137292026204368722839372920262043687228313038292026204368722836352920262043687228313038292026204368722831303829202620436872283131312920262043687228393929",
+      "preview": "Chr(86) & Chr(105) & Chr(114) & Chr(116) & Chr(117) & Chr(97) & Chr(108) & Chr(65) & Chr(108) & Chr(108) & Chr(111) & Chr(99)",
+      "line": 105
+    },
+    {
+      "id": "$kernel32_dll_vbachr_nocase",
+      "rule": "Cerebro_Encoding_vbachr_nocase",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "vbachr | nocase",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"Chr(107) & Chr(101) & Chr(114) & Chr(110) & Chr(101) & Chr(108) & Chr(51) & Chr(50) & Chr(46) & Chr(100) & Chr(108) & Chr(108)\" nocase",
+      "modifiers": [
+        "nocase"
+      ],
+      "noise": {
+        "length": 126,
+        "atom": 126,
+        "uniqueBytes": 14,
+        "entropy": 3.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "vbachr | nocase"
+        }
+      ],
+      "bytesHex": "436872283130372920262043687228313031292026204368722831313429202620436872283131302920262043687228313031292026204368722831303829202620436872283531292026204368722835302920262043687228343629202620436872283130302920262043687228313038292026204368722831303829",
+      "preview": "Chr(107) & Chr(101) & Chr(114) & Chr(110) & Chr(101) & Chr(108) & Chr(51) & Chr(50) & Chr(46) & Chr(100) & Chr(108) & Chr(108)",
+      "line": 106
+    },
+    {
+      "id": "$IsDebuggerPresent_vbachr_nocase",
+      "rule": "Cerebro_Encoding_vbachr_nocase",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "vbachr | nocase",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"Chr(73) & Chr(115) & Chr(68) & Chr(101) & Chr(98) & Chr(117) & Chr(103) & Chr(103) & Chr(101) & Chr(114) & Chr(80) & Chr(114) & Chr(101) & Chr(115) & Chr(101) & Chr(110) & Chr(116)\" nocase",
+      "modifiers": [
+        "nocase"
+      ],
+      "noise": {
+        "length": 180,
+        "atom": 180,
+        "uniqueBytes": 16,
+        "entropy": 3.48,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "vbachr | nocase"
+        }
+      ],
+      "bytesHex": "436872283733292026204368722831313529202620436872283638292026204368722831303129202620436872283938292026204368722831313729202620436872283130332920262043687228313033292026204368722831303129202620436872283131342920262043687228383029202620436872283131342920262043687228313031292026204368722831313529202620436872283130312920262043687228313130292026204368722831313629",
+      "preview": "Chr(73) & Chr(115) & Chr(68) & Chr(101) & Chr(98) & Chr(117) & Chr(103) & Chr(103) & Chr(101) & Chr(114) & Chr(80) & Chr(114) & Chr(101) & Chr(115) & Chr(101) & Chr(110) & Chr(116)",
+      "line": 107
+    },
+    {
+      "id": "$VirtualAlloc_pschar_nocase",
+      "rule": "Cerebro_Encoding_pschar_nocase",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "pschar | nocase",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"[char]86+[char]105+[char]114+[char]116+[char]117+[char]97+[char]108+[char]65+[char]108+[char]108+[char]111+[char]99\" nocase",
+      "modifiers": [
+        "nocase"
+      ],
+      "noise": {
+        "length": 115,
+        "atom": 115,
+        "uniqueBytes": 15,
+        "entropy": 3.6,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "pschar | nocase"
+        }
+      ],
+      "bytesHex": "5b636861725d38362b5b636861725d3130352b5b636861725d3131342b5b636861725d3131362b5b636861725d3131372b5b636861725d39372b5b636861725d3130382b5b636861725d36352b5b636861725d3130382b5b636861725d3130382b5b636861725d3131312b5b636861725d3939",
+      "preview": "[char]86+[char]105+[char]114+[char]116+[char]117+[char]97+[char]108+[char]65+[char]108+[char]108+[char]111+[char]99",
+      "line": 121
+    },
+    {
+      "id": "$kernel32_dll_pschar_nocase",
+      "rule": "Cerebro_Encoding_pschar_nocase",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "pschar | nocase",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"[char]107+[char]101+[char]114+[char]110+[char]101+[char]108+[char]51+[char]50+[char]46+[char]100+[char]108+[char]108\" nocase",
+      "modifiers": [
+        "nocase"
+      ],
+      "noise": {
+        "length": 116,
+        "atom": 116,
+        "uniqueBytes": 14,
+        "entropy": 3.48,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "pschar | nocase"
+        }
+      ],
+      "bytesHex": "5b636861725d3130372b5b636861725d3130312b5b636861725d3131342b5b636861725d3131302b5b636861725d3130312b5b636861725d3130382b5b636861725d35312b5b636861725d35302b5b636861725d34362b5b636861725d3130302b5b636861725d3130382b5b636861725d313038",
+      "preview": "[char]107+[char]101+[char]114+[char]110+[char]101+[char]108+[char]51+[char]50+[char]46+[char]100+[char]108+[char]108",
+      "line": 122
+    },
+    {
+      "id": "$IsDebuggerPresent_pschar_nocase",
+      "rule": "Cerebro_Encoding_pschar_nocase",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "pschar | nocase",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"[char]73+[char]115+[char]68+[char]101+[char]98+[char]117+[char]103+[char]103+[char]101+[char]114+[char]80+[char]114+[char]101+[char]115+[char]101+[char]110+[char]116\" nocase",
+      "modifiers": [
+        "nocase"
+      ],
+      "noise": {
+        "length": 165,
+        "atom": 165,
+        "uniqueBytes": 16,
+        "entropy": 3.53,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "pschar | nocase"
+        }
+      ],
+      "bytesHex": "5b636861725d37332b5b636861725d3131352b5b636861725d36382b5b636861725d3130312b5b636861725d39382b5b636861725d3131372b5b636861725d3130332b5b636861725d3130332b5b636861725d3130312b5b636861725d3131342b5b636861725d38302b5b636861725d3131342b5b636861725d3130312b5b636861725d3131352b5b636861725d3130312b5b636861725d3131302b5b636861725d313136",
+      "preview": "[char]73+[char]115+[char]68+[char]101+[char]98+[char]117+[char]103+[char]103+[char]101+[char]114+[char]80+[char]114+[char]101+[char]115+[char]101+[char]110+[char]116",
+      "line": 123
+    },
+    {
+      "id": "$VirtualAlloc_bytearray",
+      "rule": "Cerebro_Encoding_bytearray",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "bytearray",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"0x56, 0x69, 0x72, 0x74, 0x75, 0x61, 0x6c, 0x41, 0x6c, 0x6c, 0x6f, 0x63\"",
+      "modifiers": [],
+      "noise": {
+        "length": 70,
+        "atom": 70,
+        "uniqueBytes": 14,
+        "entropy": 3.25,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "bytearray"
+        }
+      ],
+      "bytesHex": "307835362c20307836392c20307837322c20307837342c20307837352c20307836312c20307836632c20307834312c20307836632c20307836632c20307836662c2030783633",
+      "preview": "0x56, 0x69, 0x72, 0x74, 0x75, 0x61, 0x6c, 0x41, 0x6c, 0x6c, 0x6f, 0x63",
+      "line": 136
+    },
+    {
+      "id": "$kernel32_dll_bytearray",
+      "rule": "Cerebro_Encoding_bytearray",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "bytearray",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"0x6b, 0x65, 0x72, 0x6e, 0x65, 0x6c, 0x33, 0x32, 0x2e, 0x64, 0x6c, 0x6c\"",
+      "modifiers": [],
+      "noise": {
+        "length": 70,
+        "atom": 70,
+        "uniqueBytes": 13,
+        "entropy": 3.21,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "bytearray"
+        }
+      ],
+      "bytesHex": "307836622c20307836352c20307837322c20307836652c20307836352c20307836632c20307833332c20307833322c20307832652c20307836342c20307836632c2030783663",
+      "preview": "0x6b, 0x65, 0x72, 0x6e, 0x65, 0x6c, 0x33, 0x32, 0x2e, 0x64, 0x6c, 0x6c",
+      "line": 137
+    },
+    {
+      "id": "$IsDebuggerPresent_bytearray",
+      "rule": "Cerebro_Encoding_bytearray",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "bytearray",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"0x49, 0x73, 0x44, 0x65, 0x62, 0x75, 0x67, 0x67, 0x65, 0x72, 0x50, 0x72, 0x65, 0x73, 0x65, 0x6e, 0x74\"",
+      "modifiers": [],
+      "noise": {
+        "length": 100,
+        "atom": 100,
+        "uniqueBytes": 12,
+        "entropy": 3.14,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "bytearray"
+        }
+      ],
+      "bytesHex": "307834392c20307837332c20307834342c20307836352c20307836322c20307837352c20307836372c20307836372c20307836352c20307837322c20307835302c20307837322c20307836352c20307837332c20307836352c20307836652c2030783734",
+      "preview": "0x49, 0x73, 0x44, 0x65, 0x62, 0x75, 0x67, 0x67, 0x65, 0x72, 0x50, 0x72, 0x65, 0x73, 0x65, 0x6e, 0x74",
+      "line": 138
+    },
+    {
+      "id": "$VirtualAlloc_url",
+      "rule": "Cerebro_Encoding_url",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "url",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"%56%69%72%74%75%61%6C%41%6C%6C%6F%63\"",
+      "modifiers": [],
+      "noise": {
+        "length": 36,
+        "atom": 36,
+        "uniqueBytes": 11,
+        "entropy": 2.88,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "url"
+        }
+      ],
+      "bytesHex": "253536253639253732253734253735253631253643253431253643253643253646253633",
+      "preview": "%56%69%72%74%75%61%6C%41%6C%6C%6F%63",
+      "line": 151
+    },
+    {
+      "id": "$kernel32_dll_url",
+      "rule": "Cerebro_Encoding_url",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "url",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"%6B%65%72%6E%65%6C%33%32%2E%64%6C%6C\"",
+      "modifiers": [],
+      "noise": {
+        "length": 36,
+        "atom": 36,
+        "uniqueBytes": 10,
+        "entropy": 2.8,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "url"
+        }
+      ],
+      "bytesHex": "253642253635253732253645253635253643253333253332253245253634253643253643",
+      "preview": "%6B%65%72%6E%65%6C%33%32%2E%64%6C%6C",
+      "line": 152
+    },
+    {
+      "id": "$IsDebuggerPresent_url",
+      "rule": "Cerebro_Encoding_url",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "url",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"%49%73%44%65%62%75%67%67%65%72%50%72%65%73%65%6E%74\"",
+      "modifiers": [],
+      "noise": {
+        "length": 51,
+        "atom": 51,
+        "uniqueBytes": 10,
+        "entropy": 2.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "url"
+        }
+      ],
+      "bytesHex": "253439253733253434253635253632253735253637253637253635253732253530253732253635253733253635253645253734",
+      "preview": "%49%73%44%65%62%75%67%67%65%72%50%72%65%73%65%6E%74",
+      "line": 153
+    },
+    {
+      "id": "$VirtualAlloc_percentu",
+      "rule": "Cerebro_Encoding_percentu",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "percentu",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"%u0056%u0069%u0072%u0074%u0075%u0061%u006C%u0041%u006C%u006C%u006F%u0063\"",
+      "modifiers": [],
+      "noise": {
+        "length": 72,
+        "atom": 72,
+        "uniqueBytes": 13,
+        "entropy": 2.9,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "percentu"
+        }
+      ],
+      "bytesHex": "257530303536257530303639257530303732257530303734257530303735257530303631257530303643257530303431257530303643257530303643257530303646257530303633",
+      "preview": "%u0056%u0069%u0072%u0074%u0075%u0061%u006C%u0041%u006C%u006C%u006F%u0063",
+      "line": 166
+    },
+    {
+      "id": "$kernel32_dll_percentu",
+      "rule": "Cerebro_Encoding_percentu",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "percentu",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"%u006B%u0065%u0072%u006E%u0065%u006C%u0033%u0032%u002E%u0064%u006C%u006C\"",
+      "modifiers": [],
+      "noise": {
+        "length": 72,
+        "atom": 72,
+        "uniqueBytes": 12,
+        "entropy": 2.86,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "percentu"
+        }
+      ],
+      "bytesHex": "257530303642257530303635257530303732257530303645257530303635257530303643257530303333257530303332257530303245257530303634257530303643257530303643",
+      "preview": "%u006B%u0065%u0072%u006E%u0065%u006C%u0033%u0032%u002E%u0064%u006C%u006C",
+      "line": 167
+    },
+    {
+      "id": "$IsDebuggerPresent_percentu",
+      "rule": "Cerebro_Encoding_percentu",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "percentu",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"%u0049%u0073%u0044%u0065%u0062%u0075%u0067%u0067%u0065%u0072%u0050%u0072%u0065%u0073%u0065%u006E%u0074\"",
+      "modifiers": [],
+      "noise": {
+        "length": 102,
+        "atom": 102,
+        "uniqueBytes": 11,
+        "entropy": 2.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "percentu"
+        }
+      ],
+      "bytesHex": "257530303439257530303733257530303434257530303635257530303632257530303735257530303637257530303637257530303635257530303732257530303530257530303732257530303635257530303733257530303635257530303645257530303734",
+      "preview": "%u0049%u0073%u0044%u0065%u0062%u0075%u0067%u0067%u0065%u0072%u0050%u0072%u0065%u0073%u0065%u006E%u0074",
+      "line": 168
+    },
+    {
+      "id": "$VirtualAlloc_htmlent",
+      "rule": "Cerebro_Encoding_htmlent",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "htmlent",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"&#86;&#105;&#114;&#116;&#117;&#97;&#108;&#65;&#108;&#108;&#111;&#99;\"",
+      "modifiers": [],
+      "noise": {
+        "length": 68,
+        "atom": 68,
+        "uniqueBytes": 11,
+        "entropy": 3.05,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "htmlent"
+        }
+      ],
+      "bytesHex": "262338363b26233130353b26233131343b26233131363b26233131373b262339373b26233130383b262336353b26233130383b26233130383b26233131313b262339393b",
+      "preview": "&#86;&#105;&#114;&#116;&#117;&#97;&#108;&#65;&#108;&#108;&#111;&#99;",
+      "line": 181
+    },
+    {
+      "id": "$kernel32_dll_htmlent",
+      "rule": "Cerebro_Encoding_htmlent",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "htmlent",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"&#107;&#101;&#114;&#110;&#101;&#108;&#51;&#50;&#46;&#100;&#108;&#108;\"",
+      "modifiers": [],
+      "noise": {
+        "length": 69,
+        "atom": 69,
+        "uniqueBytes": 10,
+        "entropy": 2.86,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "htmlent"
+        }
+      ],
+      "bytesHex": "26233130373b26233130313b26233131343b26233131303b26233130313b26233130383b262335313b262335303b262334363b26233130303b26233130383b26233130383b",
+      "preview": "&#107;&#101;&#114;&#110;&#101;&#108;&#51;&#50;&#46;&#100;&#108;&#108;",
+      "line": 182
+    },
+    {
+      "id": "$IsDebuggerPresent_htmlent",
+      "rule": "Cerebro_Encoding_htmlent",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "htmlent",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"&#73;&#115;&#68;&#101;&#98;&#117;&#103;&#103;&#101;&#114;&#80;&#114;&#101;&#115;&#101;&#110;&#116;\"",
+      "modifiers": [],
+      "noise": {
+        "length": 98,
+        "atom": 98,
+        "uniqueBytes": 12,
+        "entropy": 2.94,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "htmlent"
+        }
+      ],
+      "bytesHex": "262337333b26233131353b262336383b26233130313b262339383b26233131373b26233130333b26233130333b26233130313b26233131343b262338303b26233131343b26233130313b26233131353b26233130313b26233131303b26233131363b",
+      "preview": "&#73;&#115;&#68;&#101;&#98;&#117;&#103;&#103;&#101;&#114;&#80;&#114;&#101;&#115;&#101;&#110;&#116;",
+      "line": 183
+    },
+    {
+      "id": "$VirtualAlloc_uesc",
+      "rule": "Cerebro_Encoding_uesc",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "uesc",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\u0056\\\\u0069\\\\u0072\\\\u0074\\\\u0075\\\\u0061\\\\u006c\\\\u0041\\\\u006c\\\\u006c\\\\u006f\\\\u0063\"",
+      "modifiers": [],
+      "noise": {
+        "length": 72,
+        "atom": 72,
+        "uniqueBytes": 13,
+        "entropy": 2.9,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "uesc"
+        }
+      ],
+      "bytesHex": "5c75303035365c75303036395c75303037325c75303037345c75303037355c75303036315c75303036635c75303034315c75303036635c75303036635c75303036665c7530303633",
+      "preview": "\\\\u0056\\\\u0069\\\\u0072\\\\u0074\\\\u0075\\\\u0061\\\\u006c\\\\u0041\\\\u006c\\\\u006c\\\\u006f\\\\u0063",
+      "line": 196
+    },
+    {
+      "id": "$kernel32_dll_uesc",
+      "rule": "Cerebro_Encoding_uesc",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "uesc",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\u006b\\\\u0065\\\\u0072\\\\u006e\\\\u0065\\\\u006c\\\\u0033\\\\u0032\\\\u002e\\\\u0064\\\\u006c\\\\u006c\"",
+      "modifiers": [],
+      "noise": {
+        "length": 72,
+        "atom": 72,
+        "uniqueBytes": 12,
+        "entropy": 2.86,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "uesc"
+        }
+      ],
+      "bytesHex": "5c75303036625c75303036355c75303037325c75303036655c75303036355c75303036635c75303033335c75303033325c75303032655c75303036345c75303036635c7530303663",
+      "preview": "\\\\u006b\\\\u0065\\\\u0072\\\\u006e\\\\u0065\\\\u006c\\\\u0033\\\\u0032\\\\u002e\\\\u0064\\\\u006c\\\\u006c",
+      "line": 197
+    },
+    {
+      "id": "$IsDebuggerPresent_uesc",
+      "rule": "Cerebro_Encoding_uesc",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "uesc",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"\\\\u0049\\\\u0073\\\\u0044\\\\u0065\\\\u0062\\\\u0075\\\\u0067\\\\u0067\\\\u0065\\\\u0072\\\\u0050\\\\u0072\\\\u0065\\\\u0073\\\\u0065\\\\u006e\\\\u0074\"",
+      "modifiers": [],
+      "noise": {
+        "length": 102,
+        "atom": 102,
+        "uniqueBytes": 11,
+        "entropy": 2.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "uesc"
+        }
+      ],
+      "bytesHex": "5c75303034395c75303037335c75303034345c75303036355c75303036325c75303037355c75303036375c75303036375c75303036355c75303037325c75303035305c75303037325c75303036355c75303037335c75303036355c75303036655c7530303734",
+      "preview": "\\\\u0049\\\\u0073\\\\u0044\\\\u0065\\\\u0062\\\\u0075\\\\u0067\\\\u0067\\\\u0065\\\\u0072\\\\u0050\\\\u0072\\\\u0065\\\\u0073\\\\u0065\\\\u006e\\\\u0074",
+      "line": 198
+    },
+    {
+      "id": "$VirtualAlloc_base64x_o0",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"VmlydHVhbEFsbG9j\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.75,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "566d6c7964485668624546736247396a",
+      "preview": "VmlydHVhbEFsbG9j",
+      "line": 211
+    },
+    {
+      "id": "$VirtualAlloc_base64x_o1",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"ZpcnR1YWxBbGxvY\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 13,
+        "entropy": 3.64,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "5a70636e5231595778426247787659",
+      "preview": "ZpcnR1YWxBbGxvY",
+      "line": 212
+    },
+    {
+      "id": "$VirtualAlloc_base64x_o2",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"WaXJ0dWFsQWxsb2\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 12,
+        "entropy": 3.46,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "5761584a3064574673515778736232",
+      "preview": "WaXJ0dWFsQWxsb2",
+      "line": 213
+    },
+    {
+      "id": "$kernel32_dll_base64x_o0",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"a2VybmVsMzIuZGxs\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.75,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "61325679626d56734d7a49755a477873",
+      "preview": "a2VybmVsMzIuZGxs",
+      "line": 214
+    },
+    {
+      "id": "$kernel32_dll_base64x_o1",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"tlcm5lbDMyLmRsb\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 12,
+        "entropy": 3.51,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "746c636d356c62444d794c6d527362",
+      "preview": "tlcm5lbDMyLmRsb",
+      "line": 215
+    },
+    {
+      "id": "$kernel32_dll_base64x_o2",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"rZXJuZWwzMi5kbG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 14,
+        "entropy": 3.77,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "725a584a755a57777a4d69356b6247",
+      "preview": "rZXJuZWwzMi5kbG",
+      "line": 216
+    },
+    {
+      "id": "$IsDebuggerPresent_base64x_o0",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"SXNEZWJ1Z2dlclByZXNlbn\"",
+      "modifiers": [],
+      "noise": {
+        "length": 22,
+        "atom": 22,
+        "uniqueBytes": 16,
+        "entropy": 3.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "53584e455a574a315a32646c636c42795a584e6c626e",
+      "preview": "SXNEZWJ1Z2dlclByZXNlbn",
+      "line": 217
+    },
+    {
+      "id": "$IsDebuggerPresent_base64x_o1",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"lzRGVidWdnZXJQcmVzZW50\"",
+      "modifiers": [],
+      "noise": {
+        "length": 22,
+        "atom": 22,
+        "uniqueBytes": 17,
+        "entropy": 4,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "6c7a524756696457646e5a584a51636d567a5a573530",
+      "preview": "lzRGVidWdnZXJQcmVzZW50",
+      "line": 218
+    },
+    {
+      "id": "$IsDebuggerPresent_base64x_o2",
+      "rule": "Cerebro_Encoding_base64x",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base64x",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"Jc0RlYnVnZ2VyUHJlc2Vud\"",
+      "modifiers": [],
+      "noise": {
+        "length": 22,
+        "atom": 22,
+        "uniqueBytes": 15,
+        "entropy": 3.79,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base64x"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "4a6330526c596e566e5a32567955484a6c6332567564",
+      "preview": "Jc0RlYnVnZ2VyUHJlc2Vud",
+      "line": 219
+    },
+    {
+      "id": "$VirtualAlloc_base32_o0",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"KZUXE5DVMFWEC3DMN5R\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 15,
+        "entropy": 3.83,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "4b5a5558453544564d4657454333444d4e3552",
+      "preview": "KZUXE5DVMFWEC3DMN5R",
+      "line": 232
+    },
+    {
+      "id": "$VirtualAlloc_base32_o1",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"LGS4TUOVQWYQLMNRXW\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 15,
+        "entropy": 3.84,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "4c47533454554f56515759514c4d4e525857",
+      "preview": "LGS4TUOVQWYQLMNRXW",
+      "line": 233
+    },
+    {
+      "id": "$VirtualAlloc_base32_o2",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"M2LSOR2WC3CBNRWG6Y\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 14,
+        "entropy": 3.73,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "4d324c534f523257433343424e5257473659",
+      "preview": "M2LSOR2WC3CBNRWG6Y",
+      "line": 234
+    },
+    {
+      "id": "$VirtualAlloc_base32_o3",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"VTJOJ2HKYLMIFWGY33D\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 16,
+        "entropy": 3.93,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o3",
+      "bytesHex": "56544a4f4a32484b594c4d4946574759333344",
+      "preview": "VTJOJ2HKYLMIFWGY33D",
+      "line": 235
+    },
+    {
+      "id": "$VirtualAlloc_base32_o4",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"WNFZHI5LBNRAWY3DPM\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 16,
+        "entropy": 3.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o4",
+      "bytesHex": "574e465a4849354c424e524157593344504d",
+      "preview": "WNFZHI5LBNRAWY3DPM",
+      "line": 236
+    },
+    {
+      "id": "$kernel32_dll_base32_o0",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"NNSXE3TFNQZTELTENRW\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 12,
+        "entropy": 3.33,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "4e4e5358453354464e515a54454c54454e5257",
+      "preview": "NNSXE3TFNQZTELTENRW",
+      "line": 237
+    },
+    {
+      "id": "$kernel32_dll_base32_o1",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"VWK4TOMVWDGMROMRWG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 10,
+        "entropy": 3.2,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "56574b34544f4d565744474d524f4d525747",
+      "preview": "VWK4TOMVWDGMROMRWG",
+      "line": 238
+    },
+    {
+      "id": "$kernel32_dll_base32_o2",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"WZLSNZSWYMZSFZSGY3\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 10,
+        "entropy": 3.06,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "575a4c534e5a5357594d5a53465a53475933",
+      "preview": "WZLSNZSWYMZSFZSGY3",
+      "line": 239
+    },
+    {
+      "id": "$kernel32_dll_base32_o3",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"23FOJXGK3BTGIXGI3DM\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 13,
+        "entropy": 3.54,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o3",
+      "bytesHex": "3233464f4a58474b334254474958474933444d",
+      "preview": "23FOJXGK3BTGIXGI3DM",
+      "line": 240
+    },
+    {
+      "id": "$kernel32_dll_base32_o4",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"LMVZG4ZLMGMZC4ZDMN\"",
+      "modifiers": [],
+      "noise": {
+        "length": 18,
+        "atom": 18,
+        "uniqueBytes": 9,
+        "entropy": 2.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o4",
+      "bytesHex": "4c4d565a47345a4c4d474d5a43345a444d4e",
+      "preview": "LMVZG4ZLMGMZC4ZDMN",
+      "line": 241
+    },
+    {
+      "id": "$IsDebuggerPresent_base32_o0",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"JFZUIZLCOVTWOZLSKBZGK43FNZ2\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 19,
+        "entropy": 4.03,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "4a465a55495a4c434f5654574f5a4c534b425a474b3433464e5a32",
+      "preview": "JFZUIZLCOVTWOZLSKBZGK43FNZ2",
+      "line": 242
+    },
+    {
+      "id": "$IsDebuggerPresent_base32_o1",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"EXGRDFMJ2WOZ3FOJIHEZLTMVXH\"",
+      "modifiers": [],
+      "noise": {
+        "length": 26,
+        "atom": 26,
+        "uniqueBytes": 18,
+        "entropy": 4.09,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "4558475244464d4a32574f5a33464f4a4948455a4c544d565848",
+      "preview": "EXGRDFMJ2WOZ3FOJIHEZLTMVXH",
+      "line": 243
+    },
+    {
+      "id": "$IsDebuggerPresent_base32_o2",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"S42EMVRHKZ3HMVZFA4TFONSW45\"",
+      "modifiers": [],
+      "noise": {
+        "length": 26,
+        "atom": 26,
+        "uniqueBytes": 18,
+        "entropy": 4.06,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "533432454d5652484b5a33484d565a46413454464f4e53573435",
+      "preview": "S42EMVRHKZ3HMVZFA4TFONSW45",
+      "line": 244
+    },
+    {
+      "id": "$IsDebuggerPresent_base32_o3",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"SLTIRSWE5LHM5SXEUDSMVZWK3TU\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.94,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o3",
+      "bytesHex": "534c544952535745354c484d355358455544534d565a574b335455",
+      "preview": "SLTIRSWE5LHM5SXEUDSMVZWK3TU",
+      "line": 245
+    },
+    {
+      "id": "$IsDebuggerPresent_base32_o4",
+      "rule": "Cerebro_Encoding_base32",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base32",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"JONCGKYTVM5TWK4SQOJSXGZLOO\"",
+      "modifiers": [],
+      "noise": {
+        "length": 26,
+        "atom": 26,
+        "uniqueBytes": 18,
+        "entropy": 4.01,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base32"
+        }
+      ],
+      "variant": "o4",
+      "bytesHex": "4a4f4e43474b5954564d3554574b3453514f4a5358475a4c4f4f",
+      "preview": "JONCGKYTVM5TWK4SQOJSXGZLOO",
+      "line": 246
+    },
+    {
+      "id": "$VirtualAlloc_ascii85_o0",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"<bZSrF^])PCi\\\"$\\\"\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 14,
+        "entropy": 3.77,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "3c625a5372465e5d29504369222422",
+      "preview": "<bZSrF^])PCi\"$\"",
+      "line": 259
+    },
+    {
+      "id": "$VirtualAlloc_ascii85_o1",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"FEM#.6#:@U\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 9,
+        "entropy": 3.12,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "46454d232e36233a4055",
+      "preview": "FEM#.6#:@U",
+      "line": 260
+    },
+    {
+      "id": "$VirtualAlloc_ascii85_o2",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"EccG4CdDlR\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 9,
+        "entropy": 3.12,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "45636347344364446c52",
+      "preview": "EccG4CdDlR",
+      "line": 261
+    },
+    {
+      "id": "$VirtualAlloc_ascii85_o3",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"Bl\\\\<<@;J5G\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 9,
+        "entropy": 3.12,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o3",
+      "bytesHex": "426c5c3c3c403b4a3547",
+      "preview": "Bl\\\\<<@;J5G",
+      "line": 262
+    },
+    {
+      "id": "$kernel32_dll_ascii85_o0",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"CLqO(ASa.X/nAd7\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 14,
+        "entropy": 3.77,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "434c714f284153612e582f6e416437",
+      "preview": "CLqO(ASa.X/nAd7",
+      "line": 263
+    },
+    {
+      "id": "$kernel32_dll_ascii85_o1",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"DImW?1+m*R\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 9,
+        "entropy": 3.12,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "44496d573f312b6d2a52",
+      "preview": "DImW?1+m*R",
+      "line": 264
+    },
+    {
+      "id": "$kernel32_dll_ascii85_o2",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"Ec,H)1GURn\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 10,
+        "entropy": 3.32,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "45632c4829314755526e",
+      "preview": "Ec,H)1GURn",
+      "line": 265
+    },
+    {
+      "id": "$kernel32_dll_ascii85_o3",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"ATD[\\\"Cbmh!\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 10,
+        "entropy": 3.32,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o3",
+      "bytesHex": "4154445b2243626d6821",
+      "preview": "ATD[\"Cbmh!",
+      "line": 266
+    },
+    {
+      "id": "$IsDebuggerPresent_ascii85_o0",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"8TR:2@Wc<rATCUfATMF#\"",
+      "modifiers": [],
+      "noise": {
+        "length": 20,
+        "atom": 20,
+        "uniqueBytes": 17,
+        "entropy": 3.98,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o0",
+      "bytesHex": "3854523a324057633c72415443556641544d4623",
+      "preview": "8TR:2@Wc<rATCUfATMF#",
+      "line": 267
+    },
+    {
+      "id": "$IsDebuggerPresent_ascii85_o1",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"AR]dpB4Z*[Eb0<'\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 15,
+        "entropy": 3.91,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o1",
+      "bytesHex": "41525d647042345a2a5b4562303c27",
+      "preview": "AR]dpB4Z*[Eb0<'",
+      "line": 268
+    },
+    {
+      "id": "$IsDebuggerPresent_ascii85_o2",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"6tKhMB4kdr:i^,g\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 15,
+        "entropy": 3.91,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o2",
+      "bytesHex": "36744b684d42346b64723a695e2c67",
+      "preview": "6tKhMB4kdr:i^,g",
+      "line": 269
+    },
+    {
+      "id": "$IsDebuggerPresent_ascii85_o3",
+      "rule": "Cerebro_Encoding_ascii85",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "ascii85",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"F$sSKF_>>uE_pdfF(K62\"",
+      "modifiers": [],
+      "noise": {
+        "length": 20,
+        "atom": 20,
+        "uniqueBytes": 15,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "ascii85"
+        }
+      ],
+      "variant": "o3",
+      "bytesHex": "462473534b465f3e3e75455f70646646284b3632",
+      "preview": "F$sSKF_>>uE_pdfF(K62",
+      "line": 270
+    },
+    {
+      "id": "$VirtualAlloc_base58",
+      "rule": "Cerebro_Encoding_base58",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "base58",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"2daZhsrzREApVDF3x\"",
+      "modifiers": [],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 17,
+        "entropy": 4.09,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "base58"
+        }
+      ],
+      "bytesHex": "3264615a6873727a524541705644463378",
+      "preview": "2daZhsrzREApVDF3x",
+      "line": 283
+    },
+    {
+      "id": "$kernel32_dll_base58",
+      "rule": "Cerebro_Encoding_base58",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "base58",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"32YgjbLY8RFnnd923\"",
+      "modifiers": [],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 13,
+        "entropy": 3.62,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "base58"
+        }
+      ],
+      "bytesHex": "333259676a624c593852466e6e64393233",
+      "preview": "32YgjbLY8RFnnd923",
+      "line": 284
+    },
+    {
+      "id": "$IsDebuggerPresent_base58",
+      "rule": "Cerebro_Encoding_base58",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "base58",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"h2ue9Hu2JjS1DNNzUP3SCJ7\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 18,
+        "entropy": 4.09,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "base58"
+        }
+      ],
+      "bytesHex": "68327565394875324a6a5331444e4e7a55503353434a37",
+      "preview": "h2ue9Hu2JjS1DNNzUP3SCJ7",
+      "line": 285
+    },
+    {
+      "id": "$VirtualAlloc_reverse_hex",
+      "rule": "Cerebro_Encoding_reverse_hex",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse | hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"636f6c6c416c617574726956\"",
+      "modifiers": [],
+      "noise": {
+        "length": 24,
+        "atom": 24,
+        "uniqueBytes": 10,
+        "entropy": 2.94,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "reverse | hex"
+        }
+      ],
+      "bytesHex": "363336663663366334313663363137353734373236393536",
+      "preview": "636f6c6c416c617574726956",
+      "line": 300
+    },
+    {
+      "id": "$kernel32_dll_reverse_hex",
+      "rule": "Cerebro_Encoding_reverse_hex",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse | hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"6c6c642e32336c656e72656b\"",
+      "modifiers": [],
+      "noise": {
+        "length": 24,
+        "atom": 24,
+        "uniqueBytes": 9,
+        "entropy": 2.82,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "reverse | hex"
+        }
+      ],
+      "bytesHex": "366336633634326533323333366336353665373236353662",
+      "preview": "6c6c642e32336c656e72656b",
+      "line": 301
+    },
+    {
+      "id": "$IsDebuggerPresent_reverse_hex",
+      "rule": "Cerebro_Encoding_reverse_hex",
+      "input": {
+        "value": "IsDebuggerPresent",
+        "name": "IsDebuggerPresent",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse | hex",
+      "family": "encoding",
+      "kind": "text",
+      "rendered": "\"746e657365725072656767756265447349\"",
+      "modifiers": [],
+      "noise": {
+        "length": 34,
+        "atom": 34,
+        "uniqueBytes": 9,
+        "entropy": 2.79,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "IsDebuggerPresent",
+          "pipeline": "reverse | hex"
+        }
+      ],
+      "bytesHex": "37343665363537333635373235303732363536373637373536323635343437333439",
+      "preview": "746e657365725072656767756265447349",
+      "line": 302
+    }
+  ],
+  "diagnostics": [],
+  "yar": "// Generated by Cerebro 2.0.0-alpha.0 for YARA-X. Regenerate from the spec rather than editing by hand.\n\nrule Cerebro_Encoding_hex {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://twitter.com/greglesnewich\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"hex\"\n  strings:\n    $VirtualAlloc_hex = \"5669727475616c416c6c6f63\" // VirtualAlloc | hex [good]\n    $kernel32_dll_hex = \"6b65726e656c33322e646c6c\" // kernel32.dll | hex [good]\n    $IsDebuggerPresent_hex = \"4973446562756767657250726573656e74\" // IsDebuggerPresent | hex [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_hex_xesc {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://twitter.com/greglesnewich\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"hex(style=xesc)\"\n  strings:\n    $VirtualAlloc_hex_xesc = \"\\\\x56\\\\x69\\\\x72\\\\x74\\\\x75\\\\x61\\\\x6c\\\\x41\\\\x6c\\\\x6c\\\\x6f\\\\x63\" // VirtualAlloc | hex(style=xesc) [good]\n    $kernel32_dll_hex_xesc = \"\\\\x6b\\\\x65\\\\x72\\\\x6e\\\\x65\\\\x6c\\\\x33\\\\x32\\\\x2e\\\\x64\\\\x6c\\\\x6c\" // kernel32.dll | hex(style=xesc) [good]\n    $IsDebuggerPresent_hex_xesc = \"\\\\x49\\\\x73\\\\x44\\\\x65\\\\x62\\\\x75\\\\x67\\\\x67\\\\x65\\\\x72\\\\x50\\\\x72\\\\x65\\\\x73\\\\x65\\\\x6e\\\\x74\" // IsDebuggerPresent | hex(style=xesc) [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_hex_0xs_upper {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://twitter.com/greglesnewich\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"hex(style=0xs,case=upper)\"\n  strings:\n    $VirtualAlloc_hex_0xs_upper = \"0x56, 0x69, 0x72, 0x74, 0x75, 0x61, 0x6C, 0x41, 0x6C, 0x6C, 0x6F, 0x63\" // VirtualAlloc | hex(style=0xs,case=upper) [good]\n    $kernel32_dll_hex_0xs_upper = \"0x6B, 0x65, 0x72, 0x6E, 0x65, 0x6C, 0x33, 0x32, 0x2E, 0x64, 0x6C, 0x6C\" // kernel32.dll | hex(style=0xs,case=upper) [good]\n    $IsDebuggerPresent_hex_0xs_upper = \"0x49, 0x73, 0x44, 0x65, 0x62, 0x75, 0x67, 0x67, 0x65, 0x72, 0x50, 0x72, 0x65, 0x73, 0x65, 0x6E, 0x74\" // IsDebuggerPresent | hex(style=0xs,case=upper) [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_decimal_comma {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as lists of decimal byte values. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"decimal(sep=comma)\"\n  strings:\n    $VirtualAlloc_decimal_comma = \"86,105,114,116,117,97,108,65,108,108,111,99\" // VirtualAlloc | decimal(sep=comma) [good]\n    $kernel32_dll_decimal_comma = \"107,101,114,110,101,108,51,50,46,100,108,108\" // kernel32.dll | decimal(sep=comma) [good]\n    $IsDebuggerPresent_decimal_comma = \"73,115,68,101,98,117,103,103,101,114,80,114,101,115,101,110,116\" // IsDebuggerPresent | decimal(sep=comma) [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_octal {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as octal byte escapes. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"octal\"\n  strings:\n    $VirtualAlloc_octal = \"\\\\126\\\\151\\\\162\\\\164\\\\165\\\\141\\\\154\\\\101\\\\154\\\\154\\\\157\\\\143\" // VirtualAlloc | octal [good]\n    $kernel32_dll_octal = \"\\\\153\\\\145\\\\162\\\\156\\\\145\\\\154\\\\063\\\\062\\\\056\\\\144\\\\154\\\\154\" // kernel32.dll | octal [good]\n    $IsDebuggerPresent_octal = \"\\\\111\\\\163\\\\104\\\\145\\\\142\\\\165\\\\147\\\\147\\\\145\\\\162\\\\120\\\\162\\\\145\\\\163\\\\145\\\\156\\\\164\" // IsDebuggerPresent | octal [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_fromcharcode {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime with JavaScript String.fromCharCode(). Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"fromcharcode\"\n  strings:\n    $VirtualAlloc_fromcharcode = \"String.fromCharCode(86,105,114,116,117,97,108,65,108,108,111,99\" // VirtualAlloc | fromcharcode [good]\n    $kernel32_dll_fromcharcode = \"String.fromCharCode(107,101,114,110,101,108,51,50,46,100,108,108\" // kernel32.dll | fromcharcode [good]\n    $IsDebuggerPresent_fromcharcode = \"String.fromCharCode(73,115,68,101,98,117,103,103,101,114,80,114,101,115,101,110,116\" // IsDebuggerPresent | fromcharcode [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_vbachr_nocase {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime from VBA Chr() calls joined with &. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://virustotal.github.io/yara-x/docs/writing_rules/patterns/\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"vbachr | nocase\"\n  strings:\n    $VirtualAlloc_vbachr_nocase = \"Chr(86) & Chr(105) & Chr(114) & Chr(116) & Chr(117) & Chr(97) & Chr(108) & Chr(65) & Chr(108) & Chr(108) & Chr(111) & Chr(99)\" nocase // VirtualAlloc | vbachr | nocase [good]\n    $kernel32_dll_vbachr_nocase = \"Chr(107) & Chr(101) & Chr(114) & Chr(110) & Chr(101) & Chr(108) & Chr(51) & Chr(50) & Chr(46) & Chr(100) & Chr(108) & Chr(108)\" nocase // kernel32.dll | vbachr | nocase [good]\n    $IsDebuggerPresent_vbachr_nocase = \"Chr(73) & Chr(115) & Chr(68) & Chr(101) & Chr(98) & Chr(117) & Chr(103) & Chr(103) & Chr(101) & Chr(114) & Chr(80) & Chr(114) & Chr(101) & Chr(115) & Chr(101) & Chr(110) & Chr(116)\" nocase // IsDebuggerPresent | vbachr | nocase [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_pschar_nocase {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime from PowerShell [char] casts joined with +. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://virustotal.github.io/yara-x/docs/writing_rules/patterns/\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"pschar | nocase\"\n  strings:\n    $VirtualAlloc_pschar_nocase = \"[char]86+[char]105+[char]114+[char]116+[char]117+[char]97+[char]108+[char]65+[char]108+[char]108+[char]111+[char]99\" nocase // VirtualAlloc | pschar | nocase [good]\n    $kernel32_dll_pschar_nocase = \"[char]107+[char]101+[char]114+[char]110+[char]101+[char]108+[char]51+[char]50+[char]46+[char]100+[char]108+[char]108\" nocase // kernel32.dll | pschar | nocase [good]\n    $IsDebuggerPresent_pschar_nocase = \"[char]73+[char]115+[char]68+[char]101+[char]98+[char]117+[char]103+[char]103+[char]101+[char]114+[char]80+[char]114+[char]101+[char]115+[char]101+[char]110+[char]116\" nocase // IsDebuggerPresent | pschar | nocase [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_bytearray {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are embedded as byte-array literals in source code. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"bytearray\"\n  strings:\n    $VirtualAlloc_bytearray = \"0x56, 0x69, 0x72, 0x74, 0x75, 0x61, 0x6c, 0x41, 0x6c, 0x6c, 0x6f, 0x63\" // VirtualAlloc | bytearray [good]\n    $kernel32_dll_bytearray = \"0x6b, 0x65, 0x72, 0x6e, 0x65, 0x6c, 0x33, 0x32, 0x2e, 0x64, 0x6c, 0x6c\" // kernel32.dll | bytearray [good]\n    $IsDebuggerPresent_bytearray = \"0x49, 0x73, 0x44, 0x65, 0x62, 0x75, 0x67, 0x67, 0x65, 0x72, 0x50, 0x72, 0x65, 0x73, 0x65, 0x6e, 0x74\" // IsDebuggerPresent | bytearray [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_url {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear URL percent-encoded. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"url\"\n  strings:\n    $VirtualAlloc_url = \"%56%69%72%74%75%61%6C%41%6C%6C%6F%63\" // VirtualAlloc | url [good]\n    $kernel32_dll_url = \"%6B%65%72%6E%65%6C%33%32%2E%64%6C%6C\" // kernel32.dll | url [good]\n    $IsDebuggerPresent_url = \"%49%73%44%65%62%75%67%67%65%72%50%72%65%73%65%6E%74\" // IsDebuggerPresent | url [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_percentu {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as %uXXXX escapes, as in JavaScript unescape() payloads. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"percentu\"\n  strings:\n    $VirtualAlloc_percentu = \"%u0056%u0069%u0072%u0074%u0075%u0061%u006C%u0041%u006C%u006C%u006F%u0063\" // VirtualAlloc | percentu [good]\n    $kernel32_dll_percentu = \"%u006B%u0065%u0072%u006E%u0065%u006C%u0033%u0032%u002E%u0064%u006C%u006C\" // kernel32.dll | percentu [good]\n    $IsDebuggerPresent_percentu = \"%u0049%u0073%u0044%u0065%u0062%u0075%u0067%u0067%u0065%u0072%u0050%u0072%u0065%u0073%u0065%u006E%u0074\" // IsDebuggerPresent | percentu [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_htmlent {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as HTML numeric character entities. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"htmlent\"\n  strings:\n    $VirtualAlloc_htmlent = \"&#86;&#105;&#114;&#116;&#117;&#97;&#108;&#65;&#108;&#108;&#111;&#99;\" // VirtualAlloc | htmlent [good]\n    $kernel32_dll_htmlent = \"&#107;&#101;&#114;&#110;&#101;&#108;&#51;&#50;&#46;&#100;&#108;&#108;\" // kernel32.dll | htmlent [good]\n    $IsDebuggerPresent_htmlent = \"&#73;&#115;&#68;&#101;&#98;&#117;&#103;&#103;&#101;&#114;&#80;&#114;&#101;&#115;&#101;&#110;&#116;\" // IsDebuggerPresent | htmlent [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_uesc {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear as \\\\uXXXX escapes inside a string literal. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"uesc\"\n  strings:\n    $VirtualAlloc_uesc = \"\\\\u0056\\\\u0069\\\\u0072\\\\u0074\\\\u0075\\\\u0061\\\\u006c\\\\u0041\\\\u006c\\\\u006c\\\\u006f\\\\u0063\" // VirtualAlloc | uesc [good]\n    $kernel32_dll_uesc = \"\\\\u006b\\\\u0065\\\\u0072\\\\u006e\\\\u0065\\\\u006c\\\\u0033\\\\u0032\\\\u002e\\\\u0064\\\\u006c\\\\u006c\" // kernel32.dll | uesc [good]\n    $IsDebuggerPresent_uesc = \"\\\\u0049\\\\u0073\\\\u0044\\\\u0065\\\\u0062\\\\u0075\\\\u0067\\\\u0067\\\\u0065\\\\u0072\\\\u0050\\\\u0072\\\\u0065\\\\u0073\\\\u0065\\\\u006e\\\\u0074\" // IsDebuggerPresent | uesc [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_base64x {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear base64-encoded at any alignment. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"base64x\"\n  strings:\n    $VirtualAlloc_base64x_o0 = \"VmlydHVhbEFsbG9j\" // VirtualAlloc | base64x [good]\n    $VirtualAlloc_base64x_o1 = \"ZpcnR1YWxBbGxvY\" // VirtualAlloc | base64x [good]\n    $VirtualAlloc_base64x_o2 = \"WaXJ0dWFsQWxsb2\" // VirtualAlloc | base64x [good]\n    $kernel32_dll_base64x_o0 = \"a2VybmVsMzIuZGxs\" // kernel32.dll | base64x [good]\n    $kernel32_dll_base64x_o1 = \"tlcm5lbDMyLmRsb\" // kernel32.dll | base64x [good]\n    $kernel32_dll_base64x_o2 = \"rZXJuZWwzMi5kbG\" // kernel32.dll | base64x [good]\n    $IsDebuggerPresent_base64x_o0 = \"SXNEZWJ1Z2dlclByZXNlbn\" // IsDebuggerPresent | base64x [good]\n    $IsDebuggerPresent_base64x_o1 = \"lzRGVidWdnZXJQcmVzZW50\" // IsDebuggerPresent | base64x [good]\n    $IsDebuggerPresent_base64x_o2 = \"Jc0RlYnVnZ2VyUHJlc2Vud\" // IsDebuggerPresent | base64x [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_base32 {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear base32-encoded. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"base32\"\n  strings:\n    $VirtualAlloc_base32_o0 = \"KZUXE5DVMFWEC3DMN5R\" // VirtualAlloc | base32 [good]\n    $VirtualAlloc_base32_o1 = \"LGS4TUOVQWYQLMNRXW\" // VirtualAlloc | base32 [good]\n    $VirtualAlloc_base32_o2 = \"M2LSOR2WC3CBNRWG6Y\" // VirtualAlloc | base32 [good]\n    $VirtualAlloc_base32_o3 = \"VTJOJ2HKYLMIFWGY33D\" // VirtualAlloc | base32 [good]\n    $VirtualAlloc_base32_o4 = \"WNFZHI5LBNRAWY3DPM\" // VirtualAlloc | base32 [good]\n    $kernel32_dll_base32_o0 = \"NNSXE3TFNQZTELTENRW\" // kernel32.dll | base32 [good]\n    $kernel32_dll_base32_o1 = \"VWK4TOMVWDGMROMRWG\" // kernel32.dll | base32 [good]\n    $kernel32_dll_base32_o2 = \"WZLSNZSWYMZSFZSGY3\" // kernel32.dll | base32 [good]\n    $kernel32_dll_base32_o3 = \"23FOJXGK3BTGIXGI3DM\" // kernel32.dll | base32 [good]\n    $kernel32_dll_base32_o4 = \"LMVZG4ZLMGMZC4ZDMN\" // kernel32.dll | base32 [good]\n    $IsDebuggerPresent_base32_o0 = \"JFZUIZLCOVTWOZLSKBZGK43FNZ2\" // IsDebuggerPresent | base32 [good]\n    $IsDebuggerPresent_base32_o1 = \"EXGRDFMJ2WOZ3FOJIHEZLTMVXH\" // IsDebuggerPresent | base32 [good]\n    $IsDebuggerPresent_base32_o2 = \"S42EMVRHKZ3HMVZFA4TFONSW45\" // IsDebuggerPresent | base32 [good]\n    $IsDebuggerPresent_base32_o3 = \"SLTIRSWE5LHM5SXEUDSMVZWK3TU\" // IsDebuggerPresent | base32 [good]\n    $IsDebuggerPresent_base32_o4 = \"JONCGKYTVM5TWK4SQOJSXGZLOO\" // IsDebuggerPresent | base32 [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_ascii85 {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear ascii85 (base85) encoded. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"ascii85\"\n  strings:\n    $VirtualAlloc_ascii85_o0 = \"<bZSrF^])PCi\\\"$\\\"\" // VirtualAlloc | ascii85 [good]\n    $VirtualAlloc_ascii85_o1 = \"FEM#.6#:@U\" // VirtualAlloc | ascii85 [good]\n    $VirtualAlloc_ascii85_o2 = \"EccG4CdDlR\" // VirtualAlloc | ascii85 [good]\n    $VirtualAlloc_ascii85_o3 = \"Bl\\\\<<@;J5G\" // VirtualAlloc | ascii85 [good]\n    $kernel32_dll_ascii85_o0 = \"CLqO(ASa.X/nAd7\" // kernel32.dll | ascii85 [good]\n    $kernel32_dll_ascii85_o1 = \"DImW?1+m*R\" // kernel32.dll | ascii85 [good]\n    $kernel32_dll_ascii85_o2 = \"Ec,H)1GURn\" // kernel32.dll | ascii85 [good]\n    $kernel32_dll_ascii85_o3 = \"ATD[\\\"Cbmh!\" // kernel32.dll | ascii85 [good]\n    $IsDebuggerPresent_ascii85_o0 = \"8TR:2@Wc<rATCUfATMF#\" // IsDebuggerPresent | ascii85 [good]\n    $IsDebuggerPresent_ascii85_o1 = \"AR]dpB4Z*[Eb0<'\" // IsDebuggerPresent | ascii85 [good]\n    $IsDebuggerPresent_ascii85_o2 = \"6tKhMB4kdr:i^,g\" // IsDebuggerPresent | ascii85 [good]\n    $IsDebuggerPresent_ascii85_o3 = \"F$sSKF_>>uE_pdfF(K62\" // IsDebuggerPresent | ascii85 [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_base58 {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear base58-encoded. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"base58\"\n  strings:\n    $VirtualAlloc_base58 = \"2daZhsrzREApVDF3x\" // VirtualAlloc | base58 [good]\n    $kernel32_dll_base58 = \"32YgjbLY8RFnnd923\" // kernel32.dll | base58 [good]\n    $IsDebuggerPresent_base58 = \"h2ue9Hu2JjS1DNNzUP3SCJ7\" // IsDebuggerPresent | base58 [good]\n  condition:\n    any of them\n}\n\nrule Cerebro_Encoding_reverse_hex {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://stairwell.com/news/hunting-with-weak-signals/\"\n    reference = \"https://twitter.com/greglesnewich\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"reverse | hex\"\n  strings:\n    $VirtualAlloc_reverse_hex = \"636f6c6c416c617574726956\" // VirtualAlloc | reverse | hex [good]\n    $kernel32_dll_reverse_hex = \"6c6c642e32336c656e72656b\" // kernel32.dll | reverse | hex [good]\n    $IsDebuggerPresent_reverse_hex = \"746e657365725072656767756265447349\" // IsDebuggerPresent | reverse | hex [good]\n  condition:\n    any of them\n}\n"
+}

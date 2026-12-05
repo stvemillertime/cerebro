@@ -1,0 +1,257 @@
+package pipeline
+
+import (
+	"encoding/json"
+	"fmt"
+	"hash/fnv"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+)
+
+// Step is a resolved step: a transform with validated parameters.
+type Step struct {
+	T      *transform.Transform
+	Params transform.Params
+	Text   string // canonical text, e.g. hex(style=space)
+	Ident  string // identifier fragment, e.g. hex_space
+}
+
+// Pipeline is a resolved pipeline.
+type Pipeline struct {
+	Steps  []Step
+	Mods   []ir.Modifier
+	Text   string
+	Ident  string
+	Family string // family of the last non-modifier step, or "modifier"
+}
+
+// ShortHash is the 4-hex-digit FNV-1a tag used to keep identifiers unique.
+func ShortHash(s string) string {
+	h := fnv.New32a()
+	for _, r := range s {
+		h.Write([]byte{byte(r)})
+	}
+	return fmt.Sprintf("%08x", h.Sum32())[:4]
+}
+
+var intRe = regexp.MustCompile(`(?i)^(0x[0-9a-f]+|\d+)$`)
+var rangeRe = regexp.MustCompile(`(?i)^\s*(0x[0-9a-f]+|\d+)\s*-\s*(0x[0-9a-f]+|\d+)\s*$`)
+
+func parseInt(s string) (int, error) {
+	if !intRe.MatchString(s) {
+		return 0, fmt.Errorf("not an integer: %q", s)
+	}
+	n, err := strconv.ParseInt(s, 0, 32)
+	if err != nil { // leading zeros would read as octal with base 0
+		n, err = strconv.ParseInt(s, 10, 32)
+	}
+	return int(n), err
+}
+
+func coerce(spec transform.ParamSpec, raw string) (any, error) {
+	bounds := func(n int) (int, error) {
+		if spec.Bounded && (n < spec.Min || n > spec.Max) {
+			return 0, fmt.Errorf("%s=%d is out of range %d-%d", spec.Name, n, spec.Min, spec.Max)
+		}
+		return n, nil
+	}
+	switch spec.Type {
+	case "int":
+		n, err := parseInt(strings.TrimSpace(raw))
+		if err != nil {
+			return nil, fmt.Errorf("%s must be an integer", spec.Name)
+		}
+		return bounds(n)
+	case "range":
+		m := rangeRe.FindStringSubmatch(raw)
+		if m == nil {
+			n, err := parseInt(strings.TrimSpace(raw))
+			if err != nil {
+				return nil, fmt.Errorf("%s must be a number or a range like 1-16", spec.Name)
+			}
+			return bounds(n)
+		}
+		lo, _ := parseInt(m[1])
+		hi, _ := parseInt(m[2])
+		if _, err := bounds(lo); err != nil {
+			return nil, err
+		}
+		if _, err := bounds(hi); err != nil {
+			return nil, err
+		}
+		if lo > hi {
+			return nil, fmt.Errorf("%s range %s has min > max", spec.Name, raw)
+		}
+		if lo == hi {
+			return lo, nil
+		}
+		return transform.Range{Min: lo, Max: hi}, nil
+	case "enum":
+		for _, v := range spec.Values {
+			if v == raw {
+				return raw, nil
+			}
+		}
+		return nil, fmt.Errorf("%s must be one of %s", spec.Name, strings.Join(spec.Values, ", "))
+	case "bool":
+		if raw == "true" || raw == "false" {
+			return raw == "true", nil
+		}
+		return nil, fmt.Errorf("%s must be true or false", spec.Name)
+	}
+	return raw, nil
+}
+
+var bareRe = regexp.MustCompile(`^[A-Za-z0-9_.]+$`)
+var identRe = regexp.MustCompile(`^[A-Za-z0-9]{1,8}$`)
+
+func fmtParam(v any) string {
+	switch x := v.(type) {
+	case transform.Range:
+		return fmt.Sprintf("%d-%d", x.Min, x.Max)
+	case string:
+		if bareRe.MatchString(x) {
+			return x
+		}
+		b, _ := json.Marshal(x)
+		return string(b)
+	}
+	return fmt.Sprint(v)
+}
+
+func resolveStep(spec StepSpec) (Step, error) {
+	t, ok := transform.Get(spec.ID)
+	if !ok {
+		return Step{}, fmt.Errorf("unknown transform %q (see `cerebro list`)", spec.ID)
+	}
+	raw := map[string]string{}
+	for i, v := range spec.Positional {
+		if i >= len(t.Params) {
+			return Step{}, fmt.Errorf("%s takes %d parameter(s), got %d", t.ID, len(t.Params), len(spec.Positional))
+		}
+		raw[t.Params[i].Name] = v
+	}
+	for _, k := range spec.order {
+		if _, dup := raw[k]; dup {
+			return Step{}, fmt.Errorf("%s: parameter %s given twice", t.ID, k)
+		}
+		known := false
+		for _, p := range t.Params {
+			known = known || p.Name == k
+		}
+		if !known {
+			return Step{}, fmt.Errorf("%s has no parameter %q", t.ID, k)
+		}
+		raw[k] = spec.Named[k]
+	}
+	st := Step{T: t, Params: transform.Params{}, Text: t.ID, Ident: t.ID}
+	var explicit []string
+	for _, p := range t.Params {
+		if r, given := raw[p.Name]; given {
+			v, err := coerce(p, r)
+			if err != nil {
+				return Step{}, fmt.Errorf("%s: %v", t.ID, err)
+			}
+			st.Params[p.Name] = v
+		} else if p.Default != nil {
+			st.Params[p.Name] = p.Default
+		} else if p.Required {
+			return Step{}, fmt.Errorf("%s requires parameter %s (%s)", t.ID, p.Name, p.Desc)
+		}
+		v, has := st.Params[p.Name]
+		if !has || v == p.Default {
+			continue
+		}
+		explicit = append(explicit, p.Name+"="+fmtParam(v))
+		switch x := v.(type) {
+		case transform.Range:
+			st.Ident += fmt.Sprintf("%d_%d", x.Min, x.Max)
+		case string:
+			if identRe.MatchString(x) {
+				st.Ident += "_" + x
+			} else {
+				st.Ident += "_" + ShortHash(x)
+			}
+		default:
+			st.Ident += fmt.Sprint(v)
+		}
+	}
+	if len(explicit) > 0 {
+		st.Text += "(" + strings.Join(explicit, ",") + ")"
+	}
+	return st, nil
+}
+
+// Resolve parses and validates a pipeline. An error means it can never produce a pattern.
+func Resolve(text string) (*Pipeline, error) {
+	specs, err := Parse(text)
+	if err != nil {
+		return nil, err
+	}
+	pl := &Pipeline{Family: "modifier"}
+	phase := "bytes"
+	var mods []namedMod
+	var texts, idents []string
+	for _, spec := range specs {
+		st, err := resolveStep(spec)
+		if err != nil {
+			return nil, err
+		}
+		switch st.T.Kind {
+		case transform.Bytes:
+			if phase != "bytes" {
+				return nil, fmt.Errorf("%s can't follow a native modifier or a code-pattern step: byte transforms run first", st.Text)
+			}
+			pl.Family = st.T.Family
+		case transform.Emitter:
+			if phase != "bytes" {
+				return nil, fmt.Errorf("%s must come before modifiers, and only one code-pattern step is allowed", st.Text)
+			}
+			phase = "emitted"
+			pl.Family = st.T.Family
+		case transform.Modifier:
+			phase = "mods"
+			mods = append(mods, namedMod{st.T.Modifier(st.Params), st.T.ID})
+		}
+		pl.Steps = append(pl.Steps, st)
+		texts = append(texts, st.Text)
+		idents = append(idents, st.Ident)
+	}
+	folded, err := foldModifiers(mods)
+	if err != nil {
+		return nil, err
+	}
+	pl.Mods = ir.SortMods(folded)
+	pl.Text = strings.Join(texts, " | ")
+	pl.Ident = strings.Join(idents, "_")
+	if !pl.hasEmitter() {
+		for _, d := range checkModifiers(ir.Text, pl.Mods, pl.caseSensitiveStep()) {
+			if d.Severity == "error" {
+				return nil, fmt.Errorf("%s", d.Message)
+			}
+		}
+	}
+	return pl, nil
+}
+
+func (pl *Pipeline) hasEmitter() bool {
+	for _, s := range pl.Steps {
+		if s.T.Kind == transform.Emitter {
+			return true
+		}
+	}
+	return false
+}
+
+func (pl *Pipeline) caseSensitiveStep() string {
+	for _, s := range pl.Steps {
+		if s.T.Kind == transform.Bytes && s.T.CaseSensitive {
+			return s.T.ID
+		}
+	}
+	return ""
+}

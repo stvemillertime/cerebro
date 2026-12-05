@@ -1,0 +1,147 @@
+package gen
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/diag"
+)
+
+func inputs(vals ...string) []Input {
+	var out []Input
+	for _, v := range vals {
+		out = append(out, Input{Value: []byte(v), Name: v})
+	}
+	return out
+}
+
+func listInputs(t *testing.T, path string) []string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// The patterns for the mutations carried over from the TypeScript implementation must be
+// identical to what it produced (fixtures captured in testdata/parity).
+func TestParityWithTypeScript(t *testing.T) {
+	cases := []struct {
+		fixture string
+		o       Options
+	}{
+		{"combined-gates", Options{Inputs: inputs("VirtualAlloc", "WriteProcessMemory", "CreateRemoteThread"),
+			Pipelines: []string{"reverse", "flipflop", "hex", "wide | base64", "xor(1-255)"}, Grouping: Combined, MinQuality: "ok"}},
+		{"encodings", Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "IsDebuggerPresent"), Grouping: PerPipeline,
+			Pipelines: []string{"hex", "hex(style=xesc)", "hex(style=0xs, case=upper)", "decimal(sep=comma)", "octal", "fromcharcode", "vbachr | nocase",
+				"pschar | nocase", "bytearray", "url", "percentu", "htmlent", "uesc", "base64x", "base32", "ascii85", "base58", "reverse | hex"}}},
+		{"stairwell-classic", Options{Inputs: inputs(append(listInputs(t, "../../lists/windows_pipe_functions.txt"), "kernel32.dll", "VirtualAlloc")...),
+			Grouping: PerPipeline, Pipelines: []string{"flipflop", "reverse", "fallchill", "rot13", "swap4", "wide | base64"}}},
+	}
+	for _, c := range cases {
+		raw, err := os.ReadFile("../../testdata/parity/" + c.fixture + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fx struct {
+			Patterns []struct{ ID, Rendered string }
+		}
+		if err := json.Unmarshal(raw, &fx); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{}
+		for _, p := range fx.Patterns {
+			want[strings.Replace(p.ID, "$_", "$", 1)] = p.Rendered
+		}
+		res := Generate(c.o)
+		got := map[string]string{}
+		for _, p := range res.Patterns {
+			got[p.ID] = p.Rendered
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: %d patterns, TypeScript produced %d", c.fixture, len(got), len(want))
+		}
+		for id, w := range want {
+			if got[id] != w {
+				t.Errorf("%s: %s = %s, TypeScript produced %s", c.fixture, id, got[id], w)
+			}
+		}
+	}
+}
+
+func TestGroupingNamingDedupe(t *testing.T) {
+	res := Generate(Options{Inputs: inputs("kernel32.dll", "kernel32dll", "KERNEL32.DLL"), Pipelines: []string{"reverse", "rot13", "caesar(13)", "hex | nocase", "hex(case=upper) | nocase"}, Date: "2026-01-01"})
+	ids := map[string]bool{}
+	rules := map[string]int{}
+	for _, p := range res.Patterns {
+		if ids[p.Rule+p.ID] {
+			t.Errorf("duplicate id %s", p.ID)
+		}
+		ids[p.Rule+p.ID] = true
+		rules[p.Rule]++
+	}
+	// rot13 and caesar(13) merge; hex lower/upper under nocase merge.
+	if rules["cerebro_rearrange"] != 3 || rules["cerebro_substitute"] != 3 || rules["cerebro_encoding"] != 3 {
+		t.Errorf("unexpected grouping: %v", rules)
+	}
+	if !ids["cerebro_rearrange$kernel32_dll_reverse"] || !ids["cerebro_rearrange$kernel32dll_reverse"] || !ids["cerebro_rearrange$KERNEL32_DLL_reverse_2"] {
+		t.Errorf("identifier collisions not resolved: %v", ids)
+	}
+	one := Generate(Options{Inputs: inputs("a b", "a.b"), Pipelines: []string{"reverse"}, Grouping: PerInput})
+	if len(one.Rules) != 2 || one.Rules[0].Name != "cerebro_a_b" || one.Rules[1].Name != "cerebro_a_b_2" {
+		t.Errorf("per-input rule names: %v", one.Rules)
+	}
+}
+
+func TestConditionGatesBudget(t *testing.T) {
+	res := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"reverse", "flipflop"}, Grouping: Combined, Name: "all", Condition: "2", PE: true, MaxFilesize: "10MB"})
+	if got := res.Rules[0].Condition; got != "uint16(0) == 0x5a4d and filesize < 10MB and 2 of them" {
+		t.Errorf("condition = %s", got)
+	}
+	if res.Rules[0].Name != "all_" {
+		t.Errorf("keyword rule name not escaped: %s", res.Rules[0].Name)
+	}
+	has := func(r *Result, code string) bool {
+		for _, d := range r.Diagnostics {
+			if d.Code == code {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"add(1-255)"}, MaxPatterns: 100}), "budget/exceeded") {
+		t.Error("budget not enforced")
+	}
+	if !has(Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"reverse"}, Condition: "5"}), "condition/unreachable") {
+		t.Error("unreachable condition not flagged")
+	}
+	if !has(Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"nosuch", "reverse"}}), "pipeline/invalid") {
+		t.Error("invalid pipeline not flagged")
+	}
+	short := Generate(Options{Inputs: inputs("ab"), Pipelines: []string{"reverse", "base64"}})
+	if len(short.Patterns) != 1 || !has(short, "pattern/short") {
+		t.Errorf("short input: %d patterns, %v", len(short.Patterns), short.Diagnostics)
+	}
+	for _, d := range short.Diagnostics {
+		if d.Severity == diag.Error {
+			t.Errorf("a too-short input for one pipeline should be skipped, not an error: %v", d)
+		}
+	}
+}
+
+func TestScore(t *testing.T) {
+	q := func(v string) string {
+		return Generate(Options{Inputs: inputs(v), Pipelines: []string{"reverse"}}).Patterns[0].Noise.Quality
+	}
+	if q("VirtualAlloc") != "good" || q("cmdexe") != "ok" || q("abc") != "weak" || q("aaaaaaaaaaaa") != "weak" || q("windows") != "weak" {
+		t.Errorf("scores: %s %s %s %s %s", q("VirtualAlloc"), q("cmdexe"), q("abc"), q("aaaaaaaaaaaa"), q("windows"))
+	}
+}

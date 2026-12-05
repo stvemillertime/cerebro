@@ -1,0 +1,3607 @@
+{
+  "cerebroVersion": "2.0.0-alpha.0",
+  "exitCode": 0,
+  "validation": {},
+  "rules": [
+    {
+      "name": "Methodology_Mutation_flipflop",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear with every pair of bytes swapped (flipflop). Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://stairwell.com/news/hunting-with-weak-signals/",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "flipflop"
+      },
+      "patterns": [
+        "$CallNamedPipe_flipflop",
+        "$ConnectNamedPipe_flipflop",
+        "$CreateNamedPipe_flipflop",
+        "$CreatePipe_flipflop",
+        "$DisconnectNamedPipe_flipflop",
+        "$GetNamedPipeClientComputerName_flipflop",
+        "$GetNamedPipeClientProcessId_flipflop",
+        "$GetNamedPipeClientSessionId_flipflop",
+        "$GetNamedPipeHandleState_flipflop",
+        "$GetNamedPipeInfo_flipflop",
+        "$GetNamedPipeServerProcessId_flipflop",
+        "$GetNamedPipeServerSessionId_flipflop",
+        "$PeekNamedPipe_flipflop",
+        "$SetNamedPipeHandleState_flipflop",
+        "$TransactNamedPipe_flipflop",
+        "$WaitNamedPipe_flipflop",
+        "$kernel32_dll_flipflop",
+        "$VirtualAlloc_flipflop"
+      ]
+    },
+    {
+      "name": "Methodology_Mutation_reverse",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://stairwell.com/news/hunting-with-weak-signals/",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "reverse"
+      },
+      "patterns": [
+        "$CallNamedPipe_reverse",
+        "$ConnectNamedPipe_reverse",
+        "$CreateNamedPipe_reverse",
+        "$CreatePipe_reverse",
+        "$DisconnectNamedPipe_reverse",
+        "$GetNamedPipeClientComputerName_reverse",
+        "$GetNamedPipeClientProcessId_reverse",
+        "$GetNamedPipeClientSessionId_reverse",
+        "$GetNamedPipeHandleState_reverse",
+        "$GetNamedPipeInfo_reverse",
+        "$GetNamedPipeServerProcessId_reverse",
+        "$GetNamedPipeServerSessionId_reverse",
+        "$PeekNamedPipe_reverse",
+        "$SetNamedPipeHandleState_reverse",
+        "$TransactNamedPipe_reverse",
+        "$WaitNamedPipe_reverse",
+        "$kernel32_dll_reverse",
+        "$VirtualAlloc_reverse"
+      ]
+    },
+    {
+      "name": "Methodology_Mutation_fallchill",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear under the FALLCHILL letter substitution (each lowercase letter mirrored, a to z). Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": [
+          "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf",
+          "https://twitter.com/stvemillertime/status/1485990404948381698"
+        ],
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "fallchill"
+      },
+      "patterns": [
+        "$CallNamedPipe_fallchill",
+        "$ConnectNamedPipe_fallchill",
+        "$CreateNamedPipe_fallchill",
+        "$CreatePipe_fallchill",
+        "$DisconnectNamedPipe_fallchill",
+        "$GetNamedPipeClientComputerName_fallchill",
+        "$GetNamedPipeClientProcessId_fallchill",
+        "$GetNamedPipeClientSessionId_fallchill",
+        "$GetNamedPipeHandleState_fallchill",
+        "$GetNamedPipeInfo_fallchill",
+        "$GetNamedPipeServerProcessId_fallchill",
+        "$GetNamedPipeServerSessionId_fallchill",
+        "$PeekNamedPipe_fallchill",
+        "$SetNamedPipeHandleState_fallchill",
+        "$TransactNamedPipe_fallchill",
+        "$WaitNamedPipe_fallchill",
+        "$kernel32_dll_fallchill",
+        "$VirtualAlloc_fallchill"
+      ]
+    },
+    {
+      "name": "Methodology_Mutation_rot13",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear ROT13-rotated. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "rot13"
+      },
+      "patterns": [
+        "$CallNamedPipe_rot13",
+        "$ConnectNamedPipe_rot13",
+        "$CreateNamedPipe_rot13",
+        "$CreatePipe_rot13",
+        "$DisconnectNamedPipe_rot13",
+        "$GetNamedPipeClientComputerName_rot13",
+        "$GetNamedPipeClientProcessId_rot13",
+        "$GetNamedPipeClientSessionId_rot13",
+        "$GetNamedPipeHandleState_rot13",
+        "$GetNamedPipeInfo_rot13",
+        "$GetNamedPipeServerProcessId_rot13",
+        "$GetNamedPipeServerSessionId_rot13",
+        "$PeekNamedPipe_rot13",
+        "$SetNamedPipeHandleState_rot13",
+        "$TransactNamedPipe_rot13",
+        "$WaitNamedPipe_rot13",
+        "$kernel32_dll_rot13",
+        "$VirtualAlloc_rot13"
+      ]
+    },
+    {
+      "name": "Methodology_Mutation_swap4",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear with the bytes of every dword reversed, as when text is copied through 4-byte integers of the wrong endianness. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://stairwell.com/news/hunting-with-weak-signals/",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "swap4"
+      },
+      "patterns": [
+        "$CallNamedPipe_swap4",
+        "$ConnectNamedPipe_swap4",
+        "$CreateNamedPipe_swap4",
+        "$CreatePipe_swap4",
+        "$DisconnectNamedPipe_swap4",
+        "$GetNamedPipeClientComputerName_swap4",
+        "$GetNamedPipeClientProcessId_swap4",
+        "$GetNamedPipeClientSessionId_swap4",
+        "$GetNamedPipeHandleState_swap4",
+        "$GetNamedPipeInfo_swap4",
+        "$GetNamedPipeServerProcessId_swap4",
+        "$GetNamedPipeServerSessionId_swap4",
+        "$PeekNamedPipe_swap4",
+        "$SetNamedPipeHandleState_swap4",
+        "$TransactNamedPipe_swap4",
+        "$WaitNamedPipe_swap4",
+        "$kernel32_dll_swap4",
+        "$VirtualAlloc_swap4"
+      ]
+    },
+    {
+      "name": "Methodology_Mutation_wide_base64",
+      "condition": "any of them",
+      "meta": {
+        "author": "Cerebro",
+        "description": "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear as UTF-16LE (wide) text. Here the strings appear base64-encoded. Methodology rule: labels a technique, not a verdict.",
+        "date": "2026-10-26",
+        "reference": "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/",
+        "cerebro_version": "2.0.0-alpha.0",
+        "cerebro_pipeline": "wide | base64"
+      },
+      "patterns": [
+        "$CallNamedPipe_wide_base64",
+        "$ConnectNamedPipe_wide_base64",
+        "$CreateNamedPipe_wide_base64",
+        "$CreatePipe_wide_base64",
+        "$DisconnectNamedPipe_wide_base64",
+        "$GetNamedPipeClientComputerName_wide_base64",
+        "$GetNamedPipeClientProcessId_wide_base64",
+        "$GetNamedPipeClientSessionId_wide_base64",
+        "$GetNamedPipeHandleState_wide_base64",
+        "$GetNamedPipeInfo_wide_base64",
+        "$GetNamedPipeServerProcessId_wide_base64",
+        "$GetNamedPipeServerSessionId_wide_base64",
+        "$PeekNamedPipe_wide_base64",
+        "$SetNamedPipeHandleState_wide_base64",
+        "$TransactNamedPipe_wide_base64",
+        "$WaitNamedPipe_wide_base64",
+        "$kernel32_dll_wide_base64",
+        "$VirtualAlloc_wide_base64"
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "$CallNamedPipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "CallNamedPipe",
+        "name": "CallNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"aCllaNemPdpie\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CallNamedPipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "61436c6c614e656d5064706965",
+      "preview": "aCllaNemPdpie",
+      "line": 12
+    },
+    {
+      "id": "$ConnectNamedPipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "ConnectNamedPipe",
+        "name": "ConnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"oCnnceNtmadeiPep\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 13,
+        "entropy": 3.58,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "ConnectNamedPipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "6f436e6e63654e746d61646569506570",
+      "preview": "oCnnceNtmadeiPep",
+      "line": 13
+    },
+    {
+      "id": "$CreateNamedPipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "CreateNamedPipe",
+        "name": "CreateNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"rCaeetaNemPdpie\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 11,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateNamedPipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "724361656574614e656d5064706965",
+      "preview": "rCaeetaNemPdpie",
+      "line": 14
+    },
+    {
+      "id": "$CreatePipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "CreatePipe",
+        "name": "CreatePipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"rCaeetiPep\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 8,
+        "entropy": 2.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreatePipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "72436165657469506570",
+      "preview": "rCaeetiPep",
+      "line": 15
+    },
+    {
+      "id": "$DisconnectNamedPipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "DisconnectNamedPipe",
+        "name": "DisconnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"iDcsnoentcaNemPdpie\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 14,
+        "entropy": 3.68,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "DisconnectNamedPipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "694463736e6f656e7463614e656d5064706965",
+      "preview": "iDcsnoentcaNemPdpie",
+      "line": 16
+    },
+    {
+      "id": "$GetNamedPipeClientComputerName_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "GetNamedPipeClientComputerName",
+        "name": "GetNamedPipeClientComputerName",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eGNtmadeiPeplCeitnoCpmtureaNem\"",
+      "modifiers": [],
+      "noise": {
+        "length": 30,
+        "atom": 30,
+        "uniqueBytes": 16,
+        "entropy": 3.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientComputerName",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65474e746d616465695065706c436569746e6f43706d74757265614e656d",
+      "preview": "eGNtmadeiPeplCeitnoCpmtureaNem",
+      "line": 17
+    },
+    {
+      "id": "$GetNamedPipeClientProcessId_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "GetNamedPipeClientProcessId",
+        "name": "GetNamedPipeClientProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eGNtmadeiPeplCeitnrPcoseIsd\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 18,
+        "entropy": 3.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientProcessId",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65474e746d616465695065706c436569746e7250636f7365497364",
+      "preview": "eGNtmadeiPeplCeitnrPcoseIsd",
+      "line": 18
+    },
+    {
+      "id": "$GetNamedPipeClientSessionId_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "GetNamedPipeClientSessionId",
+        "name": "GetNamedPipeClientSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eGNtmadeiPeplCeitneSssoiInd\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientSessionId",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65474e746d616465695065706c436569746e655373736f69496e64",
+      "preview": "eGNtmadeiPeplCeitneSssoiInd",
+      "line": 19
+    },
+    {
+      "id": "$GetNamedPipeHandleState_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "GetNamedPipeHandleState",
+        "name": "GetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eGNtmadeiPepaHdneltStae\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 14,
+        "entropy": 3.52,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeHandleState",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65474e746d616465695065706148646e656c7453746165",
+      "preview": "eGNtmadeiPepaHdneltStae",
+      "line": 20
+    },
+    {
+      "id": "$GetNamedPipeInfo_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "GetNamedPipeInfo",
+        "name": "GetNamedPipeInfo",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eGNtmadeiPepnIof\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.7,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeInfo",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65474e746d616465695065706e496f66",
+      "preview": "eGNtmadeiPepnIof",
+      "line": 21
+    },
+    {
+      "id": "$GetNamedPipeServerProcessId_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "GetNamedPipeServerProcessId",
+        "name": "GetNamedPipeServerProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eGNtmadeiPepeSvrrerPcoseIsd\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerProcessId",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65474e746d616465695065706553767272657250636f7365497364",
+      "preview": "eGNtmadeiPepeSvrrerPcoseIsd",
+      "line": 22
+    },
+    {
+      "id": "$GetNamedPipeServerSessionId_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "GetNamedPipeServerSessionId",
+        "name": "GetNamedPipeServerSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eGNtmadeiPepeSvrreeSssoiInd\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.81,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerSessionId",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65474e746d61646569506570655376727265655373736f69496e64",
+      "preview": "eGNtmadeiPepeSvrreeSssoiInd",
+      "line": 23
+    },
+    {
+      "id": "$PeekNamedPipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "PeekNamedPipe",
+        "name": "PeekNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"ePkeaNemPdpie\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 9,
+        "entropy": 2.93,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "PeekNamedPipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65506b65614e656d5064706965",
+      "preview": "ePkeaNemPdpie",
+      "line": 24
+    },
+    {
+      "id": "$SetNamedPipeHandleState_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "SetNamedPipeHandleState",
+        "name": "SetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eSNtmadeiPepaHdneltStae\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 13,
+        "entropy": 3.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "SetNamedPipeHandleState",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "65534e746d616465695065706148646e656c7453746165",
+      "preview": "eSNtmadeiPepaHdneltStae",
+      "line": 25
+    },
+    {
+      "id": "$TransactNamedPipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "TransactNamedPipe",
+        "name": "TransactNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"rTnaastcaNemPdpie\"",
+      "modifiers": [],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 14,
+        "entropy": 3.69,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "TransactNamedPipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "72546e6161737463614e656d5064706965",
+      "preview": "rTnaastcaNemPdpie",
+      "line": 26
+    },
+    {
+      "id": "$WaitNamedPipe_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "WaitNamedPipe",
+        "name": "WaitNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"aWtiaNemPdpie\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WaitNamedPipe",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "61577469614e656d5064706965",
+      "preview": "aWtiaNemPdpie",
+      "line": 27
+    },
+    {
+      "id": "$kernel32_dll_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"eknrle23d.ll\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 9,
+        "entropy": 3.02,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "656b6e726c653233642e6c6c",
+      "preview": "eknrle23d.ll",
+      "line": 28
+    },
+    {
+      "id": "$VirtualAlloc_flipflop",
+      "rule": "Methodology_Mutation_flipflop",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "flipflop",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"iVtrauAlllco\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "flipflop"
+        }
+      ],
+      "bytesHex": "695674726175416c6c6c636f",
+      "preview": "iVtrauAlllco",
+      "line": 29
+    },
+    {
+      "id": "$CallNamedPipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "CallNamedPipe",
+        "name": "CallNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPdemaNllaC\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CallNamedPipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6570695064656d614e6c6c6143",
+      "preview": "epiPdemaNllaC",
+      "line": 43
+    },
+    {
+      "id": "$ConnectNamedPipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "ConnectNamedPipe",
+        "name": "ConnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPdemaNtcennoC\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 13,
+        "entropy": 3.58,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "ConnectNamedPipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6570695064656d614e7463656e6e6f43",
+      "preview": "epiPdemaNtcennoC",
+      "line": 44
+    },
+    {
+      "id": "$CreateNamedPipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "CreateNamedPipe",
+        "name": "CreateNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPdemaNetaerC\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 11,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateNamedPipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6570695064656d614e657461657243",
+      "preview": "epiPdemaNetaerC",
+      "line": 45
+    },
+    {
+      "id": "$CreatePipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "CreatePipe",
+        "name": "CreatePipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPetaerC\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 8,
+        "entropy": 2.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreatePipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "65706950657461657243",
+      "preview": "epiPetaerC",
+      "line": 46
+    },
+    {
+      "id": "$DisconnectNamedPipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "DisconnectNamedPipe",
+        "name": "DisconnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPdemaNtcennocsiD\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 14,
+        "entropy": 3.68,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "DisconnectNamedPipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6570695064656d614e7463656e6e6f63736944",
+      "preview": "epiPdemaNtcennocsiD",
+      "line": 47
+    },
+    {
+      "id": "$GetNamedPipeClientComputerName_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "GetNamedPipeClientComputerName",
+        "name": "GetNamedPipeClientComputerName",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"emaNretupmoCtneilCepiPdemaNteG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 30,
+        "atom": 30,
+        "uniqueBytes": 16,
+        "entropy": 3.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientComputerName",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "656d614e72657475706d6f43746e65696c436570695064656d614e746547",
+      "preview": "emaNretupmoCtneilCepiPdemaNteG",
+      "line": 48
+    },
+    {
+      "id": "$GetNamedPipeClientProcessId_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "GetNamedPipeClientProcessId",
+        "name": "GetNamedPipeClientProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"dIssecorPtneilCepiPdemaNteG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 18,
+        "entropy": 3.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientProcessId",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6449737365636f7250746e65696c436570695064656d614e746547",
+      "preview": "dIssecorPtneilCepiPdemaNteG",
+      "line": 49
+    },
+    {
+      "id": "$GetNamedPipeClientSessionId_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "GetNamedPipeClientSessionId",
+        "name": "GetNamedPipeClientSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"dInoisseStneilCepiPdemaNteG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientSessionId",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "64496e6f6973736553746e65696c436570695064656d614e746547",
+      "preview": "dInoisseStneilCepiPdemaNteG",
+      "line": 50
+    },
+    {
+      "id": "$GetNamedPipeHandleState_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "GetNamedPipeHandleState",
+        "name": "GetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"etatSeldnaHepiPdemaNteG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 14,
+        "entropy": 3.52,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeHandleState",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6574617453656c646e61486570695064656d614e746547",
+      "preview": "etatSeldnaHepiPdemaNteG",
+      "line": 51
+    },
+    {
+      "id": "$GetNamedPipeInfo_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "GetNamedPipeInfo",
+        "name": "GetNamedPipeInfo",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"ofnIepiPdemaNteG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.7,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeInfo",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6f666e496570695064656d614e746547",
+      "preview": "ofnIepiPdemaNteG",
+      "line": 52
+    },
+    {
+      "id": "$GetNamedPipeServerProcessId_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "GetNamedPipeServerProcessId",
+        "name": "GetNamedPipeServerProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"dIssecorPrevreSepiPdemaNteG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerProcessId",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6449737365636f72507265767265536570695064656d614e746547",
+      "preview": "dIssecorPrevreSepiPdemaNteG",
+      "line": 53
+    },
+    {
+      "id": "$GetNamedPipeServerSessionId_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "GetNamedPipeServerSessionId",
+        "name": "GetNamedPipeServerSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"dInoisseSrevreSepiPdemaNteG\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.81,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerSessionId",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "64496e6f69737365537265767265536570695064656d614e746547",
+      "preview": "dInoisseSrevreSepiPdemaNteG",
+      "line": 54
+    },
+    {
+      "id": "$PeekNamedPipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "PeekNamedPipe",
+        "name": "PeekNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPdemaNkeeP\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 9,
+        "entropy": 2.93,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "PeekNamedPipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6570695064656d614e6b656550",
+      "preview": "epiPdemaNkeeP",
+      "line": 55
+    },
+    {
+      "id": "$SetNamedPipeHandleState_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "SetNamedPipeHandleState",
+        "name": "SetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"etatSeldnaHepiPdemaNteS\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 13,
+        "entropy": 3.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "SetNamedPipeHandleState",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6574617453656c646e61486570695064656d614e746553",
+      "preview": "etatSeldnaHepiPdemaNteS",
+      "line": 56
+    },
+    {
+      "id": "$TransactNamedPipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "TransactNamedPipe",
+        "name": "TransactNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPdemaNtcasnarT\"",
+      "modifiers": [],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 14,
+        "entropy": 3.69,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "TransactNamedPipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6570695064656d614e746361736e617254",
+      "preview": "epiPdemaNtcasnarT",
+      "line": 57
+    },
+    {
+      "id": "$WaitNamedPipe_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "WaitNamedPipe",
+        "name": "WaitNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"epiPdemaNtiaW\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WaitNamedPipe",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6570695064656d614e74696157",
+      "preview": "epiPdemaNtiaW",
+      "line": 58
+    },
+    {
+      "id": "$kernel32_dll_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"lld.23lenrek\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 9,
+        "entropy": 3.02,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "6c6c642e32336c656e72656b",
+      "preview": "lld.23lenrek",
+      "line": 59
+    },
+    {
+      "id": "$VirtualAlloc_reverse",
+      "rule": "Methodology_Mutation_reverse",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "reverse",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"collAlautriV\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "reverse"
+        }
+      ],
+      "bytesHex": "636f6c6c416c617574726956",
+      "preview": "collAlautriV",
+      "line": 60
+    },
+    {
+      "id": "$CallNamedPipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "CallNamedPipe",
+        "name": "CallNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"CzooNznvwPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CallNamedPipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "437a6f6f4e7a6e767750726b76",
+      "preview": "CzooNznvwPrkv",
+      "line": 75
+    },
+    {
+      "id": "$ConnectNamedPipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "ConnectNamedPipe",
+        "name": "ConnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"ClmmvxgNznvwPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 13,
+        "entropy": 3.58,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "ConnectNamedPipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "436c6d6d7678674e7a6e767750726b76",
+      "preview": "ClmmvxgNznvwPrkv",
+      "line": 76
+    },
+    {
+      "id": "$CreateNamedPipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "CreateNamedPipe",
+        "name": "CreateNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"CivzgvNznvwPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 11,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateNamedPipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4369767a67764e7a6e767750726b76",
+      "preview": "CivzgvNznvwPrkv",
+      "line": 77
+    },
+    {
+      "id": "$CreatePipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "CreatePipe",
+        "name": "CreatePipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"CivzgvPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 8,
+        "entropy": 2.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreatePipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4369767a677650726b76",
+      "preview": "CivzgvPrkv",
+      "line": 78
+    },
+    {
+      "id": "$DisconnectNamedPipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "DisconnectNamedPipe",
+        "name": "DisconnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"DrhxlmmvxgNznvwPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 14,
+        "entropy": 3.68,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "DisconnectNamedPipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "447268786c6d6d7678674e7a6e767750726b76",
+      "preview": "DrhxlmmvxgNznvwPrkv",
+      "line": 79
+    },
+    {
+      "id": "$GetNamedPipeClientComputerName_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "GetNamedPipeClientComputerName",
+        "name": "GetNamedPipeClientComputerName",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GvgNznvwPrkvCorvmgClnkfgviNznv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 30,
+        "atom": 30,
+        "uniqueBytes": 16,
+        "entropy": 3.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientComputerName",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4776674e7a6e767750726b76436f72766d67436c6e6b666776694e7a6e76",
+      "preview": "GvgNznvwPrkvCorvmgClnkfgviNznv",
+      "line": 80
+    },
+    {
+      "id": "$GetNamedPipeClientProcessId_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "GetNamedPipeClientProcessId",
+        "name": "GetNamedPipeClientProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GvgNznvwPrkvCorvmgPilxvhhIw\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 18,
+        "entropy": 3.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientProcessId",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4776674e7a6e767750726b76436f72766d6750696c787668684977",
+      "preview": "GvgNznvwPrkvCorvmgPilxvhhIw",
+      "line": 81
+    },
+    {
+      "id": "$GetNamedPipeClientSessionId_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "GetNamedPipeClientSessionId",
+        "name": "GetNamedPipeClientSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GvgNznvwPrkvCorvmgSvhhrlmIw\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientSessionId",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4776674e7a6e767750726b76436f72766d6753766868726c6d4977",
+      "preview": "GvgNznvwPrkvCorvmgSvhhrlmIw",
+      "line": 82
+    },
+    {
+      "id": "$GetNamedPipeHandleState_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "GetNamedPipeHandleState",
+        "name": "GetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GvgNznvwPrkvHzmwovSgzgv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 14,
+        "entropy": 3.52,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeHandleState",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4776674e7a6e767750726b76487a6d776f7653677a6776",
+      "preview": "GvgNznvwPrkvHzmwovSgzgv",
+      "line": 83
+    },
+    {
+      "id": "$GetNamedPipeInfo_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "GetNamedPipeInfo",
+        "name": "GetNamedPipeInfo",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GvgNznvwPrkvImul\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.7,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeInfo",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4776674e7a6e767750726b76496d756c",
+      "preview": "GvgNznvwPrkvImul",
+      "line": 84
+    },
+    {
+      "id": "$GetNamedPipeServerProcessId_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "GetNamedPipeServerProcessId",
+        "name": "GetNamedPipeServerProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GvgNznvwPrkvSvieviPilxvhhIw\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerProcessId",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4776674e7a6e767750726b7653766965766950696c787668684977",
+      "preview": "GvgNznvwPrkvSvieviPilxvhhIw",
+      "line": 85
+    },
+    {
+      "id": "$GetNamedPipeServerSessionId_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "GetNamedPipeServerSessionId",
+        "name": "GetNamedPipeServerSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GvgNznvwPrkvSvieviSvhhrlmIw\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.81,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerSessionId",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "4776674e7a6e767750726b7653766965766953766868726c6d4977",
+      "preview": "GvgNznvwPrkvSvieviSvhhrlmIw",
+      "line": 86
+    },
+    {
+      "id": "$PeekNamedPipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "PeekNamedPipe",
+        "name": "PeekNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"PvvpNznvwPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 9,
+        "entropy": 2.93,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "PeekNamedPipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "507676704e7a6e767750726b76",
+      "preview": "PvvpNznvwPrkv",
+      "line": 87
+    },
+    {
+      "id": "$SetNamedPipeHandleState_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "SetNamedPipeHandleState",
+        "name": "SetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"SvgNznvwPrkvHzmwovSgzgv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 13,
+        "entropy": 3.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "SetNamedPipeHandleState",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "5376674e7a6e767750726b76487a6d776f7653677a6776",
+      "preview": "SvgNznvwPrkvHzmwovSgzgv",
+      "line": 88
+    },
+    {
+      "id": "$TransactNamedPipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "TransactNamedPipe",
+        "name": "TransactNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TizmhzxgNznvwPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 14,
+        "entropy": 3.69,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "TransactNamedPipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "54697a6d687a78674e7a6e767750726b76",
+      "preview": "TizmhzxgNznvwPrkv",
+      "line": 89
+    },
+    {
+      "id": "$WaitNamedPipe_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "WaitNamedPipe",
+        "name": "WaitNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"WzrgNznvwPrkv\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WaitNamedPipe",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "577a72674e7a6e767750726b76",
+      "preview": "WzrgNznvwPrkv",
+      "line": 90
+    },
+    {
+      "id": "$kernel32_dll_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"pvimvo32.woo\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 9,
+        "entropy": 3.02,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "7076696d766f33322e776f6f",
+      "preview": "pvimvo32.woo",
+      "line": 91
+    },
+    {
+      "id": "$VirtualAlloc_fallchill",
+      "rule": "Methodology_Mutation_fallchill",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "fallchill",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"VrigfzoAoolx\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "fallchill"
+        }
+      ],
+      "bytesHex": "56726967667a6f416f6f6c78",
+      "preview": "VrigfzoAoolx",
+      "line": 92
+    },
+    {
+      "id": "$CallNamedPipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "CallNamedPipe",
+        "name": "CallNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"PnyyAnzrqCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CallNamedPipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "506e7979416e7a727143766372",
+      "preview": "PnyyAnzrqCvcr",
+      "line": 105
+    },
+    {
+      "id": "$ConnectNamedPipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "ConnectNamedPipe",
+        "name": "ConnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"PbaarpgAnzrqCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 13,
+        "entropy": 3.58,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "ConnectNamedPipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "50626161727067416e7a727143766372",
+      "preview": "PbaarpgAnzrqCvcr",
+      "line": 106
+    },
+    {
+      "id": "$CreateNamedPipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "CreateNamedPipe",
+        "name": "CreateNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"PerngrAnzrqCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 11,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateNamedPipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "5065726e6772416e7a727143766372",
+      "preview": "PerngrAnzrqCvcr",
+      "line": 107
+    },
+    {
+      "id": "$CreatePipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "CreatePipe",
+        "name": "CreatePipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"PerngrCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 8,
+        "entropy": 2.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreatePipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "5065726e677243766372",
+      "preview": "PerngrCvcr",
+      "line": 108
+    },
+    {
+      "id": "$DisconnectNamedPipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "DisconnectNamedPipe",
+        "name": "DisconnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"QvfpbaarpgAnzrqCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 14,
+        "entropy": 3.68,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "DisconnectNamedPipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "51766670626161727067416e7a727143766372",
+      "preview": "QvfpbaarpgAnzrqCvcr",
+      "line": 109
+    },
+    {
+      "id": "$GetNamedPipeClientComputerName_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "GetNamedPipeClientComputerName",
+        "name": "GetNamedPipeClientComputerName",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TrgAnzrqCvcrPyvragPbzchgreAnzr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 30,
+        "atom": 30,
+        "uniqueBytes": 16,
+        "entropy": 3.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientComputerName",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "547267416e7a72714376637250797672616750627a6368677265416e7a72",
+      "preview": "TrgAnzrqCvcrPyvragPbzchgreAnzr",
+      "line": 110
+    },
+    {
+      "id": "$GetNamedPipeClientProcessId_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "GetNamedPipeClientProcessId",
+        "name": "GetNamedPipeClientProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TrgAnzrqCvcrPyvragCebprffVq\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 18,
+        "entropy": 3.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientProcessId",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "547267416e7a727143766372507976726167436562707266665671",
+      "preview": "TrgAnzrqCvcrPyvragCebprffVq",
+      "line": 111
+    },
+    {
+      "id": "$GetNamedPipeClientSessionId_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "GetNamedPipeClientSessionId",
+        "name": "GetNamedPipeClientSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TrgAnzrqCvcrPyvragFrffvbaVq\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientSessionId",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "547267416e7a727143766372507976726167467266667662615671",
+      "preview": "TrgAnzrqCvcrPyvragFrffvbaVq",
+      "line": 112
+    },
+    {
+      "id": "$GetNamedPipeHandleState_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "GetNamedPipeHandleState",
+        "name": "GetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TrgAnzrqCvcrUnaqyrFgngr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 14,
+        "entropy": 3.52,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeHandleState",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "547267416e7a727143766372556e6171797246676e6772",
+      "preview": "TrgAnzrqCvcrUnaqyrFgngr",
+      "line": 113
+    },
+    {
+      "id": "$GetNamedPipeInfo_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "GetNamedPipeInfo",
+        "name": "GetNamedPipeInfo",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TrgAnzrqCvcrVasb\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.7,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeInfo",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "547267416e7a72714376637256617362",
+      "preview": "TrgAnzrqCvcrVasb",
+      "line": 114
+    },
+    {
+      "id": "$GetNamedPipeServerProcessId_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "GetNamedPipeServerProcessId",
+        "name": "GetNamedPipeServerProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TrgAnzrqCvcrFreireCebprffVq\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerProcessId",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "547267416e7a727143766372467265697265436562707266665671",
+      "preview": "TrgAnzrqCvcrFreireCebprffVq",
+      "line": 115
+    },
+    {
+      "id": "$GetNamedPipeServerSessionId_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "GetNamedPipeServerSessionId",
+        "name": "GetNamedPipeServerSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"TrgAnzrqCvcrFreireFrffvbaVq\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.81,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerSessionId",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "547267416e7a727143766372467265697265467266667662615671",
+      "preview": "TrgAnzrqCvcrFreireFrffvbaVq",
+      "line": 116
+    },
+    {
+      "id": "$PeekNamedPipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "PeekNamedPipe",
+        "name": "PeekNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"CrrxAnzrqCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 9,
+        "entropy": 2.93,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "PeekNamedPipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "43727278416e7a727143766372",
+      "preview": "CrrxAnzrqCvcr",
+      "line": 117
+    },
+    {
+      "id": "$SetNamedPipeHandleState_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "SetNamedPipeHandleState",
+        "name": "SetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"FrgAnzrqCvcrUnaqyrFgngr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 13,
+        "entropy": 3.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "SetNamedPipeHandleState",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "467267416e7a727143766372556e6171797246676e6772",
+      "preview": "FrgAnzrqCvcrUnaqyrFgngr",
+      "line": 118
+    },
+    {
+      "id": "$TransactNamedPipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "TransactNamedPipe",
+        "name": "TransactNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"GenafnpgAnzrqCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 14,
+        "entropy": 3.69,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "TransactNamedPipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "47656e61666e7067416e7a727143766372",
+      "preview": "GenafnpgAnzrqCvcr",
+      "line": 119
+    },
+    {
+      "id": "$WaitNamedPipe_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "WaitNamedPipe",
+        "name": "WaitNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"JnvgAnzrqCvcr\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WaitNamedPipe",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "4a6e7667416e7a727143766372",
+      "preview": "JnvgAnzrqCvcr",
+      "line": 120
+    },
+    {
+      "id": "$kernel32_dll_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"xreary32.qyy\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 9,
+        "entropy": 3.02,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "78726561727933322e717979",
+      "preview": "xreary32.qyy",
+      "line": 121
+    },
+    {
+      "id": "$VirtualAlloc_rot13",
+      "rule": "Methodology_Mutation_rot13",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "rot13",
+      "family": "substitute",
+      "kind": "text",
+      "rendered": "\"IveghnyNyybp\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "rot13"
+        }
+      ],
+      "bytesHex": "49766567686e794e79796270",
+      "preview": "IveghnyNyybp",
+      "line": 122
+    },
+    {
+      "id": "$CallNamedPipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "CallNamedPipe",
+        "name": "CallNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"llaCemaNpiPde\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CallNamedPipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "6c6c6143656d614e7069506465",
+      "preview": "llaCemaNpiPde",
+      "line": 136
+    },
+    {
+      "id": "$ConnectNamedPipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "ConnectNamedPipe",
+        "name": "ConnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"nnoCNtcedemaepiP\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 13,
+        "entropy": 3.58,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "ConnectNamedPipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "6e6e6f434e74636564656d6165706950",
+      "preview": "nnoCNtcedemaepiP",
+      "line": 137
+    },
+    {
+      "id": "$CreateNamedPipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "CreateNamedPipe",
+        "name": "CreateNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"aerCaNetPdemipe\"",
+      "modifiers": [],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 11,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateNamedPipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "61657243614e65745064656d697065",
+      "preview": "aerCaNetPdemipe",
+      "line": 138
+    },
+    {
+      "id": "$CreatePipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "CreatePipe",
+        "name": "CreatePipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"aerCiPetpe\"",
+      "modifiers": [],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 8,
+        "entropy": 2.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreatePipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "61657243695065747065",
+      "preview": "aerCiPetpe",
+      "line": 139
+    },
+    {
+      "id": "$DisconnectNamedPipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "DisconnectNamedPipe",
+        "name": "DisconnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"csiDennoaNtcPdemipe\"",
+      "modifiers": [],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 14,
+        "entropy": 3.68,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "DisconnectNamedPipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "63736944656e6e6f614e74635064656d697065",
+      "preview": "csiDennoaNtcPdemipe",
+      "line": 140
+    },
+    {
+      "id": "$GetNamedPipeClientComputerName_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "GetNamedPipeClientComputerName",
+        "name": "GetNamedPipeClientComputerName",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteGdemaepiPeilCoCtntupmaNreme\"",
+      "modifiers": [],
+      "noise": {
+        "length": 30,
+        "atom": 30,
+        "uniqueBytes": 16,
+        "entropy": 3.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientComputerName",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74654764656d616570695065696c436f43746e7475706d614e72656d65",
+      "preview": "NteGdemaepiPeilCoCtntupmaNreme",
+      "line": 141
+    },
+    {
+      "id": "$GetNamedPipeClientProcessId_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "GetNamedPipeClientProcessId",
+        "name": "GetNamedPipeClientProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteGdemaepiPeilCrPtnsecosId\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 18,
+        "entropy": 3.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientProcessId",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74654764656d616570695065696c437250746e7365636f734964",
+      "preview": "NteGdemaepiPeilCrPtnsecosId",
+      "line": 142
+    },
+    {
+      "id": "$GetNamedPipeClientSessionId_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "GetNamedPipeClientSessionId",
+        "name": "GetNamedPipeClientSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteGdemaepiPeilCeStnoissnId\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientSessionId",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74654764656d616570695065696c436553746e6f6973736e4964",
+      "preview": "NteGdemaepiPeilCeStnoissnId",
+      "line": 143
+    },
+    {
+      "id": "$GetNamedPipeHandleState_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "GetNamedPipeHandleState",
+        "name": "GetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteGdemaepiPdnaHtSelate\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 14,
+        "entropy": 3.52,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeHandleState",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74654764656d6165706950646e61487453656c617465",
+      "preview": "NteGdemaepiPdnaHtSelate",
+      "line": 144
+    },
+    {
+      "id": "$GetNamedPipeInfo_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "GetNamedPipeInfo",
+        "name": "GetNamedPipeInfo",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteGdemaepiPofnI\"",
+      "modifiers": [],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.7,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeInfo",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74654764656d61657069506f666e49",
+      "preview": "NteGdemaepiPofnI",
+      "line": 145
+    },
+    {
+      "id": "$GetNamedPipeServerProcessId_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "GetNamedPipeServerProcessId",
+        "name": "GetNamedPipeServerProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteGdemaepiPvreSrPresecosId\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerProcessId",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74654764656d616570695076726553725072657365636f734964",
+      "preview": "NteGdemaepiPvreSrPresecosId",
+      "line": 146
+    },
+    {
+      "id": "$GetNamedPipeServerSessionId_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "GetNamedPipeServerSessionId",
+        "name": "GetNamedPipeServerSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteGdemaepiPvreSeSreoissnId\"",
+      "modifiers": [],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.81,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerSessionId",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74654764656d616570695076726553655372656f6973736e4964",
+      "preview": "NteGdemaepiPvreSeSreoissnId",
+      "line": 147
+    },
+    {
+      "id": "$PeekNamedPipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "PeekNamedPipe",
+        "name": "PeekNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"keePemaNpiPde\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 9,
+        "entropy": 2.93,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "PeekNamedPipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "6b656550656d614e7069506465",
+      "preview": "keePemaNpiPde",
+      "line": 148
+    },
+    {
+      "id": "$SetNamedPipeHandleState_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "SetNamedPipeHandleState",
+        "name": "SetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"NteSdemaepiPdnaHtSelate\"",
+      "modifiers": [],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 13,
+        "entropy": 3.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "SetNamedPipeHandleState",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "4e74655364656d6165706950646e61487453656c617465",
+      "preview": "NteSdemaepiPdnaHtSelate",
+      "line": 149
+    },
+    {
+      "id": "$TransactNamedPipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "TransactNamedPipe",
+        "name": "TransactNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"narTtcasemaNpiPde\"",
+      "modifiers": [],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 14,
+        "entropy": 3.69,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "TransactNamedPipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "6e61725474636173656d614e7069506465",
+      "preview": "narTtcasemaNpiPde",
+      "line": 150
+    },
+    {
+      "id": "$WaitNamedPipe_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "WaitNamedPipe",
+        "name": "WaitNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"tiaWemaNpiPde\"",
+      "modifiers": [],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WaitNamedPipe",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "74696157656d614e7069506465",
+      "preview": "tiaWemaNpiPde",
+      "line": 151
+    },
+    {
+      "id": "$kernel32_dll_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"nrek23lelld.\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 9,
+        "entropy": 3.02,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "6e72656b32336c656c6c642e",
+      "preview": "nrek23lelld.",
+      "line": 152
+    },
+    {
+      "id": "$VirtualAlloc_swap4",
+      "rule": "Methodology_Mutation_swap4",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "swap4",
+      "family": "rearrange",
+      "kind": "text",
+      "rendered": "\"triVAlaucoll\"",
+      "modifiers": [],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "swap4"
+        }
+      ],
+      "bytesHex": "74726956416c6175636f6c6c",
+      "preview": "triVAlaucoll",
+      "line": 153
+    },
+    {
+      "id": "$CallNamedPipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "CallNamedPipe",
+        "name": "CallNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"CallNamedPipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CallNamedPipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "43616c6c4e616d656450697065",
+      "preview": "CallNamedPipe",
+      "line": 167
+    },
+    {
+      "id": "$ConnectNamedPipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "ConnectNamedPipe",
+        "name": "ConnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"ConnectNamedPipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 13,
+        "entropy": 3.58,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "ConnectNamedPipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "436f6e6e6563744e616d656450697065",
+      "preview": "ConnectNamedPipe",
+      "line": 168
+    },
+    {
+      "id": "$CreateNamedPipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "CreateNamedPipe",
+        "name": "CreateNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"CreateNamedPipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 15,
+        "atom": 15,
+        "uniqueBytes": 11,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreateNamedPipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4372656174654e616d656450697065",
+      "preview": "CreateNamedPipe",
+      "line": 169
+    },
+    {
+      "id": "$CreatePipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "CreatePipe",
+        "name": "CreatePipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"CreatePipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 10,
+        "atom": 10,
+        "uniqueBytes": 8,
+        "entropy": 2.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "CreatePipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "43726561746550697065",
+      "preview": "CreatePipe",
+      "line": 170
+    },
+    {
+      "id": "$DisconnectNamedPipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "DisconnectNamedPipe",
+        "name": "DisconnectNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"DisconnectNamedPipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 19,
+        "atom": 19,
+        "uniqueBytes": 14,
+        "entropy": 3.68,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "DisconnectNamedPipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "446973636f6e6e6563744e616d656450697065",
+      "preview": "DisconnectNamedPipe",
+      "line": 171
+    },
+    {
+      "id": "$GetNamedPipeClientComputerName_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "GetNamedPipeClientComputerName",
+        "name": "GetNamedPipeClientComputerName",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"GetNamedPipeClientComputerName\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 30,
+        "atom": 30,
+        "uniqueBytes": 16,
+        "entropy": 3.74,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientComputerName",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4765744e616d656450697065436c69656e74436f6d70757465724e616d65",
+      "preview": "GetNamedPipeClientComputerName",
+      "line": 172
+    },
+    {
+      "id": "$GetNamedPipeClientProcessId_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "GetNamedPipeClientProcessId",
+        "name": "GetNamedPipeClientProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"GetNamedPipeClientProcessId\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 18,
+        "entropy": 3.95,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientProcessId",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4765744e616d656450697065436c69656e7450726f636573734964",
+      "preview": "GetNamedPipeClientProcessId",
+      "line": 173
+    },
+    {
+      "id": "$GetNamedPipeClientSessionId_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "GetNamedPipeClientSessionId",
+        "name": "GetNamedPipeClientSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"GetNamedPipeClientSessionId\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.85,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeClientSessionId",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4765744e616d656450697065436c69656e7453657373696f6e4964",
+      "preview": "GetNamedPipeClientSessionId",
+      "line": 174
+    },
+    {
+      "id": "$GetNamedPipeHandleState_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "GetNamedPipeHandleState",
+        "name": "GetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"GetNamedPipeHandleState\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 14,
+        "entropy": 3.52,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeHandleState",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4765744e616d65645069706548616e646c655374617465",
+      "preview": "GetNamedPipeHandleState",
+      "line": 175
+    },
+    {
+      "id": "$GetNamedPipeInfo_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "GetNamedPipeInfo",
+        "name": "GetNamedPipeInfo",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"GetNamedPipeInfo\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 16,
+        "atom": 16,
+        "uniqueBytes": 14,
+        "entropy": 3.7,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeInfo",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4765744e616d656450697065496e666f",
+      "preview": "GetNamedPipeInfo",
+      "line": 176
+    },
+    {
+      "id": "$GetNamedPipeServerProcessId_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "GetNamedPipeServerProcessId",
+        "name": "GetNamedPipeServerProcessId",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"GetNamedPipeServerProcessId\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.78,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerProcessId",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4765744e616d65645069706553657276657250726f636573734964",
+      "preview": "GetNamedPipeServerProcessId",
+      "line": 177
+    },
+    {
+      "id": "$GetNamedPipeServerSessionId_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "GetNamedPipeServerSessionId",
+        "name": "GetNamedPipeServerSessionId",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"GetNamedPipeServerSessionId\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 27,
+        "atom": 27,
+        "uniqueBytes": 17,
+        "entropy": 3.81,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "GetNamedPipeServerSessionId",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "4765744e616d65645069706553657276657253657373696f6e4964",
+      "preview": "GetNamedPipeServerSessionId",
+      "line": 178
+    },
+    {
+      "id": "$PeekNamedPipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "PeekNamedPipe",
+        "name": "PeekNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"PeekNamedPipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 9,
+        "entropy": 2.93,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "PeekNamedPipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "5065656b4e616d656450697065",
+      "preview": "PeekNamedPipe",
+      "line": 179
+    },
+    {
+      "id": "$SetNamedPipeHandleState_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "SetNamedPipeHandleState",
+        "name": "SetNamedPipeHandleState",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"SetNamedPipeHandleState\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 23,
+        "atom": 23,
+        "uniqueBytes": 13,
+        "entropy": 3.43,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "SetNamedPipeHandleState",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "5365744e616d65645069706548616e646c655374617465",
+      "preview": "SetNamedPipeHandleState",
+      "line": 180
+    },
+    {
+      "id": "$TransactNamedPipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "TransactNamedPipe",
+        "name": "TransactNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"TransactNamedPipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 17,
+        "atom": 17,
+        "uniqueBytes": 14,
+        "entropy": 3.69,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "TransactNamedPipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "5472616e736163744e616d656450697065",
+      "preview": "TransactNamedPipe",
+      "line": 181
+    },
+    {
+      "id": "$WaitNamedPipe_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "WaitNamedPipe",
+        "name": "WaitNamedPipe",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"WaitNamedPipe\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 13,
+        "atom": 13,
+        "uniqueBytes": 10,
+        "entropy": 3.24,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "WaitNamedPipe",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "576169744e616d656450697065",
+      "preview": "WaitNamedPipe",
+      "line": 182
+    },
+    {
+      "id": "$kernel32_dll_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "kernel32.dll",
+        "name": "kernel32.dll",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"kernel32.dll\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 9,
+        "entropy": 3.02,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "kernel32.dll",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "6b65726e656c33322e646c6c",
+      "preview": "kernel32.dll",
+      "line": 183
+    },
+    {
+      "id": "$VirtualAlloc_wide_base64",
+      "rule": "Methodology_Mutation_wide_base64",
+      "input": {
+        "value": "VirtualAlloc",
+        "name": "VirtualAlloc",
+        "encoding": "ascii"
+      },
+      "pipeline": "wide | base64",
+      "family": "modifier",
+      "kind": "text",
+      "rendered": "\"VirtualAlloc\" wide base64",
+      "modifiers": [
+        "wide",
+        "base64"
+      ],
+      "noise": {
+        "length": 12,
+        "atom": 12,
+        "uniqueBytes": 10,
+        "entropy": 3.19,
+        "quality": "good",
+        "reasons": []
+      },
+      "sources": [
+        {
+          "input": "VirtualAlloc",
+          "pipeline": "wide | base64"
+        }
+      ],
+      "bytesHex": "5669727475616c416c6c6f63",
+      "preview": "VirtualAlloc",
+      "line": 184
+    }
+  ],
+  "diagnostics": [],
+  "yar": "// Generated by Cerebro 2.0.0-alpha.0 for YARA-X. Regenerate from the spec rather than editing by hand.\n\nrule Methodology_Mutation_flipflop {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear with every pair of bytes swapped (flipflop). Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://stairwell.com/news/hunting-with-weak-signals/\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"flipflop\"\n  strings:\n    $CallNamedPipe_flipflop = \"aCllaNemPdpie\" // CallNamedPipe | flipflop [good]\n    $ConnectNamedPipe_flipflop = \"oCnnceNtmadeiPep\" // ConnectNamedPipe | flipflop [good]\n    $CreateNamedPipe_flipflop = \"rCaeetaNemPdpie\" // CreateNamedPipe | flipflop [good]\n    $CreatePipe_flipflop = \"rCaeetiPep\" // CreatePipe | flipflop [good]\n    $DisconnectNamedPipe_flipflop = \"iDcsnoentcaNemPdpie\" // DisconnectNamedPipe | flipflop [good]\n    $GetNamedPipeClientComputerName_flipflop = \"eGNtmadeiPeplCeitnoCpmtureaNem\" // GetNamedPipeClientComputerName | flipflop [good]\n    $GetNamedPipeClientProcessId_flipflop = \"eGNtmadeiPeplCeitnrPcoseIsd\" // GetNamedPipeClientProcessId | flipflop [good]\n    $GetNamedPipeClientSessionId_flipflop = \"eGNtmadeiPeplCeitneSssoiInd\" // GetNamedPipeClientSessionId | flipflop [good]\n    $GetNamedPipeHandleState_flipflop = \"eGNtmadeiPepaHdneltStae\" // GetNamedPipeHandleState | flipflop [good]\n    $GetNamedPipeInfo_flipflop = \"eGNtmadeiPepnIof\" // GetNamedPipeInfo | flipflop [good]\n    $GetNamedPipeServerProcessId_flipflop = \"eGNtmadeiPepeSvrrerPcoseIsd\" // GetNamedPipeServerProcessId | flipflop [good]\n    $GetNamedPipeServerSessionId_flipflop = \"eGNtmadeiPepeSvrreeSssoiInd\" // GetNamedPipeServerSessionId | flipflop [good]\n    $PeekNamedPipe_flipflop = \"ePkeaNemPdpie\" // PeekNamedPipe | flipflop [good]\n    $SetNamedPipeHandleState_flipflop = \"eSNtmadeiPepaHdneltStae\" // SetNamedPipeHandleState | flipflop [good]\n    $TransactNamedPipe_flipflop = \"rTnaastcaNemPdpie\" // TransactNamedPipe | flipflop [good]\n    $WaitNamedPipe_flipflop = \"aWtiaNemPdpie\" // WaitNamedPipe | flipflop [good]\n    $kernel32_dll_flipflop = \"eknrle23d.ll\" // kernel32.dll | flipflop [good]\n    $VirtualAlloc_flipflop = \"iVtrauAlllco\" // VirtualAlloc | flipflop [good]\n  condition:\n    any of them\n}\n\nrule Methodology_Mutation_reverse {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://stairwell.com/news/hunting-with-weak-signals/\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"reverse\"\n  strings:\n    $CallNamedPipe_reverse = \"epiPdemaNllaC\" // CallNamedPipe | reverse [good]\n    $ConnectNamedPipe_reverse = \"epiPdemaNtcennoC\" // ConnectNamedPipe | reverse [good]\n    $CreateNamedPipe_reverse = \"epiPdemaNetaerC\" // CreateNamedPipe | reverse [good]\n    $CreatePipe_reverse = \"epiPetaerC\" // CreatePipe | reverse [good]\n    $DisconnectNamedPipe_reverse = \"epiPdemaNtcennocsiD\" // DisconnectNamedPipe | reverse [good]\n    $GetNamedPipeClientComputerName_reverse = \"emaNretupmoCtneilCepiPdemaNteG\" // GetNamedPipeClientComputerName | reverse [good]\n    $GetNamedPipeClientProcessId_reverse = \"dIssecorPtneilCepiPdemaNteG\" // GetNamedPipeClientProcessId | reverse [good]\n    $GetNamedPipeClientSessionId_reverse = \"dInoisseStneilCepiPdemaNteG\" // GetNamedPipeClientSessionId | reverse [good]\n    $GetNamedPipeHandleState_reverse = \"etatSeldnaHepiPdemaNteG\" // GetNamedPipeHandleState | reverse [good]\n    $GetNamedPipeInfo_reverse = \"ofnIepiPdemaNteG\" // GetNamedPipeInfo | reverse [good]\n    $GetNamedPipeServerProcessId_reverse = \"dIssecorPrevreSepiPdemaNteG\" // GetNamedPipeServerProcessId | reverse [good]\n    $GetNamedPipeServerSessionId_reverse = \"dInoisseSrevreSepiPdemaNteG\" // GetNamedPipeServerSessionId | reverse [good]\n    $PeekNamedPipe_reverse = \"epiPdemaNkeeP\" // PeekNamedPipe | reverse [good]\n    $SetNamedPipeHandleState_reverse = \"etatSeldnaHepiPdemaNteS\" // SetNamedPipeHandleState | reverse [good]\n    $TransactNamedPipe_reverse = \"epiPdemaNtcasnarT\" // TransactNamedPipe | reverse [good]\n    $WaitNamedPipe_reverse = \"epiPdemaNtiaW\" // WaitNamedPipe | reverse [good]\n    $kernel32_dll_reverse = \"lld.23lenrek\" // kernel32.dll | reverse [good]\n    $VirtualAlloc_reverse = \"collAlautriV\" // VirtualAlloc | reverse [good]\n  condition:\n    any of them\n}\n\nrule Methodology_Mutation_fallchill {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear under the FALLCHILL letter substitution (each lowercase letter mirrored, a to z). Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf\"\n    reference = \"https://twitter.com/stvemillertime/status/1485990404948381698\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"fallchill\"\n  strings:\n    $CallNamedPipe_fallchill = \"CzooNznvwPrkv\" // CallNamedPipe | fallchill [good]\n    $ConnectNamedPipe_fallchill = \"ClmmvxgNznvwPrkv\" // ConnectNamedPipe | fallchill [good]\n    $CreateNamedPipe_fallchill = \"CivzgvNznvwPrkv\" // CreateNamedPipe | fallchill [good]\n    $CreatePipe_fallchill = \"CivzgvPrkv\" // CreatePipe | fallchill [good]\n    $DisconnectNamedPipe_fallchill = \"DrhxlmmvxgNznvwPrkv\" // DisconnectNamedPipe | fallchill [good]\n    $GetNamedPipeClientComputerName_fallchill = \"GvgNznvwPrkvCorvmgClnkfgviNznv\" // GetNamedPipeClientComputerName | fallchill [good]\n    $GetNamedPipeClientProcessId_fallchill = \"GvgNznvwPrkvCorvmgPilxvhhIw\" // GetNamedPipeClientProcessId | fallchill [good]\n    $GetNamedPipeClientSessionId_fallchill = \"GvgNznvwPrkvCorvmgSvhhrlmIw\" // GetNamedPipeClientSessionId | fallchill [good]\n    $GetNamedPipeHandleState_fallchill = \"GvgNznvwPrkvHzmwovSgzgv\" // GetNamedPipeHandleState | fallchill [good]\n    $GetNamedPipeInfo_fallchill = \"GvgNznvwPrkvImul\" // GetNamedPipeInfo | fallchill [good]\n    $GetNamedPipeServerProcessId_fallchill = \"GvgNznvwPrkvSvieviPilxvhhIw\" // GetNamedPipeServerProcessId | fallchill [good]\n    $GetNamedPipeServerSessionId_fallchill = \"GvgNznvwPrkvSvieviSvhhrlmIw\" // GetNamedPipeServerSessionId | fallchill [good]\n    $PeekNamedPipe_fallchill = \"PvvpNznvwPrkv\" // PeekNamedPipe | fallchill [good]\n    $SetNamedPipeHandleState_fallchill = \"SvgNznvwPrkvHzmwovSgzgv\" // SetNamedPipeHandleState | fallchill [good]\n    $TransactNamedPipe_fallchill = \"TizmhzxgNznvwPrkv\" // TransactNamedPipe | fallchill [good]\n    $WaitNamedPipe_fallchill = \"WzrgNznvwPrkv\" // WaitNamedPipe | fallchill [good]\n    $kernel32_dll_fallchill = \"pvimvo32.woo\" // kernel32.dll | fallchill [good]\n    $VirtualAlloc_fallchill = \"VrigfzoAoolx\" // VirtualAlloc | fallchill [good]\n  condition:\n    any of them\n}\n\nrule Methodology_Mutation_rot13 {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear ROT13-rotated. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"rot13\"\n  strings:\n    $CallNamedPipe_rot13 = \"PnyyAnzrqCvcr\" // CallNamedPipe | rot13 [good]\n    $ConnectNamedPipe_rot13 = \"PbaarpgAnzrqCvcr\" // ConnectNamedPipe | rot13 [good]\n    $CreateNamedPipe_rot13 = \"PerngrAnzrqCvcr\" // CreateNamedPipe | rot13 [good]\n    $CreatePipe_rot13 = \"PerngrCvcr\" // CreatePipe | rot13 [good]\n    $DisconnectNamedPipe_rot13 = \"QvfpbaarpgAnzrqCvcr\" // DisconnectNamedPipe | rot13 [good]\n    $GetNamedPipeClientComputerName_rot13 = \"TrgAnzrqCvcrPyvragPbzchgreAnzr\" // GetNamedPipeClientComputerName | rot13 [good]\n    $GetNamedPipeClientProcessId_rot13 = \"TrgAnzrqCvcrPyvragCebprffVq\" // GetNamedPipeClientProcessId | rot13 [good]\n    $GetNamedPipeClientSessionId_rot13 = \"TrgAnzrqCvcrPyvragFrffvbaVq\" // GetNamedPipeClientSessionId | rot13 [good]\n    $GetNamedPipeHandleState_rot13 = \"TrgAnzrqCvcrUnaqyrFgngr\" // GetNamedPipeHandleState | rot13 [good]\n    $GetNamedPipeInfo_rot13 = \"TrgAnzrqCvcrVasb\" // GetNamedPipeInfo | rot13 [good]\n    $GetNamedPipeServerProcessId_rot13 = \"TrgAnzrqCvcrFreireCebprffVq\" // GetNamedPipeServerProcessId | rot13 [good]\n    $GetNamedPipeServerSessionId_rot13 = \"TrgAnzrqCvcrFreireFrffvbaVq\" // GetNamedPipeServerSessionId | rot13 [good]\n    $PeekNamedPipe_rot13 = \"CrrxAnzrqCvcr\" // PeekNamedPipe | rot13 [good]\n    $SetNamedPipeHandleState_rot13 = \"FrgAnzrqCvcrUnaqyrFgngr\" // SetNamedPipeHandleState | rot13 [good]\n    $TransactNamedPipe_rot13 = \"GenafnpgAnzrqCvcr\" // TransactNamedPipe | rot13 [good]\n    $WaitNamedPipe_rot13 = \"JnvgAnzrqCvcr\" // WaitNamedPipe | rot13 [good]\n    $kernel32_dll_rot13 = \"xreary32.qyy\" // kernel32.dll | rot13 [good]\n    $VirtualAlloc_rot13 = \"IveghnyNyybp\" // VirtualAlloc | rot13 [good]\n  condition:\n    any of them\n}\n\nrule Methodology_Mutation_swap4 {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear with the bytes of every dword reversed, as when text is copied through 4-byte integers of the wrong endianness. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://stairwell.com/news/hunting-with-weak-signals/\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"swap4\"\n  strings:\n    $CallNamedPipe_swap4 = \"llaCemaNpiPde\" // CallNamedPipe | swap4 [good]\n    $ConnectNamedPipe_swap4 = \"nnoCNtcedemaepiP\" // ConnectNamedPipe | swap4 [good]\n    $CreateNamedPipe_swap4 = \"aerCaNetPdemipe\" // CreateNamedPipe | swap4 [good]\n    $CreatePipe_swap4 = \"aerCiPetpe\" // CreatePipe | swap4 [good]\n    $DisconnectNamedPipe_swap4 = \"csiDennoaNtcPdemipe\" // DisconnectNamedPipe | swap4 [good]\n    $GetNamedPipeClientComputerName_swap4 = \"NteGdemaepiPeilCoCtntupmaNreme\" // GetNamedPipeClientComputerName | swap4 [good]\n    $GetNamedPipeClientProcessId_swap4 = \"NteGdemaepiPeilCrPtnsecosId\" // GetNamedPipeClientProcessId | swap4 [good]\n    $GetNamedPipeClientSessionId_swap4 = \"NteGdemaepiPeilCeStnoissnId\" // GetNamedPipeClientSessionId | swap4 [good]\n    $GetNamedPipeHandleState_swap4 = \"NteGdemaepiPdnaHtSelate\" // GetNamedPipeHandleState | swap4 [good]\n    $GetNamedPipeInfo_swap4 = \"NteGdemaepiPofnI\" // GetNamedPipeInfo | swap4 [good]\n    $GetNamedPipeServerProcessId_swap4 = \"NteGdemaepiPvreSrPresecosId\" // GetNamedPipeServerProcessId | swap4 [good]\n    $GetNamedPipeServerSessionId_swap4 = \"NteGdemaepiPvreSeSreoissnId\" // GetNamedPipeServerSessionId | swap4 [good]\n    $PeekNamedPipe_swap4 = \"keePemaNpiPde\" // PeekNamedPipe | swap4 [good]\n    $SetNamedPipeHandleState_swap4 = \"NteSdemaepiPdnaHtSelate\" // SetNamedPipeHandleState | swap4 [good]\n    $TransactNamedPipe_swap4 = \"narTtcasemaNpiPde\" // TransactNamedPipe | swap4 [good]\n    $WaitNamedPipe_swap4 = \"tiaWemaNpiPde\" // WaitNamedPipe | swap4 [good]\n    $kernel32_dll_swap4 = \"nrek23lelld.\" // kernel32.dll | swap4 [good]\n    $VirtualAlloc_swap4 = \"triVAlaucoll\" // VirtualAlloc | swap4 [good]\n  condition:\n    any of them\n}\n\nrule Methodology_Mutation_wide_base64 {\n  meta:\n    author = \"Cerebro\"\n    description = \"Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear as UTF-16LE (wide) text. Here the strings appear base64-encoded. Methodology rule: labels a technique, not a verdict.\"\n    date = \"2026-10-26\"\n    reference = \"https://virustotal.github.io/yara-x/docs/writing_rules/patterns/\"\n    cerebro_version = \"2.0.0-alpha.0\"\n    cerebro_pipeline = \"wide | base64\"\n  strings:\n    $CallNamedPipe_wide_base64 = \"CallNamedPipe\" wide base64 // CallNamedPipe | wide | base64 [good]\n    $ConnectNamedPipe_wide_base64 = \"ConnectNamedPipe\" wide base64 // ConnectNamedPipe | wide | base64 [good]\n    $CreateNamedPipe_wide_base64 = \"CreateNamedPipe\" wide base64 // CreateNamedPipe | wide | base64 [good]\n    $CreatePipe_wide_base64 = \"CreatePipe\" wide base64 // CreatePipe | wide | base64 [good]\n    $DisconnectNamedPipe_wide_base64 = \"DisconnectNamedPipe\" wide base64 // DisconnectNamedPipe | wide | base64 [good]\n    $GetNamedPipeClientComputerName_wide_base64 = \"GetNamedPipeClientComputerName\" wide base64 // GetNamedPipeClientComputerName | wide | base64 [good]\n    $GetNamedPipeClientProcessId_wide_base64 = \"GetNamedPipeClientProcessId\" wide base64 // GetNamedPipeClientProcessId | wide | base64 [good]\n    $GetNamedPipeClientSessionId_wide_base64 = \"GetNamedPipeClientSessionId\" wide base64 // GetNamedPipeClientSessionId | wide | base64 [good]\n    $GetNamedPipeHandleState_wide_base64 = \"GetNamedPipeHandleState\" wide base64 // GetNamedPipeHandleState | wide | base64 [good]\n    $GetNamedPipeInfo_wide_base64 = \"GetNamedPipeInfo\" wide base64 // GetNamedPipeInfo | wide | base64 [good]\n    $GetNamedPipeServerProcessId_wide_base64 = \"GetNamedPipeServerProcessId\" wide base64 // GetNamedPipeServerProcessId | wide | base64 [good]\n    $GetNamedPipeServerSessionId_wide_base64 = \"GetNamedPipeServerSessionId\" wide base64 // GetNamedPipeServerSessionId | wide | base64 [good]\n    $PeekNamedPipe_wide_base64 = \"PeekNamedPipe\" wide base64 // PeekNamedPipe | wide | base64 [good]\n    $SetNamedPipeHandleState_wide_base64 = \"SetNamedPipeHandleState\" wide base64 // SetNamedPipeHandleState | wide | base64 [good]\n    $TransactNamedPipe_wide_base64 = \"TransactNamedPipe\" wide base64 // TransactNamedPipe | wide | base64 [good]\n    $WaitNamedPipe_wide_base64 = \"WaitNamedPipe\" wide base64 // WaitNamedPipe | wide | base64 [good]\n    $kernel32_dll_wide_base64 = \"kernel32.dll\" wide base64 // kernel32.dll | wide | base64 [good]\n    $VirtualAlloc_wide_base64 = \"VirtualAlloc\" wide base64 // VirtualAlloc | wide | base64 [good]\n  condition:\n    any of them\n}\n"
+}

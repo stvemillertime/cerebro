@@ -1,0 +1,1229 @@
+[
+  {
+    "id": "ascii",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "ascii",
+    "description": "Match the single-byte form. Add it next to `wide` to match both.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [],
+    "examples": []
+  },
+  {
+    "id": "wide",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "wide (UTF-16LE)",
+    "description": "Match the string interleaved with zero bytes (UTF-16LE for ASCII). Before base64 it means \"widen then encode\" (PowerShell -EncodedCommand); after base64 it becomes base64wide.",
+    "story": "Here the strings appear as UTF-16LE (wide) text.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [],
+    "examples": []
+  },
+  {
+    "id": "nocase",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "nocase",
+    "description": "Case-insensitive match. Cheaper than enumerating case variants. Not compatible with xor or base64.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [],
+    "examples": []
+  },
+  {
+    "id": "fullword",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "fullword",
+    "description": "Only match when delimited by non-alphanumeric bytes. With xor, YARA-X checks the delimiters after XOR-decoding.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [],
+    "examples": []
+  },
+  {
+    "id": "private",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "private",
+    "description": "Pattern is not reported in matches; use for building blocks.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [],
+    "examples": []
+  },
+  {
+    "id": "xor",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "xor (single-byte key)",
+    "description": "Match the string XORed with every single-byte key in the range. Native; no expansion.",
+    "story": "Here the strings appear XOR-encoded with a single-byte key.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [
+      {
+        "name": "key",
+        "type": "range",
+        "description": "Key or key range, e.g. 5 or 1-255",
+        "default": {
+          "min": 1,
+          "max": 255
+        },
+        "min": 0,
+        "max": 255
+      }
+    ],
+    "examples": []
+  },
+  {
+    "id": "base64",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "base64",
+    "description": "Match the base64 encoding at all three alignments. Input must be at least 3 bytes.",
+    "story": "Here the strings appear base64-encoded.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [
+      {
+        "name": "alphabet",
+        "type": "string",
+        "description": "Custom 64-character base64 alphabet (default: standard)"
+      }
+    ],
+    "minLen": 3,
+    "examples": []
+  },
+  {
+    "id": "base64wide",
+    "kind": "modifier",
+    "tier": 0,
+    "family": "modifier",
+    "label": "base64wide",
+    "description": "Match the base64 encoding, then widened (UTF-16LE base64 text). Same as `base64 | wide`.",
+    "story": "Here the strings appear base64-encoded and then widened to UTF-16LE.",
+    "refs": [
+      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    ],
+    "params": [
+      {
+        "name": "alphabet",
+        "type": "string",
+        "description": "Custom 64-character base64 alphabet (default: standard)"
+      }
+    ],
+    "minLen": 3,
+    "examples": []
+  },
+  {
+    "id": "reverse",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "rearrange",
+    "label": "reverse",
+    "description": "Reverse the byte order of the whole string.",
+    "story": "Here the strings appear reversed, a cheap way to keep them out of plain string listings.",
+    "refs": [
+      "https://stairwell.com/news/hunting-with-weak-signals/"
+    ],
+    "params": [],
+    "examples": [
+      {
+        "input": "kernel32.dll",
+        "output": "lld.23lenrek"
+      }
+    ]
+  },
+  {
+    "id": "flipflop",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "rearrange",
+    "label": "flipflop (2-byte swap)",
+    "description": "Swap every pair of bytes, as in APT29 FLIPFLOP. An odd last byte stays in place.",
+    "story": "Here the strings appear with every pair of bytes swapped (flipflop).",
+    "refs": [
+      "https://stairwell.com/news/hunting-with-weak-signals/"
+    ],
+    "credits": [
+      "Stairwell"
+    ],
+    "params": [],
+    "examples": [
+      {
+        "input": "kernel32.dll",
+        "output": "eknrle23d.ll"
+      },
+      {
+        "input": "VirtualAllocEx",
+        "output": "iVtrauAlllcoxE"
+      },
+      {
+        "input": "abc",
+        "output": "bac"
+      }
+    ]
+  },
+  {
+    "id": "swap4",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "rearrange",
+    "label": "4-byte chunk swap",
+    "description": "Reverse the bytes in each 4-byte chunk (dword endianness swap).",
+    "story": "Here the strings appear with the bytes of every dword reversed, as when text is copied through 4-byte integers of the wrong endianness.",
+    "refs": [
+      "https://stairwell.com/news/hunting-with-weak-signals/"
+    ],
+    "params": [
+      {
+        "name": "tail",
+        "type": "enum",
+        "description": "What to do with a short last chunk",
+        "values": [
+          "keep",
+          "reverse"
+        ],
+        "default": "keep"
+      }
+    ],
+    "examples": [
+      {
+        "input": "kernel32.dll",
+        "output": "nrek23lelld."
+      },
+      {
+        "input": "abcdef",
+        "output": "dcbaef"
+      },
+      {
+        "input": "abcdef",
+        "params": {
+          "tail": "reverse"
+        },
+        "output": "dcbafe"
+      }
+    ]
+  },
+  {
+    "id": "swap8",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "rearrange",
+    "label": "8-byte chunk swap",
+    "description": "Reverse the bytes in each 8-byte chunk (qword endianness swap).",
+    "story": "Here the strings appear with the bytes of every qword reversed, as when text is copied through 8-byte integers of the wrong endianness.",
+    "refs": [
+      "https://stairwell.com/news/hunting-with-weak-signals/"
+    ],
+    "params": [
+      {
+        "name": "tail",
+        "type": "enum",
+        "description": "What to do with a short last chunk",
+        "values": [
+          "keep",
+          "reverse"
+        ],
+        "default": "keep"
+      }
+    ],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "AlautriVlloc"
+      }
+    ]
+  },
+  {
+    "id": "utf16swap",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "rearrange",
+    "label": "UTF-16 endianness swap",
+    "description": "Swap the bytes of each UTF-16 code unit (LE ↔ BE). Use with a utf16le/utf16be input encoding; input length must be even.",
+    "story": "Here the UTF-16 strings appear byte-swapped (big-endian instead of little-endian).",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "AB",
+        "outputHex": "4241"
+      }
+    ]
+  },
+  {
+    "id": "fallchill",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "substitute",
+    "label": "FALLCHILL",
+    "description": "Lazarus FALLCHILL string encoding: lowercase a–z become 0xdb - c (a↔z). Other bytes are unchanged.",
+    "story": "Here the strings appear under the FALLCHILL letter substitution (each lowercase letter mirrored, a to z).",
+    "refs": [
+      "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf",
+      "https://twitter.com/stvemillertime/status/1485990404948381698"
+    ],
+    "params": [],
+    "examples": [
+      {
+        "input": "abcz.dll",
+        "output": "zyxa.woo"
+      },
+      {
+        "input": "kernel32.dll",
+        "output": "pvimvo32.woo"
+      }
+    ]
+  },
+  {
+    "id": "rot13",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "substitute",
+    "label": "ROT13",
+    "description": "Rotate ASCII letters by 13.",
+    "story": "Here the strings appear ROT13-rotated.",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "kernel32.dll",
+        "output": "xreary32.qyy"
+      }
+    ]
+  },
+  {
+    "id": "rot47",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "substitute",
+    "label": "ROT47",
+    "description": "Rotate printable ASCII (0x21–0x7e) by 47.",
+    "story": "Here the strings appear ROT47-rotated.",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "':CEF2=p==@4"
+      }
+    ]
+  },
+  {
+    "id": "atbash",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "substitute",
+    "label": "Atbash",
+    "description": "Mirror the alphabet (A↔Z, a↔z), preserving case.",
+    "story": "Here the strings appear Atbash-substituted (alphabet mirrored).",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "ErigfzoZoolx"
+      }
+    ]
+  },
+  {
+    "id": "caesar",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "substitute",
+    "label": "Caesar shift",
+    "description": "Shift ASCII letters by n, preserving case.",
+    "story": "Here the strings appear with their letters Caesar-shifted.",
+    "refs": [],
+    "params": [
+      {
+        "name": "n",
+        "type": "int",
+        "description": "Shift 1–25",
+        "required": true,
+        "min": 1,
+        "max": 25
+      }
+    ],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "params": {
+          "n": 3
+        },
+        "output": "YluwxdoDoorf"
+      }
+    ]
+  },
+  {
+    "id": "add",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "arith",
+    "label": "per-byte ADD",
+    "description": "Add a constant to every byte (mod 256). The xor modifier doesn't cover this, so each key is a separate pattern.",
+    "story": "Here the strings appear with a constant added to every byte.",
+    "refs": [],
+    "params": [
+      {
+        "name": "k",
+        "type": "range",
+        "description": "Key 1–255, or a range (a-b) to emit one pattern per key",
+        "required": true,
+        "min": 1,
+        "max": 255
+      }
+    ],
+    "examples": [
+      {
+        "input": "abc",
+        "params": {
+          "k": 1
+        },
+        "outputHex": "626364"
+      }
+    ]
+  },
+  {
+    "id": "sub",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "arith",
+    "label": "per-byte SUB",
+    "description": "Subtract a constant from every byte (mod 256). The xor modifier doesn't cover this, so each key is a separate pattern.",
+    "story": "Here the strings appear with a constant subtracted from every byte.",
+    "refs": [],
+    "params": [
+      {
+        "name": "k",
+        "type": "range",
+        "description": "Key 1–255, or a range (a-b) to emit one pattern per key",
+        "required": true,
+        "min": 1,
+        "max": 255
+      }
+    ],
+    "examples": [
+      {
+        "input": "abc",
+        "params": {
+          "k": 1
+        },
+        "outputHex": "606162"
+      }
+    ]
+  },
+  {
+    "id": "rol",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "arith",
+    "label": "per-byte ROL",
+    "description": "Rotate every byte left by n bits. The xor modifier doesn't cover this, so each key is a separate pattern.",
+    "story": "Here the strings appear with every byte bit-rotated left.",
+    "refs": [],
+    "params": [
+      {
+        "name": "n",
+        "type": "range",
+        "description": "Rotate count 1–7, or a range",
+        "required": true,
+        "min": 1,
+        "max": 7
+      }
+    ],
+    "examples": [
+      {
+        "input": "A",
+        "params": {
+          "n": 1
+        },
+        "outputHex": "82"
+      }
+    ]
+  },
+  {
+    "id": "ror",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "arith",
+    "label": "per-byte ROR",
+    "description": "Rotate every byte right by n bits. The xor modifier doesn't cover this, so each key is a separate pattern.",
+    "story": "Here the strings appear with every byte bit-rotated right.",
+    "refs": [],
+    "params": [
+      {
+        "name": "n",
+        "type": "range",
+        "description": "Rotate count 1–7, or a range",
+        "required": true,
+        "min": 1,
+        "max": 7
+      }
+    ],
+    "examples": [
+      {
+        "input": "A",
+        "params": {
+          "n": 1
+        },
+        "outputHex": "a0"
+      }
+    ]
+  },
+  {
+    "id": "lower",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "case",
+    "label": "lowercase",
+    "description": "Lowercase ASCII letters. Prefer the nocase modifier when it is compatible (not with xor/base64).",
+    "story": "Here the strings appear in lowercase.",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "virtualalloc"
+      }
+    ]
+  },
+  {
+    "id": "upper",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "case",
+    "label": "UPPERCASE",
+    "description": "Uppercase ASCII letters. Prefer the nocase modifier when it is compatible (not with xor/base64).",
+    "story": "Here the strings appear in uppercase.",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "VIRTUALALLOC"
+      }
+    ]
+  },
+  {
+    "id": "title",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "case",
+    "label": "Title Case",
+    "description": "Uppercase the first letter of each word, lowercase the rest. Prefer the nocase modifier when it is compatible (not with xor/base64).",
+    "story": "Here the strings appear in Title Case.",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "virtual ALLOC-ex",
+        "output": "Virtual Alloc-Ex"
+      }
+    ]
+  },
+  {
+    "id": "alternate",
+    "kind": "bytes",
+    "tier": 1,
+    "family": "case",
+    "label": "aLtErNaTe case",
+    "description": "Alternate case on each letter. Emits both phases (aBcD and AbCd). Prefer the nocase modifier when it is compatible (not with xor/base64).",
+    "story": "Here the strings appear in aLtErNaTiNg case.",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "vIrTuAlAlLoC"
+      }
+    ]
+  },
+  {
+    "id": "hex",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "hex text",
+    "description": "Hex digits as text. style: plain (4b65), space (4b 65), xesc (\\x4b\\x65), 0x (0x4b,0x65), 0xs (0x4b, 0x65), percent (%4b%65). Add nocase to match either digit case.",
+    "story": "Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps.",
+    "refs": [
+      "https://twitter.com/greglesnewich"
+    ],
+    "credits": [
+      "Greg Lesnewich"
+    ],
+    "params": [
+      {
+        "name": "style",
+        "type": "enum",
+        "description": "Digit prefix and separator",
+        "values": [
+          "plain",
+          "space",
+          "xesc",
+          "0x",
+          "0xs",
+          "percent"
+        ],
+        "default": "plain"
+      },
+      {
+        "name": "case",
+        "type": "enum",
+        "description": "Hex digit case",
+        "values": [
+          "lower",
+          "upper"
+        ],
+        "default": "lower"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi!",
+        "output": "486921"
+      },
+      {
+        "input": "Hi!",
+        "params": {
+          "style": "space",
+          "case": "upper"
+        },
+        "output": "48 69 21"
+      },
+      {
+        "input": "kern",
+        "params": {
+          "style": "xesc"
+        },
+        "output": "\\x6b\\x65\\x72\\x6e"
+      },
+      {
+        "input": "kern",
+        "params": {
+          "style": "0x"
+        },
+        "output": "0x6b,0x65,0x72,0x6e"
+      },
+      {
+        "input": "kern",
+        "params": {
+          "style": "0xs",
+          "case": "upper"
+        },
+        "output": "0x6B, 0x65, 0x72, 0x6E"
+      },
+      {
+        "input": "kern",
+        "params": {
+          "style": "percent"
+        },
+        "output": "%6b%65%72%6e"
+      }
+    ]
+  },
+  {
+    "id": "xesc",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "\\xNN escapes",
+    "description": "Each byte as a \\xNN escape, as in C, Python, PowerShell and shell string literals. Same as hex(style=xesc).",
+    "story": "Here the strings appear as \\xNN byte escapes inside a string literal.",
+    "refs": [],
+    "params": [
+      {
+        "name": "case",
+        "type": "enum",
+        "description": "Hex digit case",
+        "values": [
+          "lower",
+          "upper"
+        ],
+        "default": "lower"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "\\x48\\x69"
+      },
+      {
+        "input": "kern",
+        "params": {
+          "case": "upper"
+        },
+        "output": "\\x6B\\x65\\x72\\x6E"
+      }
+    ]
+  },
+  {
+    "id": "decimal",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "decimal text",
+    "description": "Byte values as decimal numbers. sep: space (72 105), comma (72,105), commaspace (72, 105).",
+    "story": "Here the strings appear as lists of decimal byte values.",
+    "refs": [],
+    "params": [
+      {
+        "name": "sep",
+        "type": "enum",
+        "description": "Separator",
+        "values": [
+          "space",
+          "comma",
+          "commaspace"
+        ],
+        "default": "space"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi!",
+        "output": "72 105 33"
+      },
+      {
+        "input": "Hi!",
+        "params": {
+          "sep": "commaspace"
+        },
+        "output": "72, 105, 33"
+      }
+    ]
+  },
+  {
+    "id": "octal",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "octal text",
+    "description": "Byte values as 3-digit octal. style: escaped (\\110\\151, C/bash/Perl literals) or space (110 151).",
+    "story": "Here the strings appear as octal byte escapes.",
+    "refs": [],
+    "params": [
+      {
+        "name": "style",
+        "type": "enum",
+        "description": "escaped or space",
+        "values": [
+          "escaped",
+          "space"
+        ],
+        "default": "escaped"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "\\110\\151"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "style": "space"
+        },
+        "output": "110 151"
+      }
+    ]
+  },
+  {
+    "id": "fromcharcode",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "JS String.fromCharCode",
+    "description": "JavaScript `String.fromCharCode(72,105,…` without the closing parenthesis, so it also matches inside a longer call.",
+    "story": "Here the strings are rebuilt at runtime with JavaScript String.fromCharCode().",
+    "refs": [],
+    "params": [
+      {
+        "name": "sep",
+        "type": "enum",
+        "description": "Separator: comma (`,`) or commaspace (`, `)",
+        "values": [
+          "comma",
+          "commaspace"
+        ],
+        "default": "comma"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "String.fromCharCode(72,105"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "sep": "commaspace"
+        },
+        "output": "String.fromCharCode(72, 105"
+      }
+    ]
+  },
+  {
+    "id": "vbachr",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "VBA Chr() & concatenation",
+    "description": "VBA/VBScript `Chr(72) & Chr(105)`. fn picks Chr, ChrW or ChrB. Add nocase: VBA is case-insensitive.",
+    "story": "Here the strings are rebuilt at runtime from VBA Chr() calls joined with &.",
+    "refs": [],
+    "params": [
+      {
+        "name": "fn",
+        "type": "enum",
+        "description": "Function name",
+        "values": [
+          "Chr",
+          "ChrW",
+          "ChrB"
+        ],
+        "default": "Chr"
+      },
+      {
+        "name": "spaces",
+        "type": "bool",
+        "description": "Spaces around the concatenation operator",
+        "default": true
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "Chr(72) & Chr(105)"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "fn": "ChrW",
+          "spaces": false
+        },
+        "output": "ChrW(72)&ChrW(105)"
+      }
+    ]
+  },
+  {
+    "id": "pschar",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "PowerShell [char] concatenation",
+    "description": "PowerShell `[char]72+[char]105`. Add nocase: PowerShell type names are case-insensitive.",
+    "story": "Here the strings are rebuilt at runtime from PowerShell [char] casts joined with +.",
+    "refs": [],
+    "params": [
+      {
+        "name": "spaces",
+        "type": "bool",
+        "description": "Spaces around the concatenation operator",
+        "default": false
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "[char]72+[char]105"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "spaces": true
+        },
+        "output": "[char]72 + [char]105"
+      }
+    ]
+  },
+  {
+    "id": "bytearray",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "C/C#/Go byte array",
+    "description": "The element list of a byte-array literal (C, C#, Go, Java, Python): `0x48, 0x69` or `72, 105`. The braces are left out so it also matches inside a longer array.",
+    "story": "Here the strings are embedded as byte-array literals in source code.",
+    "refs": [],
+    "params": [
+      {
+        "name": "radix",
+        "type": "enum",
+        "description": "hex (0x48) or dec (72)",
+        "values": [
+          "hex",
+          "dec"
+        ],
+        "default": "hex"
+      },
+      {
+        "name": "sep",
+        "type": "enum",
+        "description": "Separator: comma (`,`) or commaspace (`, `)",
+        "values": [
+          "comma",
+          "commaspace"
+        ],
+        "default": "commaspace"
+      },
+      {
+        "name": "case",
+        "type": "enum",
+        "description": "Hex digit case",
+        "values": [
+          "lower",
+          "upper"
+        ],
+        "default": "lower"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "0x48, 0x69"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "radix": "dec",
+          "sep": "comma"
+        },
+        "output": "72,105"
+      }
+    ]
+  },
+  {
+    "id": "url",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "URL percent-encoding",
+    "description": "Percent-encoding. mode all encodes every byte (%48%69); reserved keeps RFC 3986 unreserved characters (A–Z a–z 0–9 - . _ ~) as-is.",
+    "story": "Here the strings appear URL percent-encoded.",
+    "refs": [],
+    "params": [
+      {
+        "name": "mode",
+        "type": "enum",
+        "description": "all or reserved",
+        "values": [
+          "all",
+          "reserved"
+        ],
+        "default": "all"
+      },
+      {
+        "name": "case",
+        "type": "enum",
+        "description": "Hex digit case",
+        "values": [
+          "lower",
+          "upper"
+        ],
+        "default": "upper"
+      }
+    ],
+    "examples": [
+      {
+        "input": "a b/",
+        "output": "%61%20%62%2F"
+      },
+      {
+        "input": "a b/",
+        "params": {
+          "mode": "reserved",
+          "case": "lower"
+        },
+        "output": "a%20b%2f"
+      }
+    ]
+  },
+  {
+    "id": "percentu",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "%uXXXX escapes",
+    "description": "JavaScript escape()/unescape() %uXXXX form. unit byte: one %u00NN per byte. unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948); an odd last byte is %NN.",
+    "story": "Here the strings appear as %uXXXX escapes, as in JavaScript unescape() payloads.",
+    "refs": [],
+    "params": [
+      {
+        "name": "unit",
+        "type": "enum",
+        "description": "byte or pair",
+        "values": [
+          "byte",
+          "pair"
+        ],
+        "default": "byte"
+      },
+      {
+        "name": "case",
+        "type": "enum",
+        "description": "Hex digit case",
+        "values": [
+          "lower",
+          "upper"
+        ],
+        "default": "upper"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "%u0048%u0069"
+      },
+      {
+        "input": "Hi!",
+        "params": {
+          "unit": "pair"
+        },
+        "output": "%u6948%21"
+      }
+    ]
+  },
+  {
+    "id": "htmlent",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "HTML numeric entities",
+    "description": "HTML/XML numeric character references: dec (&#72;&#105;) or hex (&#x48;&#x69;). Add nocase for &#X.",
+    "story": "Here the strings appear as HTML numeric character entities.",
+    "refs": [],
+    "params": [
+      {
+        "name": "radix",
+        "type": "enum",
+        "description": "dec or hex",
+        "values": [
+          "dec",
+          "hex"
+        ],
+        "default": "dec"
+      },
+      {
+        "name": "case",
+        "type": "enum",
+        "description": "Hex digit case",
+        "values": [
+          "lower",
+          "upper"
+        ],
+        "default": "lower"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "&#72;&#105;"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "radix": "hex"
+        },
+        "output": "&#x48;&#x69;"
+      }
+    ]
+  },
+  {
+    "id": "uesc",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "\\uXXXX escapes",
+    "description": "Each byte as a \\u00NN escape (JavaScript, JSON, Java, C#, Python string literals).",
+    "story": "Here the strings appear as \\uXXXX escapes inside a string literal.",
+    "refs": [],
+    "params": [
+      {
+        "name": "case",
+        "type": "enum",
+        "description": "Hex digit case",
+        "values": [
+          "lower",
+          "upper"
+        ],
+        "default": "lower"
+      }
+    ],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "\\u0048\\u0069"
+      },
+      {
+        "input": "ÿ",
+        "params": {
+          "case": "upper"
+        },
+        "output": "\\u00FF"
+      }
+    ]
+  },
+  {
+    "id": "base64x",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "explicit base64 (3 offsets)",
+    "description": "Base64 written out as text: one pattern per alignment, trimmed to the characters the value fully determines. The portable, inspectable form of the native base64 modifier (prefer the modifier in rules).",
+    "story": "Here the strings appear base64-encoded at any alignment.",
+    "refs": [],
+    "params": [
+      {
+        "name": "mode",
+        "type": "enum",
+        "description": "offsets: one pattern per alignment (3), trimmed to the characters the value fully determines, for a value embedded in a larger encoded blob. whole: the exact encoding of the value alone, with padding.",
+        "values": [
+          "offsets",
+          "whole"
+        ],
+        "default": "offsets"
+      },
+      {
+        "name": "alphabet",
+        "type": "string",
+        "description": "Custom 64-character alphabet (default: standard)"
+      }
+    ],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "VmlydHVhbEFsbG9j"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "mode": "whole"
+        },
+        "output": "SGk="
+      }
+    ]
+  },
+  {
+    "id": "base32",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "base32 (RFC 4648)",
+    "description": "RFC 4648 base32. offsets: one pattern per alignment (5), trimmed to the characters the value fully determines. whole: the padded encoding of the value alone.",
+    "story": "Here the strings appear base32-encoded.",
+    "refs": [],
+    "params": [
+      {
+        "name": "mode",
+        "type": "enum",
+        "description": "offsets: one pattern per alignment (5), trimmed to the characters the value fully determines, for a value embedded in a larger encoded blob. whole: the exact encoding of the value alone, with padding.",
+        "values": [
+          "offsets",
+          "whole"
+        ],
+        "default": "offsets"
+      }
+    ],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "KZUXE5DVMFWEC3DMN5R"
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "mode": "whole"
+        },
+        "output": "JBUQ===="
+      }
+    ]
+  },
+  {
+    "id": "ascii85",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "ascii85 / base85",
+    "description": "Adobe/btoa ascii85 (`!`–`u`, `z` for a zero group), without <~ ~> delimiters. offsets: one pattern per alignment (4), whole 4-byte groups only. whole: the value alone, short last group included.",
+    "story": "Here the strings appear ascii85 (base85) encoded.",
+    "refs": [],
+    "params": [
+      {
+        "name": "mode",
+        "type": "enum",
+        "description": "offsets: one pattern per alignment (4), trimmed to the characters the value fully determines, for a value embedded in a larger encoded blob. whole: the exact encoding of the value alone, with padding.",
+        "values": [
+          "offsets",
+          "whole"
+        ],
+        "default": "offsets"
+      }
+    ],
+    "examples": [
+      {
+        "input": "VirtualAlloc",
+        "output": "<bZSrF^])PCi\"$\""
+      },
+      {
+        "input": "Hi",
+        "params": {
+          "mode": "whole"
+        },
+        "output": "88/"
+      },
+      {
+        "input": "\u0000\u0000\u0000\u0000ab",
+        "params": {
+          "mode": "whole"
+        },
+        "output": "z@:B"
+      }
+    ]
+  },
+  {
+    "id": "base58",
+    "kind": "bytes",
+    "tier": 2,
+    "family": "encoding",
+    "label": "base58 (Bitcoin alphabet)",
+    "description": "Base58 with the Bitcoin alphabet. It is a big-number encoding, not positional, so it only matches when the value is the whole encoded blob.",
+    "story": "Here the strings appear base58-encoded.",
+    "refs": [],
+    "params": [],
+    "examples": [
+      {
+        "input": "Hi",
+        "output": "6Wc"
+      },
+      {
+        "input": "hello world",
+        "output": "StV1DL6CwTryKyV"
+      },
+      {
+        "input": "\u0000\u0000Hi",
+        "output": "116Wc"
+      }
+    ]
+  }
+]
