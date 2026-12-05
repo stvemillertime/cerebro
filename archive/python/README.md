@@ -2,8 +2,8 @@
 
 The original Cerebro scripts and sample rules from 2022, with the bug fixes listed below.
 **Not maintained.** The Go tool at the top of this repository takes their place. The files
-were moved here from `legacy/`, and the wordlists they read are now in `lists/`, so the
-commands at the end of this file need those paths adjusted.
+were moved here from `legacy/`, and the wordlists they read are now in `lists/`; the
+commands at the end of this file use the new paths and run from the repository root.
 
 Bug fixes applied when the TypeScript version (now in `archive/typescript/`) was built:
 

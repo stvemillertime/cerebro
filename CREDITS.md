@@ -20,7 +20,7 @@ command-line tool (`yr`).
 
 | What | Source | Where in Cerebro |
 |---|---|---|
-| Original Cerebro scripts, mutation methodology, "Hunting with weak signals" | Stairwell — https://stairwell.com/news/hunting-with-weak-signals/, https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations | `archive/python/`; the rearrangement and substitution mutations; the `reference` meta of every rule |
+| Original Cerebro scripts, mutation methodology, "Hunting with weak signals" | Stairwell — https://stairwell.com/news/hunting-with-weak-signals/, https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations | `archive/python/`; the rearrangement and substitution mutations, whose rules cite it |
 | FLIPFLOP 2-byte swap | APT29 FLIPFLOP, via Stairwell | `flipflop` |
 | FALLCHILL encoding | Lazarus FALLCHILL — https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf | `fallchill` |
 | frenchstack (stack-string hex patterns: byte, dword and register stores, push/pop, call over string) | @notareverser — https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca | `archive/python/`, `archive/html/`; `stack_x86` / `stack_x64` forms `store`, `load`, `mixed`, `callover` in `internal/arch` |
