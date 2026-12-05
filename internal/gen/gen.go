@@ -74,6 +74,7 @@ type Pattern struct {
 	Kind     string     `json:"kind"`
 	Arch     string     `json:"arch,omitempty"`
 	Align    string     `json:"align"`
+	Limit    string     `json:"limit,omitempty"` // where the pattern can match, when narrower than align says
 	Rendered string     `json:"rendered"`
 	Noise    Noise      `json:"noise"`
 	Sources  []Source   `json:"sources"`
@@ -231,7 +232,7 @@ func Generate(o Options) *Result {
 					continue
 				}
 				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
-					Kind: out.Pattern.Kind, Arch: pl.Arch, Align: align(pl), Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
+					Kind: out.Pattern.Kind, Arch: pl.Arch, Align: align(pl), Limit: out.Limit, Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
 					IR: out.Pattern, Samples: out.Samples}
 				b.seen[key] = p
 				b.rule.Patterns = append(b.rule.Patterns, p)

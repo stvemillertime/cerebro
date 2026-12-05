@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -76,6 +77,10 @@ func TestCipherPublishedVectors(t *testing.T) {
 		{"FIPS 81 ECB example", "des(key=hex:0123456789abcdef,pad=none)", "4e6f772069732074", "3fa40e8a984d4815"},
 		{"Schneier Blowfish vectors", "blowfish(key=hex:" + zero8 + ",pad=none)", zero8, "4ef997456198dd78"},
 		{"Schneier Blowfish vectors", "blowfish(key=hex:0123456789abcdef,pad=none)", "1111111111111111", "61f9c3802281b096"},
+		{"Eric Young's Blowfish set_key vectors, 1-byte key", "blowfish(key=hex:f0,pad=none)", "fedcba9876543210", "f9ad597c49db005e"},
+		{"the same, 3-byte key", "blowfish(key=hex:f0e1d2,pad=none)", "fedcba9876543210", "e9c2b70a1bc65cf3"},
+		{"the same, 8-byte key", "blowfish(key=hex:f0e1d2c3b4a59687,pad=none)", "fedcba9876543210", "e87a244e2cc85e82"},
+		{"the same, 24-byte key", "blowfish(key=hex:f0e1d2c3b4a5968778695a4b3c2d1e0f0011223344556677,pad=none)", "fedcba9876543210", "05044b62fa52d080"},
 		{"TEA, zero key and block, big-endian words", "tea(key=hex:" + zero16 + ",pad=none,endian=big)", zero8, "41ea3a0a94baa940"},
 		{"the same as little-endian words", "tea(key=hex:" + zero16 + ",pad=none)", zero8, "0a3aea4140a9ba94"},
 		{"XTEA, zero key and block, big-endian words", "xtea(key=hex:" + zero16 + ",pad=none,endian=big)", zero8, "dee9d4d8f7131ed9"},
@@ -150,6 +155,9 @@ func TestCiphersAgainstOpenSSL(t *testing.T) {
 			sep := ","
 			if strings.HasSuffix(ci.step, "(") {
 				sep = ""
+			}
+			if ci.bs == 0 && len(in) < 4 {
+				continue // stream ciphers skip strings this short
 			}
 			if ci.bs == 0 { // stream
 				want, _ := openssl(t, in, args...)
@@ -309,6 +317,8 @@ func TestCipherKeySets(t *testing.T) {
 		"aes(pad=none)": 3, "aes(pad=none,bits=128)": 1, "aes(keys=ff,pad=none)": 3,
 		"aes(keys=seq,pad=none,bits=256)": 4, "aes(keys=ascii,pad=none,bits=192)": 5,
 		"rc4": 1, "rc4(keys=default)": 11, "chacha20(keys=default)": 11, "xxtea(keys=default)": 11,
+		"des3": 1, "des3(keys=default,pad=none)": 16, // null, ff and four keys that repeat every 16 bytes are the same Triple DES key at 16 and 24 bytes
+		"chacha20(keys=all)":   11,
 		"aes(secret,pad=none)": 1,
 	} {
 		if got := count(step); got != want {
@@ -341,7 +351,8 @@ func TestCipherKeySets(t *testing.T) {
 	for _, bad := range []string{
 		"aes(key=hex:" + strings.Repeat("00", 33) + ")", "des(key=123456789)", "chacha20(key=hex:" + strings.Repeat("00", 33) + ")",
 		"aes(key=x,keys=null)", "aes(keys=nope)", "aes(keys=file)", "aes(mode=cbc,offset=1)", "aes(mode=cbc,offset=0-3)", "aes(offset=16)", "des(offset=8)",
-		"aes(key=hex:zz)", "rc4(drop=-1)", "aes(bits=512)",
+		"aes(key=hex:zz)", "rc4(drop=-1)", "aes(bits=512)", "aes(key=)", `aes(key="")`, "aes(key=secret,bits=256)",
+		"chacha20(key=0123456789abcdef)", "salsa20(key=0123456789abcdef)", "salsa20(keys=common)",
 	} {
 		if _, err := Resolve(bad); err == nil {
 			t.Errorf("%s resolved, want an error", bad)
@@ -388,7 +399,7 @@ func TestKeysFile(t *testing.T) {
 func TestCipherKeyTags(t *testing.T) {
 	seen := map[string]bool{}
 	for _, c := range transform.CommonKeys {
-		if seen[c.Tag] || !identRe.MatchString(strings.ReplaceAll(c.Tag, "_", "")) && len(c.Tag) > 12 {
+		if seen[c.Tag] || !regexp.MustCompile(`^[a-z][a-z0-9]{1,11}$`).MatchString(c.Tag) {
 			t.Errorf("common key tag %q is repeated or not an identifier", c.Tag)
 		}
 		seen[c.Tag] = true
@@ -430,5 +441,66 @@ func TestCryptoSet(t *testing.T) {
 	t.Logf("set crypto: %d pipelines, %d patterns for one 12-byte input before dedupe", len(ps), total)
 	if total > 1500 {
 		t.Errorf("set crypto gives %d patterns for one input: over the default budget once the string is long", total)
+	}
+}
+
+// Every cipher pattern says where it can match, and the text is true to the form.
+func TestCipherPatternLimits(t *testing.T) {
+	limits := func(step, in string) map[string]string {
+		pl, err := Resolve(step)
+		if err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+		outs, _ := pl.Run([]byte(in))
+		m := map[string]string{}
+		for _, o := range outs {
+			m[strings.TrimPrefix(strings.TrimPrefix(o.Variant, "null"), "_")] = o.Limit // the key tag is not the point here
+		}
+		return m
+	}
+	long := "VirtualAllocExNumaKernel32" // 26 bytes
+	for _, tc := range []struct{ step, in, variant, want string }{
+		{"aes(bits=128)", long, "blk", "only on a 16-byte block boundary of the plaintext"},
+		{"aes(bits=128)", "kernel32.dll", "pkcs7", "only on a 16-byte block boundary of the plaintext, and only as the end of the plaintext with PKCS#7 padding"},
+		{"aes(bits=128)", "kernel32.dll", "zero", "only on a 16-byte block boundary of the plaintext, and only when zero bytes follow it to the end of the block"},
+		{"aes(bits=128,mode=cbc)", long, "blk", "only at the very start of the plaintext, with a zero IV"},
+		{"des(mode=cbc,pad=nul)", long, "", "only at the very start of the plaintext, with a zero IV, and only when a zero byte and zeros to the end of the block follow it"},
+		{"des(offset=3)", long, "blk", "only at position 3 of a 8-byte block; its first 5 bytes are not matched"},
+		{"rc4", long, "", "only at the start of the encrypted data"},
+		{"rc4(offset=5)", long, "", "only at position 5 of the encrypted data"},
+		{"rc4(drop=768,offset=5)", long, "", "only at position 773 of the encrypted data"},
+		{"chacha20(counter=1)", long, "", "only at position 64 of the encrypted data"},
+		{"xxtea", long, "", "only as the entire plaintext"},
+		{"aes(bits=128) | base64", long, "blk", "only on a 16-byte block boundary of the plaintext"}, // a later step keeps it
+	} {
+		if got := limits(tc.step, tc.in)[tc.variant]; got != tc.want {
+			t.Errorf("%s on %q, variant %q: limit %q, want %q", tc.step, tc.in, tc.variant, got, tc.want)
+		}
+	}
+	// With pad=auto a position that leaves no whole block gets no pattern: the padded forms
+	// would claim a match the offset cannot give. 26 bytes leave a whole AES block at offsets 0 and 6-15.
+	m := limits("aes(bits=128,offset=0-15)", long)
+	if len(m) != 11 {
+		t.Errorf("aes offsets over a 26-byte string: %d patterns, want 11: %v", len(m), m)
+	}
+	for name := range m {
+		if !strings.HasSuffix(name, "_blk") {
+			t.Errorf("aes offsets: unexpected padded form %s", name)
+		}
+	}
+	// Stream ciphers skip strings too short to be worth a pattern.
+	pl, _ := Resolve("rc4")
+	if outs, ds := pl.Run([]byte("ab")); len(outs) != 0 || len(ds) != 1 || ds[0].Severity != "info" {
+		t.Errorf("rc4 on a 2-byte string: %d patterns, %+v", len(outs), ds)
+	}
+}
+
+func TestKeysFileOddities(t *testing.T) {
+	keys, err := transform.ReadKeys(strings.NewReader("\ufeffpassword\nsecret \n"))
+	if err != nil || len(keys) != 2 || string(keys[0].Bytes) != "password" || string(keys[1].Bytes) != "secret " {
+		t.Errorf("byte-order mark or trailing space mishandled: %v %q", err, keys)
+	}
+	if _, err := transform.ReadKeys(strings.NewReader(strings.Repeat("x", 2<<20))); err == nil || !strings.Contains(err.Error(), "one key per line") {
+		t.Errorf("over-long line: %v", err)
 	}
 }

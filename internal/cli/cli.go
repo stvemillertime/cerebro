@@ -57,7 +57,8 @@ What to generate:
   -t PIPELINES     comma-separated pipelines, e.g. -t 'reverse,flipflop|wide,add(1-8)|xor'
                    steps are joined with |; byte steps first, YARA-X modifiers last
   --keys-file FILE keys for the cipher mutations, one per line: text, or hex digits after hex:
-                   (# starts a comment line); every cipher tries them next to its key set
+                   (# starts a comment line; spaces are part of a key); every cipher step
+                   tries them next to its key set, except a step given its own key=
   --arch LIST      keep stack-string patterns only for these architectures, e.g. x64,arm64
                    (default: all; see: cerebro list)
 
@@ -192,6 +193,7 @@ type genFlags struct {
 
 func (e env) parseGen(args []string) (*genFlags, error) {
 	g := &genFlags{}
+	transform.SetFileKeys(nil) // the keys of an earlier run in this process
 	fl := flag.NewFlagSet("cerebro gen", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	fl.Var(&g.strs, "s", "")
@@ -270,7 +272,6 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		}
 		g.o.Archs = ids
 	}
-	transform.SetFileKeys(nil)
 	if g.keysFile != "" {
 		fh, err := os.Open(g.keysFile)
 		if err != nil {
@@ -731,9 +732,10 @@ func (e env) list(args []string) int {
 	for _, k := range transform.KeySets {
 		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
 	}
-	fmt.Fprintln(e.stdout, "  The common set:")
+	fmt.Fprintln(e.stdout, "  In a pattern identifier a key is named by its tag (null, seq0, hexlc, …), then the key size in bits if the cipher has several.")
+	fmt.Fprintln(e.stdout, "  The common set, by tag:")
 	for _, k := range transform.CommonKeys {
-		fmt.Fprintf(e.stdout, "    %-34s %s\n", k.Key, k.Source)
+		fmt.Fprintf(e.stdout, "    %-11s %-34s %s\n", k.Tag, k.Key, k.Source)
 	}
 	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")

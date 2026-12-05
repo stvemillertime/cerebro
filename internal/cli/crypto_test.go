@@ -12,7 +12,7 @@ import (
 )
 
 func TestCryptoListDescribe(t *testing.T) {
-	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY SETS") || !strings.Contains(out, "YELLOW SUBMARINE") || !strings.Contains(out, "crypto") {
+	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY SETS") || !strings.Contains(out, "yellowsub   YELLOW SUBMARINE") || !strings.Contains(out, "seq0: 00 01 02") || !strings.Contains(out, "crypto") {
 		t.Errorf("list does not show the key sets, the common keys and the crypto set")
 	}
 	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"keySets"`) || !strings.Contains(out, `"commonKeys"`) {
@@ -29,7 +29,7 @@ func TestCryptoListDescribe(t *testing.T) {
 	}
 	// The limit is also on every pattern of the rule file.
 	_, out, _ := run("", "gen", "-s", "kernel32.dll", "-t", "aes,rc4", "--validate", "none", "-q")
-	if !strings.Contains(out, "(only on a cipher block boundary)") || !strings.Contains(out, "(only at the start of the encoded data)") {
+	if !strings.Contains(out, "(only on a 16-byte block boundary of the plaintext, and only as the end of the plaintext with PKCS#7 padding)") || !strings.Contains(out, "(only at the start of the encrypted data)") {
 		t.Errorf("rule comments do not state the limits:\n%s", out)
 	}
 	// One input stays inside the default budget.

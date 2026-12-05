@@ -29,9 +29,9 @@ type KeySet struct {
 var KeySets = []KeySet{
 	{"null", "Every key byte zero."},
 	{"ff", "Every key byte 0xff."},
-	{"seq", "Counting sequences: 00 01 02 …, 01 02 03 …, 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10, and 00 11 22 … ff."},
-	{"ascii", "Typed-in text keys: 0123456789abcdef, 0123456789ABCDEF, 1234567890…, 0123456789…, abcdefgh…, each repeated or cut to the key size."},
-	{"common", "A short list of very common passwords, placeholder words, and example keys from widely copied documentation (see `cerebro list`)."},
+	{"seq", "Counting sequences. seq0: 00 01 02 …; seq1: 01 02 03 …; nib: 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10; rep: 00 11 22 … ff."},
+	{"ascii", "Typed-in text keys, each repeated or cut to the key size. hexlc: 0123456789abcdef; hexuc: 0123456789ABCDEF; dig1: 1234567890…; dig0: 0123456789…; alpha: abcdefgh…"},
+	{"common", "A short list of very common passwords, placeholder words, and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size."},
 	{"default", "null, ff, seq and ascii together."},
 	{"all", "default and common together."},
 	{"file", "Only the keys read from --keys-file."},
@@ -126,12 +126,17 @@ var fileKeys []Key
 func SetFileKeys(keys []Key) { fileKeys = keys }
 
 // ReadKeys reads a keys file: one key per line, as text or as hex digits after hex:.
-// Blank lines and lines that start with # are skipped. Tags are f<line number>.
+// Blank lines and lines that start with # are skipped; spaces inside or at the end of a
+// text key are part of the key. Tags are f<line number>.
 func ReadKeys(r io.Reader) ([]Key, error) {
 	var out []Key
 	sc := bufio.NewScanner(r)
+	sc.Buffer(nil, 1<<20)
 	for n := 1; sc.Scan(); n++ {
 		line := strings.TrimRight(sc.Text(), "\r")
+		if n == 1 {
+			line = strings.TrimPrefix(line, "\ufeff") // a byte-order mark, as Windows editors write
+		}
 		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -141,7 +146,9 @@ func ReadKeys(r io.Reader) ([]Key, error) {
 		}
 		out = append(out, Key{fmt.Sprintf("f%d", n), b})
 	}
-	if err := sc.Err(); err != nil {
+	if err := sc.Err(); err == bufio.ErrTooLong {
+		return nil, fmt.Errorf("a line is longer than 1 MB: a keys file has one key per line")
+	} else if err != nil {
 		return nil, err
 	}
 	if len(out) == 0 {
@@ -152,9 +159,11 @@ func ReadKeys(r io.Reader) ([]Key, error) {
 
 // keySizes says what key lengths a cipher takes.
 type keySizes struct {
-	fixed    []int // the allowed lengths, ascending; nil when any length from min to max will do
-	min, max int   // for a cipher with a key of any length
-	nominal  int   // the length of the generated keys for such a cipher
+	fixed    []int                   // the allowed lengths, ascending; nil when any length from min to max will do
+	min, max int                     // for a cipher with a key of any length
+	nominal  int                     // the length of the generated keys for such a cipher
+	exact    bool                    // a shorter key is not padded: the cipher treats short keys differently, in a way not covered here
+	canon    func(key []byte) []byte // the key as the cipher uses it, when two different keys can be the same key
 }
 
 func (ks keySizes) String() string {
@@ -175,7 +184,7 @@ func (ks keySizes) fit(b []byte) (key []byte, ok bool) {
 		return b, len(b) >= ks.min && len(b) <= ks.max
 	}
 	for _, n := range ks.fixed {
-		if len(b) <= n {
+		if len(b) == n || (len(b) < n && !ks.exact) {
 			return append(append(make([]byte, 0, n), b...), make([]byte, n-len(b))...), true
 		}
 	}
@@ -183,14 +192,15 @@ func (ks keySizes) fit(b []byte) (key []byte, ok bool) {
 }
 
 var keyParams = []ParamSpec{
-	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes"},
-	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set",
+	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does"},
+	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several",
 		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "file"}},
 }
 
 // resolveKeys lists the keys a cipher step tries, each fitted to the cipher.
 func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
-	if s := p.Str("key"); s != "" {
+	if _, given := p["key"]; given {
+		s := p.Str("key")
 		if p.Str("keys") != "" {
 			return nil, fmt.Errorf("give either key or keys, not both")
 		}
@@ -228,8 +238,12 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 	var out []Key
 	seen := map[string]bool{}
 	add := func(tag string, b []byte) {
-		if !seen[string(b)] {
-			seen[string(b)] = true
+		id := b
+		if ks.canon != nil {
+			id = ks.canon(b)
+		}
+		if !seen[string(id)] {
+			seen[string(id)] = true
 			out = append(out, Key{tag, b})
 		}
 	}
@@ -250,7 +264,7 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 			for _, k := range generated(name, n) {
 				tag := k.Tag
 				if len(sizes) > 1 {
-					tag += fmt.Sprint(n * 8)
+					tag += fmt.Sprintf("_%d", n*8)
 				}
 				add(tag, k.Bytes)
 			}
@@ -262,7 +276,7 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("no key in the keys file fits: %s takes %s", cipherID, ks)
+		return nil, fmt.Errorf("no key of the set %s fits: %s takes keys of %s", set, cipherID, ks)
 	}
 	return out, nil
 }

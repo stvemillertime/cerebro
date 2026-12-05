@@ -14,6 +14,7 @@ import (
 type Output struct {
 	Pattern     ir.Pattern
 	Variant     string
+	Limit       string // where the pattern can match, when a step said so for this output
 	Samples     [][]byte
 	Diagnostics []diag.Diagnostic
 }
@@ -21,6 +22,7 @@ type Output struct {
 type item struct {
 	bytes    []byte
 	variants []string
+	limit    string
 }
 
 func join(vs []string, v string) []string {
@@ -55,7 +57,11 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 					return fail(diag.Error, st, err)
 				}
 				for _, v := range vs {
-					next = append(next, item{v.Bytes, join(c.variants, v.Name)})
+					limit := c.limit
+					if v.Limit != "" {
+						limit = v.Limit
+					}
+					next = append(next, item{v.Bytes, join(c.variants, v.Name), limit})
 				}
 			}
 			cur = next
@@ -99,7 +105,7 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 			continue
 		}
 		p := ir.Pattern{Kind: ir.Text, Value: c.bytes, Mods: pl.Mods}
-		outs = append(outs, Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Diagnostics: checkValue(p)})
+		outs = append(outs, Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Limit: c.limit, Diagnostics: checkValue(p)})
 	}
 	return outs, ds
 }
