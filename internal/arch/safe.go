@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // YARA-X 1.25 does not find every match of a hex pattern that has both an alternation and

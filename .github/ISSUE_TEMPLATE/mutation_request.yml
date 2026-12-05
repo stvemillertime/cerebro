@@ -1,0 +1,23 @@
+name: New mutation, alphabet, key or architecture
+description: Ask for a form of string hiding that Cerebro does not yet generate
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What it is
+      description: The encoding, cipher, stack-string form, alphabet, default key or processor, and how a string looks after it. An input and its output bytes help most.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: A public write-up, specification or reference implementation. Every mutation in Cerebro credits its source, so one is needed before it can be added.
+    validations:
+      required: true
+  - type: textarea
+    id: modifier
+    attributes:
+      label: Can a YARA-X modifier already do it?
+      description: Cerebro does not write patterns for what `xor`, `nocase`, `wide` or `base64` already cover. If an existing pipeline (`cerebro list`) produces it, say which and what is missing.

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/arch"
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
-	"github.com/stvemillertime/Cerebro-NG/internal/sets"
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
-	"github.com/stvemillertime/Cerebro-NG/internal/validate"
+	"github.com/stvemillertime/cerebro/internal/arch"
+	"github.com/stvemillertime/cerebro/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/sets"
+	"github.com/stvemillertime/cerebro/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/validate"
 )
 
 func run(stdin string, args ...string) (code int, out, errOut string) {
@@ -35,6 +35,10 @@ type report struct {
 	Patterns    []struct{ ID, Rule, Input, Pipeline, Rendered, Align string }
 	Diagnostics []struct{ Severity, Code, Message, Origin, Rule, Pattern string }
 	Yar         string
+	Files       []struct {
+		Atoms int
+		Rules []string
+	}
 }
 
 func parse(t *testing.T, out string) report {
@@ -79,7 +83,7 @@ func TestStdinAndJSON(t *testing.T) {
 	}
 	code, out, _ = run("VirtualAlloc\n", "gen", "-t", "reverse", "--format", "jsonl", "--validate", "none")
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if code != 0 || len(lines) != 3 || !strings.Contains(lines[0], `"type":"rule"`) || !strings.Contains(lines[2], `"type":"summary"`) {
+	if code != 0 || len(lines) != 4 || !strings.Contains(lines[0], `"type":"rule"`) || !strings.Contains(lines[2], `"type":"file"`) || !strings.Contains(lines[3], `"type":"summary"`) {
 		t.Errorf("jsonl: exit %d\n%s", code, out)
 	}
 }
@@ -142,7 +146,7 @@ func TestListDescribeEstimate(t *testing.T) {
 	if code, out, _ := run("", "list"); code != 0 || !strings.Contains(out, "flipflop") || !strings.Contains(out, "windows_pipe_functions") {
 		t.Errorf("list: %d", code)
 	}
-	if code, out, _ := run("", "describe", "base58"); code != 0 || !strings.Contains(out, "Limit: matches only when") {
+	if code, out, _ := run("", "describe", "base58"); code != 0 || !strings.Contains(out, "Limit: Matches only when") {
 		t.Errorf("describe base58: %d\n%s", code, out)
 	}
 	if code, out, _ := run("", "describe", "default", "--json"); code != 0 || !strings.Contains(out, `"pipelines"`) {
@@ -217,7 +221,11 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		t.Fatalf("exit %d, validation %+v", code, r.Validation)
 	}
 	st := r.Validation.SelfTest
-	t.Logf("%d rules, %d patterns, %d planted samples, %d passed", len(r.Rules), len(r.Patterns), st.Samples, st.Passed)
+	atoms := 0
+	for _, f := range r.Files {
+		atoms += f.Atoms
+	}
+	t.Logf("%d rules, %d patterns, about %d atoms in %d file(s), %d planted samples, %d passed", len(r.Rules), len(r.Patterns), atoms, len(r.Files), st.Samples, st.Passed)
 	if len(r.Patterns) < 2500 || st.Samples < 4000 {
 		t.Errorf("suspiciously small run: %d patterns, %d samples", len(r.Patterns), st.Samples)
 	}

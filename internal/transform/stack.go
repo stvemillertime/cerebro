@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/arch"
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/arch"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // Stack strings: code that builds the string on the stack from immediate values, so the

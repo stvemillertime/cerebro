@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/diag"
 )
 
 func inputs(vals ...string) []Input {

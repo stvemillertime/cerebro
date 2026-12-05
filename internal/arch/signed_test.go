@@ -4,7 +4,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // Compilers disagree on how to load a narrow constant with its top bit set: clang

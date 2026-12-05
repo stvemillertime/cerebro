@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // Alphabet is a named base64 alphabet: the 64 characters that stand for the values 0-63.

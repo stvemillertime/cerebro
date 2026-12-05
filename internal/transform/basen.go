@@ -3,7 +3,7 @@ package transform
 import (
 	"fmt"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // bitChars encodes characters [from, to) of data viewed as a bit stream of `bits`-bit groups.

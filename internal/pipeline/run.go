@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/diag"
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/transform"
 )
 
 // Output is one pattern a pipeline produced for one input.

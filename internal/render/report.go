@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/diag"
-	"github.com/stvemillertime/Cerebro-NG/internal/gen"
-	"github.com/stvemillertime/Cerebro-NG/internal/validate"
+	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/gen"
+	"github.com/stvemillertime/cerebro/internal/validate"
 )
 
 // Report is the JSON document `--format json` prints.
@@ -17,7 +17,17 @@ type Report struct {
 	Rules       []ruleJSON        `json:"rules"`
 	Patterns    []*gen.Pattern    `json:"patterns"`
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
-	Yar         string            `json:"yar"`
+	Yar         string            `json:"yar"`   // the rules; empty when they are divided into several files
+	Files       []File            `json:"files"` // the rules as the files YARA-X can compile; normally one
+}
+
+// File is one output file: rules that fit in a single YARA-X compilation.
+type File struct {
+	Index int      `json:"index"`
+	Path  string   `json:"path,omitempty"` // where it was written, when the rules were divided on disk
+	Rules []string `json:"rules"`
+	Atoms int      `json:"atoms"` // estimate
+	Yar   string   `json:"yar"`
 }
 
 type ruleJSON struct {
@@ -41,9 +51,12 @@ func metaJSON(r *gen.Rule) map[string]any {
 }
 
 // NewReport assembles the report.
-func NewReport(res *gen.Result, v validate.Report, yar string, exit int) Report {
+func NewReport(res *gen.Result, v validate.Report, yar string, files []File, exit int) Report {
 	rep := Report{Version: gen.Version, ExitCode: exit, Validation: v, Patterns: res.Patterns, Diagnostics: res.Diagnostics, Yar: yar,
-		Rules: []ruleJSON{}}
+		Files: files, Rules: []ruleJSON{}}
+	if rep.Files == nil {
+		rep.Files = []File{}
+	}
 	for _, r := range res.Rules {
 		rep.Rules = append(rep.Rules, ruleJSON{r, metaJSON(r)})
 	}
@@ -92,6 +105,11 @@ func (r Report) JSONL(w io.Writer) error {
 	}
 	for _, x := range r.Diagnostics {
 		if err := line("diagnostic", x); err != nil {
+			return err
+		}
+	}
+	for _, x := range r.Files {
+		if err := line("file", x); err != nil {
 			return err
 		}
 	}

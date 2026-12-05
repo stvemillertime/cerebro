@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/sets"
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/sets"
+	"github.com/stvemillertime/cerebro/internal/transform"
 )
 
 func unhex(t *testing.T, s string) []byte {

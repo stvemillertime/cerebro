@@ -1,0 +1,59 @@
+# Release build for Cerebro. Run by .github/workflows/release.yml when a v* tag is pushed.
+# Local dry run: goreleaser release --snapshot --clean
+version: 2
+
+project_name: cerebro
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: cerebro
+    main: ./cmd/cerebro
+    binary: cerebro
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/stvemillertime/cerebro/internal/gen.Version={{ .Version }}
+      - -X github.com/stvemillertime/cerebro/internal/gen.Commit={{ .FullCommit }}
+      - -X github.com/stvemillertime/cerebro/internal/gen.Date={{ .CommitDate }}
+    # The commit time, not the build time, so that the same tag always builds the same bytes.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: cerebro
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CREDITS.md
+      - docs/transforms.md
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "review fixes"
+
+release:
+  draft: true # published by hand after the notes and binaries are checked
+  prerelease: auto

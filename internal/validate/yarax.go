@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/diag"
 )
 
 // InstallURL is where to get the YARA-X command-line tool.

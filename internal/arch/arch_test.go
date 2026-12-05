@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 func must(t *testing.T, id string) *Arch {

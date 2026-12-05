@@ -1,0 +1,64 @@
+# Build the release binaries and a draft GitHub release when a version tag is pushed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the release and upload its files
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  YARA_X_VERSION: "1.25.0"
+  # sha256 of yara-x-v1.25.0-x86_64-unknown-linux-gnu.tar.gz; change it with the version.
+  YARA_X_SHA256: "d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8"
+  CEREBRO_REQUIRE_YARA_X: "1"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # GoReleaser reads the tags and the history for the changelog
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      - name: The tag must be on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Install YARA-X (yr)
+        run: |
+          url="https://github.com/VirusTotal/yara-x/releases/download/v${YARA_X_VERSION}/yara-x-v${YARA_X_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "$RUNNER_TEMP/yara-x"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/yara-x.tar.gz" "$url"
+          echo "${YARA_X_SHA256}  $RUNNER_TEMP/yara-x.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/yara-x.tar.gz" -C "$RUNNER_TEMP/yara-x"
+          yr="$(find "$RUNNER_TEMP/yara-x" -type f -name yr | head -n 1)"
+          test -n "$yr"
+          chmod +x "$yr"
+          dirname "$yr" >> "$GITHUB_PATH"
+          "$yr" --version
+
+      # A release is never built from code that fails its tests.
+      - name: go vet and go test
+        run: |
+          go vet ./...
+          go test -timeout 30m ./...
+
+      - uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

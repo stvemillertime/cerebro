@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/arch"
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/arch"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // SkipError is returned by Apply or Emit when an input can't take the transform, usually

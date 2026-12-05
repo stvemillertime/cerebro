@@ -16,6 +16,8 @@ concurrency:
 
 env:
   YARA_X_VERSION: "1.25.0"
+  # sha256 of yara-x-v1.25.0-x86_64-unknown-linux-gnu.tar.gz; change it with the version.
+  YARA_X_SHA256: "d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8"
   # The YARA-X tests skip themselves when yr is missing; here that must be a failure.
   CEREBRO_REQUIRE_YARA_X: "1"
 
@@ -24,9 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
 
@@ -40,7 +42,9 @@ jobs:
         run: |
           url="https://github.com/VirusTotal/yara-x/releases/download/v${YARA_X_VERSION}/yara-x-v${YARA_X_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
           mkdir -p "$RUNNER_TEMP/yara-x"
-          curl --fail --silent --show-error --location --retry 3 "$url" | tar -xz -C "$RUNNER_TEMP/yara-x"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/yara-x.tar.gz" "$url"
+          echo "${YARA_X_SHA256}  $RUNNER_TEMP/yara-x.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/yara-x.tar.gz" -C "$RUNNER_TEMP/yara-x"
           yr="$(find "$RUNNER_TEMP/yara-x" -type f -name yr | head -n 1)"
           test -n "$yr"
           chmod +x "$yr"
@@ -60,6 +64,13 @@ jobs:
           printf 'kernel32.dll\n' | ./cerebro gen --set stack,tight --arch x64 --max-patterns 10000 --validate yara-x -o stack.yar
           yr check stack.yar
           ./cerebro gen -s kernel32.dll --set encodings,ciphers,crypto --validate yara-x --format json -q -o report.json
+          # More atoms than one YARA-X compilation takes: numbered files, each compiled.
+          ./cerebro gen -s kernel32.dll --set tight --arch sparc,sparc64 --max-patterns 0 --validate none -q -o big.yar
+          test ! -e big.yar
+          for f in big_0*.yar; do yr check "$f"; done
+          ./cerebro check --json default.yar > /dev/null
+          # The reference must be the one the tool prints.
+          ./cerebro docs | diff - docs/transforms.md
           # Over budget must stop with exit code 2, not truncate.
           status=0; ./cerebro gen -s cmd.exe --set tight -q -o /dev/null || status=$?
           test "$status" -eq 2

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/validate"
+	"github.com/stvemillertime/cerebro/internal/validate"
 )
 
 func TestCryptoListDescribe(t *testing.T) {

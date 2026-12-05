@@ -1,0 +1,35 @@
+name: Bug report
+description: Cerebro crashed, wrote a rule that does not compile, or a pattern does not match what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command, with its input strings. Add `--date 2026-01-01` so the output can be reproduced.
+      render: sh
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: What happened
+      description: The output and the summary line from standard error. `--format json` output is the most useful.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: For a pattern that should have matched, attach or describe the bytes it should have matched (never a live malware sample; a hex dump of the relevant bytes is enough).
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Versions
+      description: The output of `cerebro version`, and your operating system.
+      render: text
+    validations:
+      required: true

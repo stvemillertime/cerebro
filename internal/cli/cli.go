@@ -10,19 +10,20 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/arch"
-	"github.com/stvemillertime/Cerebro-NG/internal/diag"
-	"github.com/stvemillertime/Cerebro-NG/internal/gen"
-	"github.com/stvemillertime/Cerebro-NG/internal/pipeline"
-	"github.com/stvemillertime/Cerebro-NG/internal/render"
-	"github.com/stvemillertime/Cerebro-NG/internal/sets"
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
-	"github.com/stvemillertime/Cerebro-NG/internal/validate"
-	"github.com/stvemillertime/Cerebro-NG/lists"
+	"github.com/stvemillertime/cerebro/internal/arch"
+	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/gen"
+	"github.com/stvemillertime/cerebro/internal/pipeline"
+	"github.com/stvemillertime/cerebro/internal/render"
+	"github.com/stvemillertime/cerebro/internal/sets"
+	"github.com/stvemillertime/cerebro/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/validate"
+	"github.com/stvemillertime/cerebro/lists"
 )
 
 // Exit codes. These are part of the tool's contract.
@@ -40,10 +41,10 @@ writes rules for YARA-X, VirusTotal's implementation of YARA. Classic YARA is no
 
 Usage:
   cerebro gen       [inputs] [--set NAMES | -t PIPELINES] [options]   generate rules
-  cerebro estimate  [inputs] [--set NAMES | -t PIPELINES]             count patterns only
+  cerebro estimate  [inputs] [--set NAMES | -t PIPELINES] [--json]    count patterns only
   cerebro list      [--json]                                          mutations, sets, wordlists
   cerebro describe  ID [--json]                                       one mutation or set in detail
-  cerebro check     FILE...                                           compile rule files with YARA-X
+  cerebro check     [--json] FILE...                                  compile rule files with YARA-X
   cerebro version   [--json]
 
 Inputs (any mix; with none given, lines are read from standard input):
@@ -74,10 +75,14 @@ Rules:
   --author TEXT  --description TEXT  --date YYYY-MM-DD  --tag TAG  --meta KEY=VALUE
   --min-quality Q  drop patterns scored below weak|ok|good
   --max-patterns N stop with an error above N patterns (default 2000; 0 = no limit)
+  --max-atoms N    YARA-X compiles at most 16,777,215 atoms (the short literals it searches
+                   for) at once. Above an estimated N per file (default 8000000) the rules
+                   are divided: -o rules.yar writes rules_001.yar, rules_002.yar, …, to be
+                   compiled and scanned one file at a time; 0 = always one file
   --no-comments  --no-dedupe
 
 Output:
-  --format F       yar (default), json, jsonl
+  --format F       yar (default), json, jsonl; --json is short for --format json
   -o FILE          write there instead of standard output
   --validate V     auto (default: use YARA-X if installed), yara-x (require it), none
   --yara-x PATH    path to the YARA-X command-line tool (yr); or set CEREBRO_YARA_X
@@ -126,6 +131,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 		return e.list(args[1:])
 	case "describe":
 		return e.describe(args[1:])
+	case "docs": // prints docs/transforms.md; see CONTRIBUTING.md
+		fmt.Fprint(e.stdout, Reference())
+		return ExitOK
 	case "check":
 		return e.check(args[1:])
 	case "version", "--version", "-V":
@@ -205,6 +213,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.Var(&g.metas, "meta", "")
 	fl.StringVar(&g.set, "set", "", "")
 	fl.StringVar(&g.format, "format", "yar", "")
+	asJSON := fl.Bool("json", false, "")
 	fl.StringVar(&g.out, "o", "", "")
 	fl.StringVar(&g.validate, "validate", "auto", "")
 	fl.StringVar(&g.yaraX, "yara-x", "", "")
@@ -223,6 +232,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.StringVar(&g.o.Date, "date", "", "")
 	fl.StringVar(&g.o.MinQuality, "min-quality", "", "")
 	fl.IntVar(&g.o.MaxPatterns, "max-patterns", 2000, "")
+	fl.IntVar(&g.o.MaxAtoms, "max-atoms", DefaultMaxAtoms, "")
 	fl.BoolVar(&g.o.NoComments, "no-comments", false, "")
 	fl.BoolVar(&g.o.NoDedupe, "no-dedupe", false, "")
 	fl.StringVar(&g.archs, "arch", "", "")
@@ -241,6 +251,9 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 			}
 		}
 		return fmt.Errorf("--%s must be one of %s, got %q", name, strings.Join(allowed, ", "), v)
+	}
+	if *asJSON && g.format == "yar" { // the spelling list, describe and version use
+		g.format = "json"
 	}
 	if err := oneOf("format", g.format, "yar", "json", "jsonl"); err != nil {
 		return g, err
@@ -396,6 +409,18 @@ func sizeOK(s string) bool {
 	return true
 }
 
+// DefaultMaxAtoms is the estimated number of atoms above which the output is divided into
+// files. It sits well under YARA-X's limit (ir.MaxAtoms) because the estimate is a model
+// of the engine, and because compile time grows with the atom count.
+const DefaultMaxAtoms = 8_000_000
+
+// partPath names the i-th of several output files after the -o path: rules.yar gives
+// rules_001.yar.
+func partPath(out string, i int) string {
+	ext := filepath.Ext(out)
+	return fmt.Sprintf("%s_%03d%s", strings.TrimSuffix(out, ext), i+1, ext)
+}
+
 func (e env) gen(args []string, estimateOnly bool) int {
 	g, err := e.parseGen(args)
 	jsonOut := g.format == "json" || g.format == "jsonl"
@@ -406,7 +431,7 @@ func (e env) gen(args []string, estimateOnly bool) int {
 		}
 		d := diag.New(diag.Error, "usage/invalid", "%v", err)
 		if jsonOut {
-			e.emit(g, render.NewReport(&gen.Result{Diagnostics: []diag.Diagnostic{d}}, validate.Report{Status: "skipped", Reason: "nothing generated"}, "", ExitInvalid), "")
+			e.emit(g, render.NewReport(&gen.Result{Diagnostics: []diag.Diagnostic{d}}, validate.Report{Status: "skipped", Reason: "nothing generated"}, "", nil, ExitInvalid), nil)
 		} else {
 			fmt.Fprintf(e.stderr, "cerebro: %v\nRun `cerebro help` for usage.\n", err)
 		}
@@ -416,7 +441,28 @@ func (e env) gen(args []string, estimateOnly bool) int {
 		return e.estimate(g)
 	}
 	res := gen.Generate(g.o)
-	yar := render.Yara(res.Rules, render.Options{NoComments: g.o.NoComments})
+	var files []render.File
+	for i, f := range res.Files {
+		rf := render.File{Index: i + 1, Atoms: f.Atoms, Yar: render.Yara(f.Rules, render.Options{NoComments: g.o.NoComments})}
+		for _, r := range f.Rules {
+			rf.Rules = append(rf.Rules, r.Name)
+		}
+		if len(res.Files) > 1 && g.format == "yar" && g.out != "" {
+			rf.Path = partPath(g.out, i)
+		}
+		files = append(files, rf)
+	}
+	yar := ""
+	if len(files) == 1 {
+		yar = files[0].Yar
+	}
+	if len(files) > 1 {
+		d := diag.New(diag.Warning, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), so they are divided into %d files; compile and scan with each file on its own", totalAtoms(res), g.o.MaxAtoms, len(files))
+		if g.format == "yar" && g.out == "" {
+			d = diag.New(diag.Error, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), and need %d files: give -o FILE to have them written as numbered files, use --format json, or narrow the sets", totalAtoms(res), g.o.MaxAtoms, len(files))
+		}
+		res.Diagnostics = append(res.Diagnostics, d)
+	}
 	vr := validate.Report{Status: "skipped", Reason: "--validate none"}
 	over := false
 	for _, d := range res.Diagnostics {
@@ -424,11 +470,11 @@ func (e env) gen(args []string, estimateOnly bool) int {
 	}
 	switch {
 	case over:
-		vr.Reason, yar = "pattern budget exceeded", ""
+		vr.Reason, yar, files = "pattern budget exceeded", "", nil
 	case len(res.Rules) == 0:
 		vr.Reason = "nothing generated"
 	case g.validate != "none":
-		vr = e.validate(g, res, yar)
+		vr = e.validate(g, res, files)
 	}
 
 	code := ExitOK
@@ -459,7 +505,7 @@ func (e env) gen(args []string, estimateOnly bool) int {
 			}
 		}
 	}
-	if werr := e.emit(g, render.NewReport(res, vr, yar, code), yar); werr != nil {
+	if werr := e.emit(g, render.NewReport(res, vr, yar, files, code), files); werr != nil {
 		fmt.Fprintf(e.stderr, "cerebro: %v\n", werr)
 		return ExitInvalid
 	}
@@ -474,13 +520,26 @@ func (e env) gen(args []string, estimateOnly bool) int {
 				v += fmt.Sprintf(" · self-test %d/%d", vr.SelfTest.Passed, vr.SelfTest.Samples)
 			}
 		}
-		fmt.Fprintf(e.stderr, "cerebro: %d rule(s), %d pattern(s) · %s · %d error(s), %d warning(s) · exit %d\n",
-			len(res.Rules), len(res.Patterns), v, errs, warns, code)
+		n := ""
+		if len(files) > 1 {
+			n = fmt.Sprintf(" in %d files", len(files))
+		}
+		fmt.Fprintf(e.stderr, "cerebro: %d rule(s), %d pattern(s)%s · %s · %d error(s), %d warning(s) · exit %d\n",
+			len(res.Rules), len(res.Patterns), n, v, errs, warns, code)
 	}
 	return code
 }
 
-func (e env) validate(g *genFlags, res *gen.Result, yar string) validate.Report {
+func totalAtoms(res *gen.Result) int {
+	n := 0
+	for _, f := range res.Files {
+		n += f.Atoms
+	}
+	return n
+}
+
+// validate compiles each output file with YARA-X and scans its planted samples.
+func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validate.Report {
 	eng, err := validate.Find(g.yaraX)
 	if err != nil {
 		sev := diag.Info
@@ -491,40 +550,67 @@ func (e env) validate(g *genFlags, res *gen.Result, yar string) validate.Report 
 		return validate.Report{Status: "skipped", Reason: err.Error()}
 	}
 	vr := validate.Report{Status: "ok", Engine: eng.Version, Compiled: true}
-	ds, err := eng.CheckSource(yar)
-	if err != nil {
-		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", err))
-		return validate.Report{Status: "failed", Engine: eng.Version, Reason: err.Error()}
-	}
-	locate(ds, yar)
-	res.Diagnostics = append(res.Diagnostics, ds...)
-	for _, d := range ds {
-		if d.Severity == diag.Error {
-			vr.Status, vr.Compiled = "failed", false
+	for i, f := range res.Files {
+		ds, err := eng.CheckSource(files[i].Yar)
+		if err != nil {
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", err))
+			return validate.Report{Status: "failed", Engine: eng.Version, Reason: err.Error()}
+		}
+		locate(ds, files[i].Yar)
+		res.Diagnostics = append(res.Diagnostics, ds...)
+		for _, d := range ds {
+			if d.Severity == diag.Error {
+				vr.Status, vr.Compiled = "failed", false
+			}
+		}
+		if !vr.Compiled {
+			continue // still compile the remaining files, so every error is reported
+		}
+		var targets []validate.Target
+		for _, r := range f.Rules {
+			for _, p := range r.Patterns {
+				targets = append(targets, validate.Target{Rule: p.Rule, ID: p.ID, Pattern: p.IR, Samples: p.Samples})
+			}
+		}
+		st, err := eng.SelfTest(render.Yara(f.Rules, render.Options{NoComments: true, AnyCondition: true}), targets)
+		if err != nil {
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", err))
+			vr.Status, vr.Reason = "failed", err.Error()
 			return vr
 		}
+		if vr.SelfTest == nil {
+			vr.SelfTest = &validate.SelfTest{}
+		}
+		vr.SelfTest.Samples += st.Samples
+		vr.SelfTest.Passed += st.Passed
+		vr.SelfTest.Failed = append(vr.SelfTest.Failed, st.Failed...)
+		for _, m := range st.Failed {
+			d := diag.New(diag.Error, "selftest/miss", "a planted sample (%s) was not matched by its own pattern; sample starts %s", m.Form, m.SampleHex)
+			d.Rule, d.Pattern = m.Rule, m.Pattern
+			res.Diagnostics = append(res.Diagnostics, d)
+			vr.Status = "failed"
+		}
 	}
-	var targets []validate.Target
-	for _, p := range res.Patterns {
-		targets = append(targets, validate.Target{Rule: p.Rule, ID: p.ID, Pattern: p.IR, Samples: p.Samples})
-	}
-	st, err := eng.SelfTest(render.Yara(res.Rules, render.Options{NoComments: true, AnyCondition: true}), targets)
-	if err != nil {
-		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", err))
-		vr.Status, vr.Reason = "failed", err.Error()
-		return vr
-	}
-	vr.SelfTest = st
-	for _, m := range st.Failed {
-		d := diag.New(diag.Error, "selftest/miss", "a planted sample (%s) was not matched by its own pattern; sample starts %s", m.Form, m.SampleHex)
-		d.Rule, d.Pattern = m.Rule, m.Pattern
-		res.Diagnostics = append(res.Diagnostics, d)
-		vr.Status = "failed"
+	if !vr.Compiled {
+		vr.SelfTest = nil
 	}
 	return vr
 }
 
-func (e env) emit(g *genFlags, rep render.Report, yar string) error {
+// emit writes the report, or the rules. Rules divided into several files go to the
+// numbered paths in files; to standard output nothing is written, and the diagnostic says why.
+func (e env) emit(g *genFlags, rep render.Report, files []render.File) error {
+	if g.format == "yar" && len(files) > 1 {
+		for _, f := range files {
+			if f.Path == "" {
+				return nil
+			}
+			if err := os.WriteFile(f.Path, []byte(f.Yar), 0o644); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	w := e.stdout
 	if g.out != "" {
 		f, err := os.Create(g.out)
@@ -540,7 +626,7 @@ func (e env) emit(g *genFlags, rep render.Report, yar string) error {
 	case "jsonl":
 		return rep.JSONL(w)
 	}
-	_, err := io.WriteString(w, yar)
+	_, err := io.WriteString(w, rep.Yar)
 	return err
 }
 
@@ -578,11 +664,15 @@ func (e env) estimate(g *genFlags) int {
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
 		enc.Encode(map[string]any{"version": gen.Version, "inputs": len(g.o.Inputs), "patterns": len(res.Patterns), "rules": len(res.Rules),
-			"budget": budget, "withinBudget": within, "byFamily": byFamily, "byPipeline": byPipeline})
+			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline})
 		return ExitOK
 	}
-	fmt.Fprintf(e.stdout, "%d input(s) → %d pattern(s) in %d rule(s); budget %d: %s\n\nBy family:\n", len(g.o.Inputs), len(res.Patterns), len(res.Rules), budget,
+	fmt.Fprintf(e.stdout, "%d input(s) → %d pattern(s) in %d rule(s); budget %d: %s\n", len(g.o.Inputs), len(res.Patterns), len(res.Rules), budget,
 		map[bool]string{true: "within", false: "EXCEEDED (gen would exit 2; raise --max-patterns or narrow the sets)"}[within])
+	if len(res.Files) > 1 {
+		fmt.Fprintf(e.stdout, "About %d atoms: over --max-atoms %d for one file, so gen would write %d files (it needs -o)\n", totalAtoms(res), g.o.MaxAtoms, len(res.Files))
+	}
+	fmt.Fprint(e.stdout, "\nBy family:\n")
 	for _, c := range byFamily {
 		fmt.Fprintf(e.stdout, "  %-14s %6d\n", c.Name, c.Patterns)
 	}
@@ -597,36 +687,63 @@ func (e env) estimate(g *genFlags) int {
 	return ExitOK
 }
 
+type checkedFile struct {
+	Path        string            `json:"path"`
+	Status      string            `json:"status"` // pass | warn | fail
+	Diagnostics []diag.Diagnostic `json:"diagnostics"`
+}
+
 func (e env) check(args []string) int {
 	fl := flag.NewFlagSet("cerebro check", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	yaraX := fl.String("yara-x", "", "")
+	asJSON := fl.Bool("json", false, "")
 	if err := fl.Parse(args); err != nil || fl.NArg() == 0 {
-		fmt.Fprintln(e.stderr, "usage: cerebro check [--yara-x PATH] FILE...")
+		fmt.Fprintln(e.stderr, "usage: cerebro check [--yara-x PATH] [--json] FILE...")
 		return ExitInvalid
 	}
+	enc := json.NewEncoder(e.stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
 	eng, err := validate.Find(*yaraX)
 	if err != nil {
-		fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+		if *asJSON {
+			enc.Encode(map[string]any{"version": gen.Version, "exitCode": ExitInvalid, "files": []checkedFile{},
+				"diagnostics": []diag.Diagnostic{diag.New(diag.Error, "validate/skipped", "%v", err)}})
+		} else {
+			fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+		}
 		return ExitInvalid
 	}
 	code := ExitOK
+	files := []checkedFile{}
 	for _, f := range fl.Args() {
 		ds, err := eng.Check(f)
-		status := "PASS"
 		if err != nil {
-			status, code = "FAIL", ExitCompile
-			fmt.Fprintf(e.stderr, "%s: %v\n", f, err)
+			ds = append(ds, diag.New(diag.Error, "validate/failed", "%v", err))
 		}
+		cf := checkedFile{Path: f, Status: "pass", Diagnostics: append([]diag.Diagnostic{}, ds...)}
 		for _, d := range ds {
-			fmt.Fprintf(e.stderr, "%s:%d:%d: %s\n", f, d.Line, d.Column, d)
+			if !*asJSON {
+				if d.Origin == "yara-x" {
+					fmt.Fprintf(e.stderr, "%s:%d:%d: %s\n", f, d.Line, d.Column, d)
+				} else {
+					fmt.Fprintf(e.stderr, "%s: %s\n", f, d.Message)
+				}
+			}
 			if d.Severity == diag.Error {
-				status, code = "FAIL", ExitCompile
-			} else if status == "PASS" {
-				status = "WARN"
+				cf.Status, code = "fail", ExitCompile
+			} else if cf.Status == "pass" {
+				cf.Status = "warn"
 			}
 		}
-		fmt.Fprintf(e.stdout, "[ %s ] %s\n", status, f)
+		files = append(files, cf)
+		if !*asJSON {
+			fmt.Fprintf(e.stdout, "[ %s ] %s\n", strings.ToUpper(cf.Status), f)
+		}
+	}
+	if *asJSON {
+		enc.Encode(map[string]any{"version": gen.Version, "engine": eng.Version, "exitCode": code, "files": files, "diagnostics": []diag.Diagnostic{}})
 	}
 	return code
 }
@@ -637,10 +754,17 @@ func (e env) version(args []string) int {
 		engine = eng.Version + " (" + eng.Path + ")"
 	}
 	if len(args) > 0 && args[0] == "--json" {
-		json.NewEncoder(e.stdout).Encode(map[string]string{"version": gen.Version, "engine": engine})
+		json.NewEncoder(e.stdout).Encode(map[string]string{"version": gen.Version, "commit": gen.Commit, "date": gen.Date, "engine": engine})
 		return ExitOK
 	}
-	fmt.Fprintf(e.stdout, "cerebro %s\nYARA-X command-line tool (yr): %s\n", gen.Version, engine)
+	build := ""
+	switch {
+	case gen.Commit != "" && gen.Date != "":
+		build = fmt.Sprintf(" (commit %.12s, built %s)", gen.Commit, gen.Date)
+	case gen.Commit != "":
+		build = fmt.Sprintf(" (commit %.12s)", gen.Commit)
+	}
+	fmt.Fprintf(e.stdout, "cerebro %s%s\nYARA-X command-line tool (yr): %s\n", gen.Version, build, engine)
 	return ExitOK
 }
 
@@ -658,6 +782,18 @@ type transformJSON struct {
 	Examples []transform.Example   `json:"examples"`
 }
 
+// alignLimit is the general statement of where a pattern matches, for a mutation that
+// gives no more exact one.
+func alignLimit(align string) string {
+	switch align {
+	case transform.AlignStart:
+		return "Matches only when the string is the start of (or all of) the encoded data."
+	case transform.AlignBlock:
+		return "Matches only when the string starts on a cipher block boundary."
+	}
+	return ""
+}
+
 func toJSON(t *transform.Transform) transformJSON {
 	// Copy the parameters: the registry's own slice must never be modified.
 	j := transformJSON{t.ID, t.Family, t.Kind, t.Label, t.Desc, append([]transform.ParamSpec{}, t.Params...), t.MinLen, t.Align, t.Limits, t.AllRefs(), t.Examples}
@@ -665,6 +801,9 @@ func toJSON(t *transform.Transform) transformJSON {
 		if r, ok := p.Default.(transform.Range); ok {
 			j.Params[i].Default = fmt.Sprintf("%d-%d", r.Min, r.Max)
 		}
+	}
+	if j.Limits == "" {
+		j.Limits = alignLimit(t.Align)
 	}
 	if j.Refs == nil {
 		j.Refs = []string{}
@@ -764,13 +903,8 @@ func (e env) describe(args []string) int {
 			return ExitOK
 		}
 		fmt.Fprintf(e.stdout, "%s — %s\n\n%s\n\nFamily: %s · Kind: %s\n", signature(t), t.Label, t.Desc, t.Family, t.Kind)
-		switch {
-		case t.Limits != "":
-			fmt.Fprintf(e.stdout, "Limit: %s\n", t.Limits)
-		case t.Align == transform.AlignStart:
-			fmt.Fprintln(e.stdout, "Limit: matches only when the string is the start of (or all of) the encoded data.")
-		case t.Align == transform.AlignBlock:
-			fmt.Fprintln(e.stdout, "Limit: matches only when the string starts on a cipher block boundary.")
+		if l := toJSON(t).Limits; l != "" {
+			fmt.Fprintf(e.stdout, "Limit: %s\n", l)
 		}
 		if t.MinLen > 0 {
 			fmt.Fprintf(e.stdout, "Needs at least %d bytes of input.\n", t.MinLen)

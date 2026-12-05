@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/pipeline"
+	"github.com/stvemillertime/cerebro/internal/pipeline"
 )
 
 var keywords = map[string]bool{}

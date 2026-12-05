@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/sets"
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/sets"
+	"github.com/stvemillertime/cerebro/internal/transform"
 )
 
 func values(t *testing.T, text string, in []byte) [][]byte {

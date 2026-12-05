@@ -1,6 +1,7 @@
 # Credits and sources
 
-Cerebro is released under the MIT licence (see [LICENSE](LICENSE)). This file records where
+Cerebro is released under the MIT licence (see [LICENSE](LICENSE)): the original scripts are
+© 2022 Stairwell, Inc., the Go tool is © 2026 Steve Miller. This file records where
 each idea, algorithm, alphabet, test vector and list came from, and the licence of anything
 Cerebro builds on. The same sources appear per mutation in `cerebro describe ID` and in the
 `reference` meta of the generated rules.
@@ -51,6 +52,7 @@ command-line tool (`yr`).
 | XXTEA (Corrected Block TEA) | D. Wheeler and R. Needham, "Correction to XTEA", 1998 — https://www.cix.co.uk/~klockstone/xxtea.pdf ; written here from the published algorithm | `xxtea` |
 | Cipher test vectors | FIPS 197 Appendix C; NIST SP 800-38A Appendix F — https://csrc.nist.gov/pubs/sp/800/38/a/final ; RFC 6229 (RC4); RFC 8439 Appendix A.1 (ChaCha20); ECRYPT eSTREAM Salsa20 vectors, set 1 vector 0 — https://www.ecrypt.eu.org/stream/salsa20pf.html ; Eric Young's Blowfish vectors — https://www.schneier.com/wp-content/uploads/2015/12/vectors-2.txt ; the TEA authors' vectors — http://www.cix.co.uk/~klockstone/teavect.htm ; OpenSSL's DES test data (`evpciph_des.txt`, Apache-2.0); the DES example of FIPS 81, Appendix B — https://csrc.nist.gov/pubs/fips/81/final ; RC4 vectors from https://en.wikipedia.org/wiki/RC4#Test_vectors ; the XXTEA zero vector as in the tests of the `xxtea-nostd` crate — https://docs.rs/xxtea-nostd . Every cipher OpenSSL has is also compared with `openssl enc` when the tests run | `internal/pipeline/crypto_test.go`, `internal/cli/crypto_test.go` |
 | Default keys: the `common` key set | Common passwords from https://en.wikipedia.org/wiki/List_of_the_most_common_passwords ; "YELLOW SUBMARINE" from the Cryptopals challenges — https://cryptopals.com/sets/1/challenges/7 ; "Sixteen byte key" from the PyCryptodome documentation — https://pycryptodome-master.readthedocs.io/en/latest/src/cipher/aes.html ; the example keys of NIST SP 800-38A; four placeholder words of our own choosing. No key is taken from a malware family. The null, ff, seq and ascii sets are generated | `internal/transform/keys.go` |
+| The YARA-X limit of 16,777,215 atoms in one compilation, and how atoms are counted | YARA-X source, `lib/src/compiler/atoms/mod.rs` (v1.25.0) — https://github.com/VirusTotal/yara-x (BSD-3-Clause); constants and behaviour only, no code. The estimate is ours, checked by measurement: see `testdata/yarax/README.md` | `internal/ir/atoms.go`, `--max-atoms` |
 | YARA-X limits on the alphabet of the base64 modifier (no escape sequences, `=` reserved) | Our own measurements; see `testdata/yarax/README.md` | `internal/pipeline/compat.go` |
 | Hex and decimal text encodings as mutations | @greglesnewich (g-les), in the original Cerebro scripts | `archive/python/`; `hex`, `decimal` |
 | Native modifiers and the rules for combining them | YARA-X documentation — https://virustotal.github.io/yara-x/docs/writing_rules/patterns/ | the `modifier` family, `internal/pipeline/compat.go` |

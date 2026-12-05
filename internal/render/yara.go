@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/gen"
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/gen"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // Options controls the rule text.

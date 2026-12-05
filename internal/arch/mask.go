@@ -2,7 +2,7 @@
 // the stack, and turns those descriptions into YARA-X hex patterns and into concrete bytes.
 package arch
 
-import "github.com/stvemillertime/Cerebro-NG/internal/ir"
+import "github.com/stvemillertime/cerebro/internal/ir"
 
 // nibbleValues lists the values a nibble may take under a mask (set bits are fixed). A
 // fully free nibble gives nil: it is written as `?`.

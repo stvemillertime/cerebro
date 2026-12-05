@@ -1,0 +1,98 @@
+# Contributing
+
+Bug reports, new mutations, alphabets, default keys and architectures are welcome. Open an
+issue first for anything larger than a fix, so the approach can be agreed before you write it.
+Security problems go through [SECURITY.md](SECURITY.md), not public issues.
+
+## Ground rules
+
+- **YARA-X only.** Rules are written for YARA-X and validated with its command-line tool
+  (`yr`). Compatibility with classic YARA is not a goal.
+- **Let YARA-X do the fan-out.** A mutation earns a pattern only when no modifier can express
+  it. Single-byte XOR is `xor`, case variants are `nocase`, base64 alignments are `base64`.
+- **Every source is credited.** A mutation carries `Refs` (the write-up, specification or
+  test-vector source), and [CREDITS.md](CREDITS.md) gets a row. Alphabets, keys and test
+  vectors need a source someone else can check; nothing from memory.
+- **Say what a pattern cannot do.** If it matches only at the start of the data or on a
+  block boundary, set `Align` and write `Limits`.
+- **No dependencies** beyond the standard library and `golang.org/x/crypto` without
+  discussion. The tool stays one static binary.
+- **Nothing private** in code, tests, fixtures or documentation: no personal paths,
+  usernames, hostnames or samples of real malware.
+
+## Building and testing
+
+```sh
+go build -o cerebro ./cmd/cerebro
+gofmt -l cmd internal lists          # must print nothing
+go vet ./...
+go test ./...
+```
+
+Install YARA-X (`yr` on your `PATH`) before running the tests. Without it the tests that
+compile and scan are skipped, and those are the ones that matter most; set
+`CEREBRO_REQUIRE_YARA_X=1` to turn a missing `yr` into a failure, as CI does. A few cipher
+tests also compare against `openssl` when it is installed.
+
+## Adding a mutation
+
+A mutation is a `Transform` registered in `internal/transform/`. Look at
+`internal/transform/rearrange.go` for small ones.
+
+1. **Register it** in the file for its family with `register(&Transform{…})`:
+   `ID` (lower case, stable for ever: it is part of the [compatibility surface](README.md#compatibility)),
+   `Family`, `Kind` (`Bytes`, `Modifier` or `Emitter`), `Label`, `Desc`, `Refs`, `Params`,
+   `Align`, and `Limits` and `MinLen` where they apply.
+2. **Give it `Examples`**: known answers taken from the specification or computed with an
+   independent implementation (Python's standard library, `openssl enc`), not with the code
+   under test. `TestExamples` runs every one, and `cerebro describe` and
+   `docs/transforms.md` show them.
+3. **Put it in a set** in `internal/sets/sets.go` if it belongs in one. A step that
+   multiplies patterns (a key range) does not belong in `default`. `TestSetsResolveCleanly`
+   checks every set.
+4. **Test what is particular to it**: a round trip if it can be decoded, one variant per
+   key in a range, the pattern found inside a longer encoded buffer when `Align` is `any`
+   (see `internal/pipeline/decoded_test.go` and `crypto_test.go`).
+5. **Run the kitchen sink.** `TestKitchenSinkAgainstYaraX` runs every registered mutation
+   and every set over awkward inputs, compiles the rules with YARA-X and scans a planted
+   sample for every pattern. It must pass with no compile error and no missed sample.
+6. **Regenerate the reference**: `go run ./cmd/cerebro docs > docs/transforms.md`.
+   `TestReferenceIsCurrent` fails if it is stale.
+7. **Credit the source** in `CREDITS.md`.
+
+If a change alters generated rules on purpose, regenerate `testdata/golden/` (see
+`TestGolden`) and say so in the pull request. `testdata/parity/` is output captured from
+the archived TypeScript version and is not regenerated.
+
+## Adding an architecture or a stack-string form
+
+Instruction encodings live in `internal/arch/` as bit-level templates, one file per
+processor family; the emitter is shared. A new processor is a table plus fixtures:
+
+- the table entry, with a reference to the architecture manual;
+- known-answer bytes in `TestAssemblerKnownAnswers`, taken from a real assembler;
+- compiler-output fixtures: add the target to `testdata/stackstrings/build.sh`, run it
+  (it needs a full LLVM or Docker), and commit the object files and listings it writes.
+  `TestPatternsMatchCompilerOutput` and `TestStackRulesAgainstCompiledFixtures` then check
+  the generated rules against what a compiler emits.
+
+YARA-X has matching limits that the stack-string patterns work around; read
+[`testdata/yarax/README.md`](testdata/yarax/README.md) before changing jumps or alternations.
+
+## Pull requests
+
+- One change per pull request, with the tests that show it works.
+- CI runs `gofmt`, `go vet`, the whole test suite with YARA-X installed, and an end-to-end
+  run of the built binary. It must be green.
+- By contributing you agree that your contribution is released under the
+  [MIT licence](LICENSE).
+
+`archive/` holds the earlier Python, TypeScript and HTML versions for reference. They are
+not maintained; changes there are not accepted.
+
+## Releases
+
+Maintainers only. A release is a `vX.Y.Z` tag on `main`; pushing it runs
+`.github/workflows/release.yml`, which tests the commit and has GoReleaser build the
+binaries and a draft release. Check the draft, then publish it. What must not change
+between minor versions is listed under [Compatibility](README.md#compatibility).

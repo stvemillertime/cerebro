@@ -1,6 +1,6 @@
 package transform
 
-import "github.com/stvemillertime/Cerebro-NG/internal/ir"
+import "github.com/stvemillertime/cerebro/internal/ir"
 
 func plainMod(kind, desc string) *Transform {
 	return &Transform{ID: kind, Family: "modifier", Kind: Modifier, Label: kind + " modifier", Desc: desc, Refs: []string{refYaraX},

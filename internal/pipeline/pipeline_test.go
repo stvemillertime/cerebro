@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/transform"
 )
 
 // Every transform's examples are known-answer vectors.

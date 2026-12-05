@@ -49,5 +49,50 @@ alphabets and the shuffled ones that use `=` as a digit (Atom128, Megan35, Zong2
 For those Cerebro refuses the modifier and points at the step `base64x(alphabet=…)`, which
 writes the three alignments out as three text patterns.
 
+## Sixteen million atoms in one compilation
+
+YARA-X searches for short literal pieces of each pattern, called atoms, with one
+Aho-Corasick automaton, and one compilation (every rule file given to `yr` together) holds
+at most 16,777,215 of them; one more and it stops with `error[E049]: too many atoms`. The
+limit is the automaton's, so dividing a rule into several rules in the same file does not
+help: the same patterns in 27 rules fail exactly as they do in one.
+
+A pattern is not one atom. YARA-X ranks the pieces it could search for by the quality of
+their worst atom, and four exact bytes always outrank three, so a four-byte piece with
+masked bytes or alternatives is expanded into every value it can take, up to 16,384 atoms
+for one pattern, in preference to a shorter exact piece. A text pattern with `xor` is one
+atom for each key. For the tight strings of `kernel32.dll`:
+
+| Rules | Patterns | Atoms measured | Cerebro's estimate |
+|---|---|---|---|
+| `--set tight --arch sparc` | 1,014 | 16.38 to 16.52 million | 16,433,152 |
+| `--set tight --arch ppcle` | 1,014 | 262,000 to 393,000 | 166,464 |
+| `--set tight --arch ppc` | 1,014 | 131,000 to 262,000 | 393,984 |
+| `--set tight --arch riscv32` | 1,014 | 262,000 to 393,000 | 275,808 |
+| `--set tight --arch arm` | 1,014 | 131,000 to 262,000 | 267,696 |
+| `--set tight --arch x64` | 1,014 | under 131,000 | 9,126 |
+| `--set stack` (all architectures) | 255 | under 131,000 | 239,222 |
+| `--set decoded` | 1,666 | 393,000 to 524,000 | 426,241 |
+
+SPARC stands out because a SPARC store has a wildcard byte or nibble in every four-byte
+window (`6a ?? (2b | 2f) (a? | b?)` is 256 × 2 × 32 atoms), so nearly every pattern costs
+the full 16,384, and one architecture's tight strings fill a compilation.
+
+YARA-X does not report the number. It is measured from the limit: a text pattern with the
+`xor` modifier is exactly 256 atoms (65,535 of them compile, 65,536 do not), so the largest
+number of such patterns that still compiles next to a set of rules says how many atoms the
+rules took.
+
+What Cerebro does: `internal/ir/atoms.go` estimates the atoms of each pattern by following
+the engine's own selection, and `gen` divides the output into files of at most
+`--max-atoms` estimated atoms (default 8,000,000, half the limit, because the estimate has
+been up to twice too low). Each file is compiled on its own.
+
+Rerun the measurement when YARA-X is upgraded; it takes several minutes:
+
+```sh
+CEREBRO_ATOMS_TEST=1 go test ./internal/cli -run TestAtomsAgainstYaraX -v
+```
+
 Rerun `python3 jumps.py` when YARA-X is upgraded. If every line reads n/n the workaround
 can be removed.

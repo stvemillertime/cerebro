@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/diag"
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 func runOne(t *testing.T, text, in string) (*Pipeline, []Output, []diag.Diagnostic) {

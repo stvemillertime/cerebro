@@ -5,15 +5,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/arch"
-	"github.com/stvemillertime/Cerebro-NG/internal/diag"
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
-	"github.com/stvemillertime/Cerebro-NG/internal/pipeline"
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/arch"
+	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/pipeline"
+	"github.com/stvemillertime/cerebro/internal/transform"
 )
-
-// Version is the tool version, overridden at build time with -ldflags.
-var Version = "0.1.0-dev"
 
 // Input is one value to mutate.
 type Input struct {
@@ -55,6 +52,7 @@ type Options struct {
 	MaxPatterns int      // 0 = no budget
 	Archs       []string // keep only stack-string pipelines for these architectures; empty keeps all
 	ArchGate    bool     // gate each stack-string rule on a file header naming its architecture
+	MaxAtoms    int      // estimated YARA-X atoms per output file; 0 = one file whatever its size
 }
 
 // Source records an input/pipeline pair that produced a pattern.
@@ -88,13 +86,21 @@ type Rule struct {
 	Tags      []string    `json:"tags,omitempty"`
 	Meta      [][2]string `json:"-"`
 	Condition string      `json:"condition"`
+	Atoms     int         `json:"atoms"` // estimate of the atoms YARA-X extracts; see ir.Pattern.Atoms
 	Patterns  []*Pattern  `json:"-"`
 	IDs       []string    `json:"patterns"`
+}
+
+// File is a group of rules that YARA-X can compile together.
+type File struct {
+	Rules []*Rule
+	Atoms int
 }
 
 // Result is everything a run produced.
 type Result struct {
 	Rules       []*Rule
+	Files       []*File // the rules in order, divided so that each file stays under Options.MaxAtoms
 	Patterns    []*Pattern
 	Diagnostics []diag.Diagnostic
 }
@@ -231,8 +237,17 @@ func Generate(o Options) *Result {
 					res.Diagnostics = append(res.Diagnostics, d)
 					continue
 				}
+				limit := out.Limit
+				if limit == "" { // the general statement, when the mutation gives no more exact one
+					switch align(pl) {
+					case transform.AlignStart:
+						limit = "only at the start of the encoded data"
+					case transform.AlignBlock:
+						limit = "only on a cipher block boundary"
+					}
+				}
 				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
-					Kind: out.Pattern.Kind, Arch: pl.Arch, Align: align(pl), Limit: out.Limit, Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
+					Kind: out.Pattern.Kind, Arch: pl.Arch, Align: align(pl), Limit: limit, Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
 					IR: out.Pattern, Samples: out.Samples}
 				b.seen[key] = p
 				b.rule.Patterns = append(b.rule.Patterns, p)
@@ -248,27 +263,82 @@ func Generate(o Options) *Result {
 		}
 	}
 	for _, b := range order {
-		r := b.rule
-		if len(r.Patterns) == 0 {
+		if len(b.rule.Patterns) == 0 {
 			continue
 		}
-		gate, gd := archGate(o, r)
-		res.Diagnostics = append(res.Diagnostics, gd...)
-		cond, d := condition(o, len(r.Patterns), gate)
-		if d != nil {
-			d.Rule = r.Name
-			res.Diagnostics = append(res.Diagnostics, *d)
+		m := meta(o, b)
+		for _, r := range splitRule(b.rule, o.MaxAtoms, names, res) {
+			gate, gd := archGate(o, r)
+			res.Diagnostics = append(res.Diagnostics, gd...)
+			cond, d := condition(o, len(r.Patterns), gate)
+			if d != nil {
+				d.Rule = r.Name
+				res.Diagnostics = append(res.Diagnostics, *d)
+			}
+			r.Condition = cond
+			r.Meta = m
+			res.Rules = append(res.Rules, r)
+			res.Patterns = append(res.Patterns, r.Patterns...)
 		}
-		r.Condition = cond
-		r.Meta = meta(o, b)
-		res.Rules = append(res.Rules, r)
-		res.Patterns = append(res.Patterns, r.Patterns...)
 	}
+	res.Files = pack(res.Rules, o.MaxAtoms)
 	if o.MaxPatterns > 0 && len(res.Patterns) > o.MaxPatterns {
 		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "budget/exceeded",
 			"%d patterns exceed the budget of %d; narrow the sets or pipelines, or raise --max-patterns", len(res.Patterns), o.MaxPatterns))
 	}
 	return res
+}
+
+// splitRule divides a rule whose patterns hold more atoms than one YARA-X compilation
+// takes into rules named name_001, name_002, … that each fit. Other rules come back as they are.
+func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
+	for _, p := range r.Patterns {
+		r.Atoms += p.IR.Atoms()
+	}
+	if maxAtoms <= 0 || r.Atoms <= maxAtoms {
+		return []*Rule{r}
+	}
+	var parts []*Rule
+	var cur *Rule
+	for _, p := range r.Patterns {
+		a := p.IR.Atoms()
+		if cur == nil || cur.Atoms+a > maxAtoms {
+			cur = &Rule{Tags: r.Tags}
+			parts = append(parts, cur)
+		}
+		cur.Atoms += a
+		cur.Patterns = append(cur.Patterns, p)
+		cur.IDs = append(cur.IDs, p.ID)
+	}
+	for i, part := range parts {
+		part.Name = names.allocate(fmt.Sprintf("%s_%03d", r.Name, i+1))
+		for _, p := range part.Patterns {
+			p.Rule = part.Name
+		}
+	}
+	for i := range res.Diagnostics { // diagnostics already written against the undivided rule
+		if d := &res.Diagnostics[i]; d.Rule == r.Name {
+			d.Rule = ""
+		}
+	}
+	d := diag.New(diag.Warning, "rule/split", "rule %s holds about %d atoms, over the limit of %d for one file (--max-atoms), so it was divided into %s to %s; a condition that counts patterns now counts within each part",
+		r.Name, r.Atoms, maxAtoms, parts[0].Name, parts[len(parts)-1].Name)
+	res.Diagnostics = append(res.Diagnostics, d)
+	return parts
+}
+
+// pack puts the rules, in order, into as few files as keep each under maxAtoms.
+func pack(rules []*Rule, maxAtoms int) []*File {
+	var files []*File
+	for _, r := range rules {
+		if n := len(files); n == 0 || (maxAtoms > 0 && files[n-1].Atoms+r.Atoms > maxAtoms) {
+			files = append(files, &File{})
+		}
+		f := files[len(files)-1]
+		f.Rules = append(f.Rules, r)
+		f.Atoms += r.Atoms
+	}
+	return files
 }
 
 func contains(list []string, v string) bool {

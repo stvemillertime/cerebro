@@ -3,7 +3,7 @@ package arch
 import (
 	"testing"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // Every byte a bit mask allows, and no other, must match the nibble-mask form YARA-X gets.

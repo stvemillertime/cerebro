@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/stvemillertime/Cerebro-NG/internal/arch"
-	"github.com/stvemillertime/Cerebro-NG/internal/transform"
+	"github.com/stvemillertime/cerebro/internal/arch"
+	"github.com/stvemillertime/cerebro/internal/transform"
 )
 
 // Set is a named list of pipelines.
