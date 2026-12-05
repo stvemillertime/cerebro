@@ -22,14 +22,14 @@ Every source is credited in [CREDITS.md](CREDITS.md).
 
 Download a binary for macOS, Linux or Windows (amd64 or arm64) from the
 [releases page](https://github.com/stvemillertime/cerebro/releases) and check it against
-the `checksums.txt` file published with it. Or build it with Go 1.27 or later:
+the `cerebro_VERSION_checksums.txt` file published with it. Or build it with Go 1.27 or later:
 
 ```sh
 go install github.com/stvemillertime/cerebro/cmd/cerebro@latest
 ```
 
 or from a checkout: `go build -o cerebro ./cmd/cerebro`. `cerebro version` prints the
-version, the commit and the build date.
+version, and for a release binary or a build from a checkout the commit and its date.
 
 Validation needs YARA-X, which is a separate install from classic YARA. Its command is
 `yr`. See the [YARA-X installation page](https://virustotal.github.io/yara-x/docs/intro/installation/)
@@ -134,13 +134,19 @@ Over it, Cerebro stops with exit code 2 and the estimate. It never truncates sil
 literal pieces of them, called atoms, and one compilation holds at most 16,777,215 atoms
 across all its rules; past that it stops with "too many atoms". A masked stack-string
 pattern can be thousands of atoms, so `--set tight` for every architecture goes over.
-Cerebro estimates the atoms and, above `--max-atoms` per file (default 8,000,000), divides
+Cerebro estimates the atoms and, above `--max-atoms` per file (default 4,000,000), divides
 the output: `-o rules.yar` writes `rules_001.yar`, `rules_002.yar` and so on, and a single
 rule too big for one file becomes `name_001`, `name_002`. Each file is compiled and
 self-tested on its own, and has to be compiled and scanned on its own: `yr scan` given
 several rule files compiles them together and meets the same limit. Without `-o` there is
 nowhere to put several files, so Cerebro stops with exit code 2 (`output/split`);
 `--format json` returns them in `files`. `--max-atoms 0` turns this off.
+
+The estimate is a model of YARA-X, not YARA-X. When YARA-X is installed it has the last
+word: if it refuses a file, Cerebro halves the limit and divides again (`output/resplit`).
+Without YARA-X nothing checks the files, so a file may still be refused later; lower
+`--max-atoms` if that happens. Files from an earlier run (`rules.yar`, or higher numbers)
+are not removed. Dividing is reported as a warning, so `--strict` fails on it.
 
 **Wordlists.** `--list NAME` reads a built-in list of Windows DLL and API names (see
 `cerebro list`), or a path to your own file with one string per line. The built-in lists
@@ -157,7 +163,8 @@ Cerebro is meant to be driven by programs.
   (`id, family, kind, label, description, params, align, references, examples`, plus
   `minLen` and `limits` when they apply) or one set (`name, description, pipelines`).
   Read `align` and `limits` before trusting a pattern; see [Limits](#limits).
-  `cerebro check` has no JSON output; use its exit code.
+  `cerebro check --json FILE…` returns `version, engine, exitCode, files` (each with
+  `path`, `status` of `pass`, `warn` or `fail`, and `diagnostics`).
 - **Plan before generating.** `cerebro estimate` takes the same inputs and sets as `gen`
   and returns only counts; `--format json` gives `patterns, rules, inputs, budget,
   withinBudget, atoms, files, byFamily, byPipeline` (`atoms` is the estimate described
@@ -199,8 +206,8 @@ Cerebro is meant to be driven by programs.
 
   `files` is the rules as files YARA-X can compile. There is normally one, equal to `yar`.
   When the output had to be divided (see [Sets](#sets)) there are several, `yar` is empty,
-  a warning `output/split` says so, and each file carries its own `yar` (and its `path`
-  when `-o` wrote it to disk). `atoms` is Cerebro's estimate, not a figure from YARA-X.
+  a warning `output/split` says so, and each file carries its own `yar`. `atoms` is
+  Cerebro's estimate, not a figure from YARA-X.
 
   A pattern's `align` is `any`, `start` or `block`; the cipher patterns also carry
   `limit`, a sentence saying exactly where they match. `--format jsonl` writes the same
@@ -211,7 +218,7 @@ Cerebro is meant to be driven by programs.
   and `pipeline` (`line` and `column` for YARA-X compile errors). Codes include
   `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
   `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
-  `rule/split`, `output/split`, `validate/skipped`, `validate/failed` and `selftest/miss`.
+  `rule/split`, `output/split`, `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed` and `selftest/miss`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
   with a `reason` means YARA-X was not found and the rules are unchecked; `--validate
   yara-x` makes that an error instead.
@@ -265,7 +272,7 @@ mutation's limit, and rule comments repeat it per pattern.
   modifiers).
 - **SPARC tight strings are expensive.** Every four-byte window of a SPARC store holds a
   wildcard, so YARA-X expands each pattern into about 16,000 atoms: `--set tight --arch
-  sparc` for one input fills a whole compilation and is written as three files.
+  sparc` for one input fills a whole compilation and is written as several files.
 - **Scan cost.** Thousands of patterns scan slowly. Prefer narrow sets, `--arch`, and file
   format gates (`--pe`, `--elf`, `--macho`, `--max-filesize`).
 
@@ -281,7 +288,7 @@ version will not. From 1.0 on, only a major version may. The compatibility surfa
   the pipelines of the version you run.
 - **Command names and flags**, and reading input lines from standard input.
 - **JSON field names** of `gen --format json|jsonl`, `estimate --format json`,
-  `list --json`, `describe --json` and `version --json`. Fields may be added; existing
+  `list --json`, `describe --json`, `check --json` and `version --json`. Fields may be added; existing
   ones are not renamed, removed or given another type.
 - **Diagnostic codes** (`budget/exceeded`, `selftest/miss`, …) and **exit codes** 0 to 3.
 

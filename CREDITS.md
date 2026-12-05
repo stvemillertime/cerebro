@@ -52,13 +52,47 @@ command-line tool (`yr`).
 | XXTEA (Corrected Block TEA) | D. Wheeler and R. Needham, "Correction to XTEA", 1998 — https://www.cix.co.uk/~klockstone/xxtea.pdf ; written here from the published algorithm | `xxtea` |
 | Cipher test vectors | FIPS 197 Appendix C; NIST SP 800-38A Appendix F — https://csrc.nist.gov/pubs/sp/800/38/a/final ; RFC 6229 (RC4); RFC 8439 Appendix A.1 (ChaCha20); ECRYPT eSTREAM Salsa20 vectors, set 1 vector 0 — https://www.ecrypt.eu.org/stream/salsa20pf.html ; Eric Young's Blowfish vectors — https://www.schneier.com/wp-content/uploads/2015/12/vectors-2.txt ; the TEA authors' vectors — http://www.cix.co.uk/~klockstone/teavect.htm ; OpenSSL's DES test data (`evpciph_des.txt`, Apache-2.0); the DES example of FIPS 81, Appendix B — https://csrc.nist.gov/pubs/fips/81/final ; RC4 vectors from https://en.wikipedia.org/wiki/RC4#Test_vectors ; the XXTEA zero vector as in the tests of the `xxtea-nostd` crate — https://docs.rs/xxtea-nostd . Every cipher OpenSSL has is also compared with `openssl enc` when the tests run | `internal/pipeline/crypto_test.go`, `internal/cli/crypto_test.go` |
 | Default keys: the `common` key set | Common passwords from https://en.wikipedia.org/wiki/List_of_the_most_common_passwords ; "YELLOW SUBMARINE" from the Cryptopals challenges — https://cryptopals.com/sets/1/challenges/7 ; "Sixteen byte key" from the PyCryptodome documentation — https://pycryptodome-master.readthedocs.io/en/latest/src/cipher/aes.html ; the example keys of NIST SP 800-38A; four placeholder words of our own choosing. No key is taken from a malware family. The null, ff, seq and ascii sets are generated | `internal/transform/keys.go` |
-| The YARA-X limit of 16,777,215 atoms in one compilation, and how atoms are counted | YARA-X source, `lib/src/compiler/atoms/mod.rs` (v1.25.0) — https://github.com/VirusTotal/yara-x (BSD-3-Clause); constants and behaviour only, no code. The estimate is ours, checked by measurement: see `testdata/yarax/README.md` | `internal/ir/atoms.go`, `--max-atoms` |
+| The YARA-X limit of 16,777,215 atoms in one compilation, and the estimate of how many atoms a pattern costs | **Ported from YARA-X 1.25.0** — https://github.com/VirusTotal/yara-x (BSD-3-Clause; notice and licence below): the byte scores and best-window search of `lib/src/compiler/atoms/quality.rs`, the ordering of atom sets (`AtomsQuality`), the constants and mask trimming of `atoms/mod.rs`, the masked-literal path and chaining threshold of `lib/src/re/hir.rs`, and `concat_seq`, `optimize_seq` and the alternation handling of `lib/src/re/thompson/compiler.rs`, rewritten in Go. The literal sequences those functions work on are modelled after the `regex-syntax` crate — https://github.com/rust-lang/regex (MIT or Apache-2.0); behaviour only, no code. Checked by measurement: see `testdata/yarax/README.md` | `internal/ir/atoms.go`, `--max-atoms` |
 | YARA-X limits on the alphabet of the base64 modifier (no escape sequences, `=` reserved) | Our own measurements; see `testdata/yarax/README.md` | `internal/pipeline/compat.go` |
 | Hex and decimal text encodings as mutations | @greglesnewich (g-les), in the original Cerebro scripts | `archive/python/`; `hex`, `decimal` |
 | Native modifiers and the rules for combining them | YARA-X documentation — https://virustotal.github.io/yara-x/docs/writing_rules/patterns/ | the `modifier` family, `internal/pipeline/compat.go` |
 | Windows API / DLL lists | Microsoft Windows API index — https://docs.microsoft.com/en-us/windows/win32/apiindex/windows-api-list | `lists/` |
 | Pipeline language, transform ids, naming, de-duplication, noise scoring and the JSON report shape | The TypeScript version of Cerebro ("Cerebro 2"), ported; its output is the parity reference in `testdata/parity/` | `internal/pipeline`, `internal/gen`, `internal/render`; `archive/typescript/` |
 | Script-language forms (`String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings) and the URL, HTML-entity and escape encodings | Ordinary obfuscation forms, carried over from the TypeScript version and `cerebro.html`; no single source | the `script` and `encoding` families |
+
+## YARA-X licence
+
+`internal/ir/atoms.go` is a Go port of parts of YARA-X (see the table above). YARA-X is
+distributed under this licence:
+
+```
+Copyright (c) 2024. The YARA-X Authors. All Rights Reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (
+INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
+OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 ## Archived versions
 

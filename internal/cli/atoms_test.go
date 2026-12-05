@@ -90,8 +90,9 @@ func TestAtomsAgainstYaraX(t *testing.T) {
 			}
 			most, least := ir.MaxAtoms-256*lo, max(0, ir.MaxAtoms-256*hi) // the real count lies between
 			t.Logf("estimate %d, measured between %d and %d", est, least, most)
-			// The default --max-atoms is half the limit: the estimate may be at most that far under.
-			if least > 2*est+step*256 {
+			// The default --max-atoms is a quarter of the limit. Hold the estimate to twice
+			// under at most, so that half of that margin is left for inputs not tried here.
+			if least > 2*est {
 				t.Errorf("estimate %d is less than half the real count (at least %d)", est, least)
 			}
 			if est > 4*most+step*256 {

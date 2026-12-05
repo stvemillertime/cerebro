@@ -15,9 +15,20 @@ import (
 // of their worst atom, and four exact bytes always outrank three, so a piece with masked
 // bytes is expanded into every value it can take, up to 16384 atoms for one pattern,
 // rather than passed over for a shorter exact one. The estimate therefore follows the
-// engine's own procedure: YARA-X 1.25, lib/src/compiler/atoms/ (quality.rs, mod.rs) and
-// lib/src/re/thompson/compiler.rs (concat_seq, optimize_seq). testdata/yarax/README.md
-// compares it with counts measured on the engine.
+// engine's own procedure. It is a port of the atom selection of YARA-X 1.25.0
+// (https://github.com/VirusTotal/yara-x, BSD-3-Clause, Copyright (c) 2024. The
+// YARA-X Authors. All Rights Reserved; licence text in CREDITS.md): the byte scores and best-window search of
+// lib/src/compiler/atoms/quality.rs, the ordering of atom sets (AtomsQuality), the masked
+// literal path of lib/src/re/hir.rs and atoms/mod.rs, and concat_seq, optimize_seq and the
+// alternation handling of lib/src/re/thompson/compiler.rs, over a model of the literal
+// sequences of the regex-syntax crate (https://github.com/rust-lang/regex, MIT or
+// Apache-2.0) that those functions work on.
+//
+// It is a model, not the engine. Not modelled: YARA-X's fast regexp compiler
+// (lib/src/re/fast/compiler.rs), which it tries first for patterns with jumps, and the
+// removal of atoms that have another atom as a prefix. testdata/yarax/README.md compares
+// the estimate with counts measured on the engine; gen does not rely on it when YARA-X is
+// installed (a refused file is divided again).
 
 const (
 	// MaxAtoms is the most atoms YARA-X accepts in one compilation.
@@ -34,20 +45,31 @@ const (
 // Atoms estimates how many atoms YARA-X extracts from the pattern.
 func (p Pattern) Atoms() int {
 	if p.Kind == Hex {
+		tokens := normalise(p.Tokens)
 		n := 0
 		start := 0
-		for i, t := range p.Tokens {
+		for i, t := range tokens {
 			if t.T == TJump && (t.Max < 0 || t.Max > chainGap) {
-				n += pieceAtoms(p.Tokens[start:i])
+				n += pieceAtoms(tokens[start:i])
 				start = i + 1
 			}
 		}
-		return n + pieceAtoms(p.Tokens[start:])
+		return n + pieceAtoms(tokens[start:])
 	}
-	n := 1
-	if p.Has(Ascii) && p.Has(Wide) {
-		n = 2
+	// One atom for the plain form and one for the wide form; nocase multiplies each by the
+	// case variants of the letters in the window the engine takes its atom from.
+	forms := 0
+	if p.Has(Ascii) || !p.Has(Wide) {
+		forms += caseVariants(p.Value, p.Has(Nocase))
 	}
+	if p.Has(Wide) {
+		wide := make([]byte, 0, 2*len(p.Value))
+		for _, c := range p.Value {
+			wide = append(wide, c, 0)
+		}
+		forms += caseVariants(wide, p.Has(Nocase))
+	}
+	n := forms
 	b64 := 0
 	if p.Has(Base64) {
 		b64++
@@ -61,19 +83,124 @@ func (p Pattern) Atoms() int {
 	if m, ok := p.Mod(Xor); ok {
 		n *= m.Max - m.Min + 1
 	}
-	if p.Has(Nocase) {
-		letters := 0
-		for i, c := range p.Value {
-			if i == atomSize {
-				break
-			}
-			if c|0x20 >= 'a' && c|0x20 <= 'z' {
-				letters++
-			}
+	return n
+}
+
+// caseVariants is 1, or with nocase 2 to the number of letters in the best four-byte
+// window of the text (the first of the highest quality, as the engine picks it).
+func caseVariants(text []byte, nocase bool) int {
+	if !nocase {
+		return 1
+	}
+	lo, hi, best := 0, len(text), -1<<31
+	for i := 0; i+atomSize <= len(text); i++ {
+		if q := atomQuality(text[i : i+atomSize]); q > best {
+			lo, hi, best = i, i+atomSize, q
 		}
-		n <<= letters
+	}
+	n := 1
+	for _, c := range text[lo:hi] {
+		if c|0x20 >= 'a' && c|0x20 <= 'z' {
+			n *= 2
+		}
 	}
 	return n
+}
+
+// normalise rewrites alternations the way the engine's regular-expression library does
+// before atoms are chosen: nested alternations are flattened, alternatives that are single
+// bytes become one masked byte when together they are exactly a mask (and not all ASCII,
+// which the library keeps as a character class), and tokens that begin every alternative
+// are moved in front of the alternation.
+func normalise(tokens []HexToken) []HexToken {
+	out := make([]HexToken, 0, len(tokens))
+	for _, t := range tokens {
+		if t.T != TAlt {
+			out = append(out, t)
+			continue
+		}
+		var opts [][]HexToken
+		var flatten func(t HexToken)
+		flatten = func(t HexToken) {
+			for _, o := range t.Options {
+				o = normalise(o)
+				if len(o) == 1 && o[0].T == TAlt {
+					flatten(o[0])
+				} else {
+					opts = append(opts, o)
+				}
+			}
+		}
+		flatten(t)
+		same := func(a, b HexToken) bool {
+			am, bm := a.Mask, b.Mask
+			if a.T == TByte {
+				am = 0xff
+			}
+			if b.T == TByte {
+				bm = 0xff
+			}
+			fixed := (a.T == TByte || a.T == TMasked) && (b.T == TByte || b.T == TMasked)
+			return fixed && am == bm && a.V&am == b.V&bm
+		}
+		for { // lift the common first token
+			lift := len(opts) > 1
+			for _, o := range opts {
+				lift = lift && len(o) > 1 && same(o[0], opts[0][0])
+			}
+			if !lift {
+				break
+			}
+			out = append(out, opts[0][0])
+			for i := range opts {
+				opts[i] = opts[i][1:]
+			}
+		}
+		if m, ok := asMask(opts); ok {
+			out = append(out, m)
+		} else {
+			out = append(out, HexToken{T: TAlt, Options: opts})
+		}
+	}
+	return out
+}
+
+// asMask turns alternatives that are each one byte or masked byte into a single masked
+// byte, when the values they allow are exactly those of a mask and not all ASCII.
+func asMask(opts [][]HexToken) (HexToken, bool) {
+	var allowed [256]bool
+	for _, o := range opts {
+		if len(o) != 1 || (o[0].T != TByte && o[0].T != TMasked) {
+			return HexToken{}, false
+		}
+		m := o[0].Mask
+		if o[0].T == TByte {
+			m = 0xff
+		}
+		for v := 0; v < 256; v++ {
+			if byte(v)&m == o[0].V&m {
+				allowed[v] = true
+			}
+		}
+	}
+	and, or, n, high := byte(0xff), byte(0), 0, false
+	for v, ok := range allowed {
+		if ok {
+			and, or, n = and&byte(v), or|byte(v), n+1
+			high = high || v >= 0x80
+		}
+	}
+	mask := ^(and ^ or)
+	free := 0
+	for b := byte(1); b != 0; b <<= 1 {
+		if mask&b == 0 {
+			free++
+		}
+	}
+	if !high || n != 1<<free {
+		return HexToken{}, false
+	}
+	return HexToken{T: TMasked, V: and, Mask: mask}, true
 }
 
 // byteQuality is the engine's score for one byte of an atom under a mask.
@@ -105,7 +232,6 @@ func windowQuality(bytes, masks []byte) int {
 	q := 0
 	var seen [256]bool
 	unique := 0
-	var first byte
 	for i, b := range bytes {
 		m := byte(0xff)
 		if masks != nil {
@@ -113,15 +239,12 @@ func windowQuality(bytes, masks []byte) int {
 		}
 		q += byteQuality(b, m)
 		if m == 0xff && !seen[b] {
-			if unique == 0 {
-				first = b
-			}
 			seen[b] = true
 			unique++
 		}
 	}
 	if unique == 1 {
-		switch first {
+		switch bytes[0] { // the engine looks at the window's first byte, exact or not
 		case 0x00, 0x20, 0x90, 0xcc, 0xff:
 			return q - 5
 		}

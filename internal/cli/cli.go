@@ -18,6 +18,7 @@ import (
 	"github.com/stvemillertime/cerebro/internal/arch"
 	"github.com/stvemillertime/cerebro/internal/diag"
 	"github.com/stvemillertime/cerebro/internal/gen"
+	"github.com/stvemillertime/cerebro/internal/ir"
 	"github.com/stvemillertime/cerebro/internal/pipeline"
 	"github.com/stvemillertime/cerebro/internal/render"
 	"github.com/stvemillertime/cerebro/internal/sets"
@@ -76,7 +77,7 @@ Rules:
   --min-quality Q  drop patterns scored below weak|ok|good
   --max-patterns N stop with an error above N patterns (default 2000; 0 = no limit)
   --max-atoms N    YARA-X compiles at most 16,777,215 atoms (the short literals it searches
-                   for) at once. Above an estimated N per file (default 8000000) the rules
+                   for) at once. Above an estimated N per file (default 4000000) the rules
                    are divided: -o rules.yar writes rules_001.yar, rules_002.yar, …, to be
                    compiled and scanned one file at a time; 0 = always one file
   --no-comments  --no-dedupe
@@ -410,9 +411,10 @@ func sizeOK(s string) bool {
 }
 
 // DefaultMaxAtoms is the estimated number of atoms above which the output is divided into
-// files. It sits well under YARA-X's limit (ir.MaxAtoms) because the estimate is a model
-// of the engine, and because compile time grows with the atom count.
-const DefaultMaxAtoms = 8_000_000
+// files: a quarter of YARA-X's limit (ir.MaxAtoms), because the estimate is a model of the
+// engine and has been measured more than twice too low. When YARA-X is there to validate,
+// gen does not rely on it: a refused file makes it divide again at half the limit.
+const DefaultMaxAtoms = 4_000_000
 
 // partPath names the i-th of several output files after the -o path: rules.yar gives
 // rules_001.yar.
@@ -440,41 +442,35 @@ func (e env) gen(args []string, estimateOnly bool) int {
 	if estimateOnly {
 		return e.estimate(g)
 	}
-	res := gen.Generate(g.o)
-	var files []render.File
-	for i, f := range res.Files {
-		rf := render.File{Index: i + 1, Atoms: f.Atoms, Yar: render.Yara(f.Rules, render.Options{NoComments: g.o.NoComments})}
-		for _, r := range f.Rules {
-			rf.Rules = append(rf.Rules, r.Name)
+	var (
+		res   *gen.Result
+		files []render.File
+		yar   string
+		vr    validate.Report
+	)
+	first, before := g.o.MaxAtoms, 0
+	for {
+		res, files, yar, vr = e.build(g)
+		refused := false
+		for _, d := range res.Diagnostics {
+			refused = refused || (d.Origin == "yara-x" && strings.Contains(d.Message, "too many atoms"))
 		}
-		if len(res.Files) > 1 && g.format == "yar" && g.out != "" {
-			rf.Path = partPath(g.out, i)
+		if !refused {
+			break
 		}
-		files = append(files, rf)
-	}
-	yar := ""
-	if len(files) == 1 {
-		yar = files[0].Yar
-	}
-	if len(files) > 1 {
-		d := diag.New(diag.Warning, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), so they are divided into %d files; compile and scan with each file on its own", totalAtoms(res), g.o.MaxAtoms, len(files))
-		if g.format == "yar" && g.out == "" {
-			d = diag.New(diag.Error, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), and need %d files: give -o FILE to have them written as numbered files, use --format json, or narrow the sets", totalAtoms(res), g.o.MaxAtoms, len(files))
+		// The atom estimate was too low for these patterns. YARA-X has the last word: halve
+		// the limit and divide again, until every file compiles.
+		if g.o.MaxAtoms <= 1 || (g.o.MaxAtoms != first && len(files) <= before) { // dividing is off, or no longer changes anything
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "output/atoms",
+				"YARA-X compiles at most %d atoms at once and these rules hold more; let Cerebro divide them into files (--max-atoms, default %d) or narrow the sets", ir.MaxAtoms, DefaultMaxAtoms))
+			break
 		}
-		res.Diagnostics = append(res.Diagnostics, d)
+		before = len(files)
+		g.o.MaxAtoms /= 2
 	}
-	vr := validate.Report{Status: "skipped", Reason: "--validate none"}
-	over := false
-	for _, d := range res.Diagnostics {
-		over = over || d.Code == "budget/exceeded"
-	}
-	switch {
-	case over:
-		vr.Reason, yar, files = "pattern budget exceeded", "", nil
-	case len(res.Rules) == 0:
-		vr.Reason = "nothing generated"
-	case g.validate != "none":
-		vr = e.validate(g, res, files)
+	if g.o.MaxAtoms != first {
+		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Warning, "output/resplit",
+			"YARA-X refused a file divided at --max-atoms %d (too many atoms: the estimate was too low for these patterns), so the rules were divided again at %d", first, g.o.MaxAtoms))
 	}
 
 	code := ExitOK
@@ -528,6 +524,50 @@ func (e env) gen(args []string, estimateOnly bool) int {
 			len(res.Rules), len(res.Patterns), n, v, errs, warns, code)
 	}
 	return code
+}
+
+// build generates the rules, divides them into files and validates each file.
+func (e env) build(g *genFlags) (*gen.Result, []render.File, string, validate.Report) {
+	res := gen.Generate(g.o)
+	var files []render.File
+	for i, f := range res.Files {
+		rf := render.File{Index: i + 1, Atoms: f.Atoms, Yar: render.Yara(f.Rules, render.Options{NoComments: g.o.NoComments})}
+		for _, r := range f.Rules {
+			rf.Rules = append(rf.Rules, r.Name)
+		}
+		if len(res.Files) > 1 && g.format == "yar" && g.out != "" {
+			rf.Path = partPath(g.out, i)
+		}
+		files = append(files, rf)
+	}
+	yar := ""
+	if len(files) == 1 {
+		yar = files[0].Yar
+	}
+	nowhere := len(files) > 1 && g.format == "yar" && g.out == ""
+	if len(files) > 1 {
+		d := diag.New(diag.Warning, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), so they are divided into %d files; compile and scan with each file on its own", totalAtoms(res), g.o.MaxAtoms, len(files))
+		if nowhere {
+			d = diag.New(diag.Error, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), and need %d files: give -o FILE to have them written as numbered files, use --format json, or narrow the sets", totalAtoms(res), g.o.MaxAtoms, len(files))
+		}
+		res.Diagnostics = append(res.Diagnostics, d)
+	}
+	vr := validate.Report{Status: "skipped", Reason: "--validate none"}
+	over := false
+	for _, d := range res.Diagnostics {
+		over = over || d.Code == "budget/exceeded"
+	}
+	switch {
+	case over:
+		vr.Reason, yar, files = "pattern budget exceeded", "", nil
+	case len(res.Rules) == 0:
+		vr.Reason = "nothing generated"
+	case nowhere:
+		vr.Reason = "the rules need several files and no -o was given"
+	case g.validate != "none":
+		vr = e.validate(g, res, files)
+	}
+	return res, files, yar, vr
 }
 
 func totalAtoms(res *gen.Result) int {
@@ -606,8 +646,19 @@ func (e env) emit(g *genFlags, rep render.Report, files []render.File) error {
 				return nil
 			}
 			if err := os.WriteFile(f.Path, []byte(f.Yar), 0o644); err != nil {
-				return err
+				return fmt.Errorf("%v (files before %s were written)", err, filepath.Base(f.Path))
 			}
+		}
+		fmt.Fprintf(e.stderr, "cerebro: wrote %s to %s\n", files[0].Path, filepath.Base(files[len(files)-1].Path))
+		// Files of an earlier run are left alone, but they would be picked up by a glob.
+		var stale []string
+		for _, old := range []string{g.out, partPath(g.out, len(files))} {
+			if _, err := os.Stat(old); err == nil {
+				stale = append(stale, old)
+			}
+		}
+		if len(stale) > 0 {
+			fmt.Fprintf(e.stderr, "cerebro: %s is from an earlier run and is not part of this output; remove it before scanning with these files\n", strings.Join(stale, " and "))
 		}
 		return nil
 	}
@@ -760,7 +811,7 @@ func (e env) version(args []string) int {
 	build := ""
 	switch {
 	case gen.Commit != "" && gen.Date != "":
-		build = fmt.Sprintf(" (commit %.12s, built %s)", gen.Commit, gen.Date)
+		build = fmt.Sprintf(" (commit %.12s, %s)", gen.Commit, gen.Date)
 	case gen.Commit != "":
 		build = fmt.Sprintf(" (commit %.12s)", gen.Commit)
 	}

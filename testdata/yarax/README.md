@@ -66,8 +66,8 @@ atom for each key. For the tight strings of `kernel32.dll`:
 | Rules | Patterns | Atoms measured | Cerebro's estimate |
 |---|---|---|---|
 | `--set tight --arch sparc` | 1,014 | 16.38 to 16.52 million | 16,433,152 |
-| `--set tight --arch ppcle` | 1,014 | 262,000 to 393,000 | 166,464 |
-| `--set tight --arch ppc` | 1,014 | 131,000 to 262,000 | 393,984 |
+| `--set tight --arch ppcle` | 1,014 | 389,376 (exact) | 389,376 |
+| `--set tight --arch ppc` | 1,014 | 131,000 to 262,000 | 137,424 |
 | `--set tight --arch riscv32` | 1,014 | 262,000 to 393,000 | 275,808 |
 | `--set tight --arch arm` | 1,014 | 131,000 to 262,000 | 267,696 |
 | `--set tight --arch x64` | 1,014 | under 131,000 | 9,126 |
@@ -83,10 +83,18 @@ YARA-X does not report the number. It is measured from the limit: a text pattern
 number of such patterns that still compiles next to a set of rules says how many atoms the
 rules took.
 
-What Cerebro does: `internal/ir/atoms.go` estimates the atoms of each pattern by following
-the engine's own selection, and `gen` divides the output into files of at most
-`--max-atoms` estimated atoms (default 8,000,000, half the limit, because the estimate has
-been up to twice too low). Each file is compiled on its own.
+What Cerebro does: `internal/ir/atoms.go` estimates the atoms of each pattern with a port of
+the engine's own selection (credited in `CREDITS.md`), and `gen` divides the output into
+files of at most `--max-atoms` estimated atoms (default 4,000,000, a quarter of the limit).
+Each file is compiled on its own. The estimate is a model: an earlier version of it was 32
+times too low for half the little-endian PowerPC patterns, because the engine rewrites
+alternations before it chooses atoms (it moves tokens that begin every alternative in front,
+and turns single-byte alternatives into one class). It does not model YARA-X's fast regexp
+compiler. So when YARA-X is installed `gen` does not rely on it: a file YARA-X refuses is
+divided again at half the limit until every file compiles.
+
+Single patterns measured exactly (one `xor` range pattern makes up the remainder) are the
+cases of `TestAtomsMeasuredOnYaraX` in `internal/ir/atoms_test.go`.
 
 Rerun the measurement when YARA-X is upgraded; it takes several minutes:
 

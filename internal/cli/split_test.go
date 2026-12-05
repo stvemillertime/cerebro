@@ -96,7 +96,7 @@ func TestVersionShowsBuild(t *testing.T) {
 	defer func() { gen.Version, gen.Commit, gen.Date = v, c, d }()
 	gen.Version, gen.Commit, gen.Date = "1.2.3", "0123456789abcdef0123", "2026-12-05T00:00:00Z"
 	_, out, _ := run("", "version")
-	if !strings.HasPrefix(out, "cerebro 1.2.3 (commit 0123456789ab, built 2026-12-05T00:00:00Z)\n") {
+	if !strings.HasPrefix(out, "cerebro 1.2.3 (commit 0123456789ab, 2026-12-05T00:00:00Z)\n") {
 		t.Errorf("version: %q", out)
 	}
 	_, out, _ = run("", "version", "--json")

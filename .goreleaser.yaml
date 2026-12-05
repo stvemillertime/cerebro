@@ -23,7 +23,7 @@ builds:
       - -X github.com/stvemillertime/cerebro/internal/gen.Version={{ .Version }}
       - -X github.com/stvemillertime/cerebro/internal/gen.Commit={{ .FullCommit }}
       - -X github.com/stvemillertime/cerebro/internal/gen.Date={{ .CommitDate }}
-    # The commit time, not the build time, so that the same tag always builds the same bytes.
+    # The commit time, not the build time, so that the same tag builds the same binary.
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:

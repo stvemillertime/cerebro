@@ -65,9 +65,9 @@ jobs:
           yr check stack.yar
           ./cerebro gen -s kernel32.dll --set encodings,ciphers,crypto --validate yara-x --format json -q -o report.json
           # More atoms than one YARA-X compilation takes: numbered files, each compiled.
-          ./cerebro gen -s kernel32.dll --set tight --arch sparc,sparc64 --max-patterns 0 --validate none -q -o big.yar
+          ./cerebro gen -s kernel32.dll --set tight --arch sparc --max-patterns 0 --validate yara-x -q -o big.yar
           test ! -e big.yar
-          for f in big_0*.yar; do yr check "$f"; done
+          test -e big_002.yar
           ./cerebro check --json default.yar > /dev/null
           # The reference must be the one the tool prints.
           ./cerebro docs | diff - docs/transforms.md

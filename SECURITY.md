@@ -18,7 +18,7 @@ Fixes are made on the latest release only.
 
 Cerebro is a local command-line tool. It reads strings, wordlists and key files you give
 it, writes rule files, and, when the YARA-X command-line tool (`yr`) is installed, runs it
-on temporary files it has just written. It makes no network connections. Things worth
+on temporary files it has just written (and, for `cerebro check`, on the rule files you name). It makes no network connections. Things worth
 reporting include:
 
 - input (a string, a wordlist, a keys file, a pipeline) that makes Cerebro write outside
