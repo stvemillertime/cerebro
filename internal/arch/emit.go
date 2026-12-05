@@ -2,6 +2,7 @@ package arch
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
@@ -69,10 +70,10 @@ func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (pie
 	inner, _, _ := a.jump(o, a.Mid)
 	outer, _, _ := a.jump(o, a.Lead)
 	switch {
-	case reuse && inner.Max > 0 && max(inner.Max, outer.Max) > maxAltJump:
+	case reuse && inner.Max > 0 && max(inner.Max-inner.Min, outer.Max-outer.Min) > maxAltJump:
 		// An optional load is an alternation, which YARA-X does not match reliably next
-		// to jumps this long (see safe). So only the store is spelled out, and the jump
-		// in front of it is let to run over a load.
+		// to jumps with a range this wide (see safe). So only the store is spelled out,
+		// and the jump in front of it is let to run over a load.
 		both = piece{tokens: head.tokens, asm: [2][]byte{head.asm[0], both.asm[1]}, pre: maxLen(both.tokens) - maxLen(head.tokens)}
 	case reuse:
 		with, without := flat(both.tokens, maxFlat), flat(head.tokens, maxFlat)
@@ -178,22 +179,23 @@ func wild(t ir.HexToken) bool { return t.T == ir.TMasked && t.Mask == 0 }
 
 // result finishes a pattern: it is put in a shape YARA-X matches reliably (see safe), and
 // leading and trailing wildcards, which say nothing, are dropped.
-func result(p piece, keepAlts bool) (*Result, error) {
-	t, err := safe(p.tokens, keepAlts)
+func result(p piece) (*Result, error) {
+	t, err := safe(p.tokens)
 	if err != nil {
 		return nil, err
 	}
-	for len(t) > 0 && wild(t[0]) {
+	idle := func(x ir.HexToken) bool { return wild(x) || x.T == ir.TJump } // YARA-X takes no jump at either end
+	for len(t) > 0 && idle(t[0]) {
 		t = t[1:]
 	}
-	for len(t) > 0 && wild(t[len(t)-1]) {
+	for len(t) > 0 && idle(t[len(t)-1]) {
 		t = t[:len(t)-1]
 	}
-	if len(t) == 0 {
-		return nil, SkipError("nothing of the string is left to match with a gap this wide, skipped")
+	if len(p.asm[0]) > maxMatch {
+		return nil, SkipError(fmt.Sprintf("the code for a string this long spans more than %d bytes, the longest match YARA-X finds for a pattern with jumps, skipped", maxMatch))
 	}
 	r := &Result{Tokens: t, Samples: [][]byte{p.asm[0]}}
-	if string(p.asm[1]) != string(p.asm[0]) {
+	if string(p.asm[1]) != string(p.asm[0]) && len(p.asm[1]) <= maxMatch {
 		r.Samples = append(r.Samples, p.asm[1])
 	}
 	return r, nil
@@ -203,6 +205,14 @@ const sampleFrame = 8 // stack offset of the first byte in assembled samples
 
 // Emit builds the pattern for one input in one form.
 func (a *Arch) Emit(in []byte, o Options) (*Result, error) {
+	r, err := a.emit(in, o)
+	if errors.Is(err, errTooWide) {
+		return nil, a.tooWide()
+	}
+	return r, err
+}
+
+func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 	if o.Base != "" && o.Base != "any" && !a.Bases {
 		return nil, fmt.Errorf("%s does not distinguish base registers: base must be any", a.ID)
 	}
@@ -281,7 +291,7 @@ func (a *Arch) chunked(kind string, chunks []chunk, o Options) (*Result, error) 
 		seen[string(c.bytes)] = true
 		pieces = append(pieces, p)
 	}
-	return result(a.join(pieces, o, a.Lead), false)
+	return result(a.join(pieces, o, a.Lead))
 }
 
 // push builds a chain of pushes, last chunk first. Without a terminator an unaligned tail
@@ -322,7 +332,7 @@ func (a *Arch) push(in []byte, o Options) (*Result, error) {
 		}
 		pieces = append(pieces, p)
 	}
-	return result(a.join(pieces, o, nil), false)
+	return result(a.join(pieces, o, nil))
 }
 
 // windowed is the overlapping-window form: any 4-byte window of the string moved to the
@@ -412,7 +422,7 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	if len(loads) > 0 {
 		tail.tokens = append(append(choice(loads, ir.MaxAlternatives), inner), choice(saves, ir.MaxAlternatives)...)
 	}
-	return result(a.join([]piece{head, tail}, o, a.Lead), true)
+	return result(a.join([]piece{head, tail}, o, a.Lead))
 }
 
 // choice writes alternatives as compactly as YARA-X compiles well: shared leading and
@@ -479,5 +489,5 @@ func (a *Arch) callOver(data []byte, o Options) (*Result, error) {
 		}
 		p.add(after)
 	}
-	return result(p, false)
+	return result(p)
 }

@@ -241,7 +241,10 @@ func Resolve(text string) (*Pipeline, error) {
 		for i := len(pl.Steps) - 1; i >= 0; i-- {
 			if st := pl.Steps[i]; st.T.Kind == transform.Bytes {
 				if st.T.StepOnly {
-					return nil, fmt.Errorf("%s as the last step only reproduces YARA-X's xor modifier, which costs one pattern for every key: use xor(k) instead, or follow %s with another step", st.Text, st.T.ID)
+					return nil, fmt.Errorf("%s as the last step, or followed only by steps that move or flip bits, only reproduces YARA-X's xor modifier, which costs one pattern for every key: use xor(k) instead, or follow %s with an encoding or a code-pattern step", st.Text, st.T.ID)
+				}
+				if st.T.KeepsXor {
+					continue
 				}
 				break
 			}

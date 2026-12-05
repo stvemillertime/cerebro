@@ -103,7 +103,7 @@ var awkward = []string{"A", "ab", "abc", "cmd.exe", "kernel32.dll", "VirtualAllo
 // Self-consistency: bytes assembled from the instruction tables match their own pattern,
 // for every architecture, form, size and option, and the pattern is one YARA-X accepts.
 func TestSamplesMatchOwnPatterns(t *testing.T) {
-	emitted := 0
+	emitted, refused := 0, map[string]int{}
 	for _, a := range All() {
 		for _, form := range a.Forms() {
 			sizes := a.Sizes(form)
@@ -120,11 +120,12 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 							continue
 						}
 						what := a.ID + " " + form + " " + in
-						if err != nil && form == "windowed" && strings.Contains(err.Error(), "too wide") && fillerWidth(a)+o.GapMax-o.GapMin > maxAltJump {
-							continue // refused: see safe
+						if o.GapMax > 30 && len(in) > 20 && err == nil {
+							continue // this test's own matcher is slow on many wide jumps
 						}
-						if o.GapMax > 30 && len(in) > 20 {
-							continue // the test's own matcher is slow on many wide jumps
+						if err != nil && strings.Contains(err.Error(), "too wide") && o.GapMax-o.GapMin > a.MaxGapRange() {
+							refused[a.ID+" "+form]++
+							continue // alternative encodings next to a wide gap: see safe
 						}
 						if err != nil {
 							t.Fatalf("%s %+v: %v", what, o, err)
@@ -154,6 +155,11 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 	if emitted < 1000 {
 		t.Errorf("only %d patterns exercised", emitted)
 	}
+	// Where every instruction has one encoding (the nibble alternations aside), a wide
+	// gap is fine; x86 has several addressing forms and is refused.
+	if refused["arm64 load"] != 0 || refused["mips load"] != 0 || refused["ppc load"] != 0 || refused["dotnet load"] != 0 || refused["x86 store"] == 0 || refused["arm64 windowed"] == 0 {
+		t.Errorf("wide gaps refused: %v", refused)
+	}
 }
 
 // YARA-X 1.25 misses valid matches of a pattern that has both an alternation and a jump
@@ -161,16 +167,6 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 func unsafeForYaraX(tokens []ir.HexToken) bool { return hasAlt(tokens) && longJump(tokens) }
 
 // fillerWidth is the widest range of the code an architecture always has between pieces.
-func fillerWidth(a *Arch) int {
-	w := 0
-	for _, f := range []*Filler{a.Lead, a.Mid} {
-		if f != nil {
-			w = max(w, f.Max-f.Min)
-		}
-	}
-	return w
-}
-
 func render(t *testing.T, arch string, in string, o Options) string {
 	t.Helper()
 	r, err := must(t, arch).Emit([]byte(in), o)
@@ -432,6 +428,12 @@ func TestShortImmediateEncodings(t *testing.T) {
 		if !strings.Contains(got, piece) {
 			t.Errorf("x64 push lacks %q: %s", piece, got)
 		}
+	}
+	// x64: a value loaded into r8-r15 is stored with a REX prefix in front of the opcode.
+	rex, err := must(t, "x64").Emit([]byte("kk"), Options{Form: "load", Size: 1})
+	r8, _ := hex.DecodeString("41b06b" + "448845f0" + "448845f1") // mov r8b, 0x6b; mov [rbp-0x10], r8b; mov [rbp-0xf], r8b
+	if err != nil || ir.FindHex(rex.Tokens, r8) < 0 {
+		t.Errorf("x64: a store from r8b is not matched (%v)", err)
 	}
 	r, err := must(t, "arm").Emit([]byte("c\x00"), Options{Form: "load", Size: 2})
 	gcc, _ := hex.DecodeString("6300a0e3" + "b800cde1") // mov r0, #0x63; strh r0, [sp, #8]

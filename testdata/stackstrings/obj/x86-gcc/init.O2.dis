@@ -1,0 +1,21 @@
+
+obj/x86-gcc/init.O2.o:     file format elf32-i386
+
+
+Disassembly of section .text:
+
+00000000 <init>:
+   0:	83 ec 28             	sub    $0x28,%esp
+   3:	8d 44 24 0d          	lea    0xd(%esp),%eax
+   7:	c7 44 24 15 6c 6c 6f 	movl   $0x636f6c6c,0x15(%esp)
+   e:	63 
+   f:	c7 44 24 0d 56 69 72 	movl   $0x74726956,0xd(%esp)
+  16:	74 
+  17:	c7 44 24 11 75 61 6c 	movl   $0x416c6175,0x11(%esp)
+  1e:	41 
+  1f:	c7 44 24 18 63 45 78 	movl   $0x784563,0x18(%esp)
+  26:	00 
+  27:	50                   	push   %eax
+  28:	e8 fc ff ff ff       	call   29 <init+0x29>
+  2d:	83 c4 2c             	add    $0x2c,%esp
+  30:	c3                   	ret

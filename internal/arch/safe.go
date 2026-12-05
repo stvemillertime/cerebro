@@ -1,6 +1,7 @@
 package arch
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
@@ -13,6 +14,11 @@ import (
 // A rule that silently misses is worse than a looser one, so no pattern leaves this package
 // in that shape.
 const maxAltJump = 10
+
+// maxMatch is the longest match YARA-X 1.25 finds for a pattern with ranged jumps: 4096
+// bytes (measured: 4073 matched, 4173 did not). A string long enough for its code to pass
+// that can still match where the gaps are short.
+const maxMatch = 4000
 
 func hasAlt(tokens []ir.HexToken) bool {
 	for _, t := range tokens {
@@ -39,17 +45,67 @@ func longJump(tokens []ir.HexToken) bool {
 }
 
 // safe rewrites a pattern into one YARA-X matches reliably. A pattern with no alternation
-// or no long jump is left alone. Otherwise a long jump whose range is at most ten bytes
-// wide becomes fixed wildcards and a short jump ([6-16] is ?? ?? ?? ?? ?? ?? [0-10]); if
-// one is wider than that the alternations go instead, each replaced by the bytes its
-// alternatives share. keepAlts is for a form whose alternation is its point (windowed):
-// there a jump that wide is an error.
-func safe(tokens []ir.HexToken, keepAlts bool) ([]ir.HexToken, error) {
+// or no long jump is left alone. Otherwise:
+//
+//   - a long jump whose range is at most ten bytes wide becomes fixed wildcards and a
+//     short jump: [6-16] is ?? ?? ?? ?? ?? ?? [0-10];
+//   - if a wider one remains, every alternation that comes down to single bytes (a partly
+//     fixed nibble, or encodings that differ in one byte) gives up the bits that differ:
+//     (9c | 9d) becomes 9?;
+//   - if alternations between longer encodings remain after that, the pattern can't be
+//     made reliable and the gap is refused.
+func safe(tokens []ir.HexToken) ([]ir.HexToken, error) {
 	if !hasAlt(tokens) || !longJump(tokens) {
 		return tokens, nil
 	}
-	var out []ir.HexToken
-	wide := false
+	out, wide := shortenJumps(tokens)
+	if !wide {
+		return out, nil
+	}
+	var loose []ir.HexToken
+	for _, t := range out {
+		if t.T != ir.TAlt {
+			loose = append(loose, t)
+			continue
+		}
+		// Encodings that differ in one byte only (the base register, say) are an
+		// alternation between single bytes once what they share is pulled out.
+		for _, f := range factor(t.Options) {
+			if f.T != ir.TAlt {
+				loose = append(loose, f)
+				continue
+			}
+			m, ok := mergeBytes(f.Options)
+			if !ok {
+				return nil, errTooWide
+			}
+			loose = append(loose, m)
+		}
+	}
+	return loose, nil
+}
+
+var errTooWide = errors.New("gap too wide")
+
+// MaxGapRange is the widest gap range (max minus min) that every form of the architecture
+// takes. Code the platform always has between its instructions uses up part of the limit.
+func (a *Arch) MaxGapRange() int {
+	w := 0
+	for _, f := range []*Filler{a.Lead, a.Mid} {
+		if f != nil {
+			w = max(w, f.Max-f.Min)
+		}
+	}
+	return maxAltJump - w
+}
+
+func (a *Arch) tooWide() error {
+	return fmt.Errorf("the gap range is too wide here: YARA-X does not reliably match a pattern that has alternative encodings next to a jump with a range of more than %d bytes; for %s, give a gap whose max is at most %d above its min", maxAltJump, a.ID, a.MaxGapRange())
+}
+
+// shortenJumps rewrites every long jump with a narrow range, inside alternatives too, and
+// reports whether a long jump is left.
+func shortenJumps(tokens []ir.HexToken) (out []ir.HexToken, wide bool) {
 	for _, t := range tokens {
 		switch {
 		case t.T == ir.TJump && t.Max > maxAltJump && t.Max-t.Min <= maxAltJump:
@@ -58,99 +114,46 @@ func safe(tokens []ir.HexToken, keepAlts bool) ([]ir.HexToken, error) {
 			}
 			t.Min -= t.Max - maxAltJump
 			t.Max = maxAltJump
-			out = append(out, t)
-		case t.T == ir.TJump && t.Max > maxAltJump, t.T == ir.TAlt && longJump([]ir.HexToken{t}):
+		case t.T == ir.TJump && t.Max > maxAltJump:
 			wide = true
-			out = append(out, t)
-		default:
-			out = append(out, t)
-		}
-	}
-	if !wide {
-		return out, nil
-	}
-	if keepAlts {
-		return nil, fmt.Errorf("the gap range is too wide for this form: YARA-X does not match an alternation reliably next to a jump whose range spans more than %d bytes; narrow the gap", maxAltJump)
-	}
-	return trim(merge(tokens)), nil
-}
-
-// merge replaces each alternation by what its alternatives have in common: position by
-// position from the start, the bits on which all agree; then a jump for the bytes only
-// the longer ones have. The result matches everything the alternation matched, and more.
-func merge(tokens []ir.HexToken) []ir.HexToken {
-	var out []ir.HexToken
-	add := func(t ir.HexToken) {
-		if n := len(out); t.T == ir.TJump && n > 0 && out[n-1].T == ir.TJump {
-			out[n-1].Min, out[n-1].Max = out[n-1].Min+t.Min, out[n-1].Max+t.Max // YARA-X warns about consecutive jumps
-			return
+		case t.T == ir.TAlt:
+			alt := ir.HexToken{T: ir.TAlt}
+			for _, o := range t.Options {
+				so, w := shortenJumps(o)
+				alt.Options, wide = append(alt.Options, so), wide || w
+			}
+			t = alt
 		}
 		out = append(out, t)
 	}
-	for _, t := range tokens {
-		if t.T != ir.TAlt {
-			add(t)
-			continue
-		}
-		var opts [][]ir.HexToken
-		shortest, longest, jumps := -1, 0, false
-		for _, o := range t.Options {
-			o = merge(o)
-			lo, hi := 0, maxLen(o)
-			for _, x := range o {
-				switch x.T {
-				case ir.TJump:
-					lo, jumps = lo+x.Min, true
-				default:
-					lo++
-				}
-			}
-			if shortest < 0 || lo < shortest {
-				shortest = lo
-			}
-			longest = max(longest, hi)
-			opts = append(opts, o)
-		}
-		shared := shortest
-		if jumps {
-			shared = 0 // the alternatives do not line up byte for byte
-		}
-		for i := 0; i < shared; i++ {
-			mask, v := byte(0xff), opts[0][i].V
-			for _, o := range opts {
-				m := byte(0xff)
-				if o[i].T == ir.TMasked {
-					m = o[i].Mask
-				}
-				mask &= m
-				for _, nib := range []byte{0xf0, 0x0f} {
-					if (o[i].V^v)&nib != 0 {
-						mask &^= nib
-					}
-				}
-			}
-			if mask == 0xff {
-				add(ir.HexToken{T: ir.TByte, V: v})
-			} else {
-				add(ir.HexToken{T: ir.TMasked, V: v & mask, Mask: mask})
-			}
-		}
-		if longest > shared {
-			add(ir.HexToken{T: ir.TJump, Min: shortest - shared, Max: longest - shared})
-		}
-	}
-	return out
+	return out, wide
 }
 
-// trim drops what says nothing at either end of a pattern: wildcards, and jumps, which
-// YARA-X does not accept there.
-func trim(t []ir.HexToken) []ir.HexToken {
-	idle := func(x ir.HexToken) bool { return x.T == ir.TJump || wild(x) }
-	for len(t) > 0 && idle(t[0]) {
-		t = t[1:]
+// mergeBytes turns an alternation between single bytes into one byte that keeps the
+// nibbles all of them share. It matches every alternative, and other values of a nibble
+// they differ in.
+func mergeBytes(options [][]ir.HexToken) (ir.HexToken, bool) {
+	mask, v := byte(0xff), byte(0)
+	for i, o := range options {
+		if len(o) != 1 || (o[0].T != ir.TByte && o[0].T != ir.TMasked) {
+			return ir.HexToken{}, false
+		}
+		m := byte(0xff)
+		if o[0].T == ir.TMasked {
+			m = o[0].Mask
+		}
+		if i == 0 {
+			v = o[0].V
+		}
+		mask &= m
+		for _, nib := range []byte{0xf0, 0x0f} {
+			if (o[0].V^v)&nib != 0 {
+				mask &^= nib
+			}
+		}
 	}
-	for len(t) > 0 && idle(t[len(t)-1]) {
-		t = t[:len(t)-1]
+	if mask == 0xff {
+		return ir.HexToken{T: ir.TByte, V: v}, true
 	}
-	return t
+	return ir.HexToken{T: ir.TMasked, V: v & mask, Mask: mask}, true
 }

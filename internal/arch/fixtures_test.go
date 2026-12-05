@@ -39,10 +39,30 @@ func fixtureInput(a *Arch, object string) string {
 	return "kernel32.dll" // the bytecode fixtures: see src/bytecode
 }
 
-// objects lists an architecture's fixture files: everything but the listings.
-func objects(t *testing.T, a *Arch) []string {
+// gccDirs are fixture directories that hold a second compiler's output for an architecture.
+var gccDirs = map[string]string{"x86-gcc": "x86", "x64-gcc": "x64"}
+
+// fixtureArch returns the architecture a fixture directory belongs to.
+func fixtureArch(t *testing.T, dir string) *Arch {
+	if id, ok := gccDirs[dir]; ok {
+		return must(t, id)
+	}
+	return must(t, dir)
+}
+
+// fixtureDirs lists every fixture directory: one per architecture, and the GCC ones.
+func fixtureDirs() []string {
+	dirs := IDs()
+	for d := range gccDirs {
+		dirs = append(dirs, d)
+	}
+	return dirs
+}
+
+// objects lists a fixture directory's files: everything but the listings.
+func objects(t *testing.T, a *Arch, dir string) []string {
 	t.Helper()
-	all, _ := filepath.Glob(filepath.Join(fixtures, "obj", a.ID, "*"))
+	all, _ := filepath.Glob(filepath.Join(fixtures, "obj", dir, "*"))
 	var out []string
 	for _, f := range all {
 		if !strings.HasSuffix(f, ".dis") {
@@ -54,7 +74,7 @@ func objects(t *testing.T, a *Arch) []string {
 		want = 1 // one compiled class, dex or assembly
 	}
 	if len(out) != want {
-		t.Fatalf("%s: %d fixture objects, want %d (run testdata/stackstrings/build.sh --docker)", a.ID, len(out), want)
+		t.Fatalf("%s: %d fixture objects, want %d (run testdata/stackstrings/build.sh --docker)", dir, len(out), want)
 	}
 	return out
 }
@@ -84,6 +104,11 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 		"x64": {{"chars.O0", Options{Form: "store", Size: 1}}, {"wide.O0", Options{Form: "store", Size: 2}},
 			{"chars.O2", Options{Form: "load", Size: 8}}, {"chars.O2", Options{Form: "mixed", Nul: 1}}, // movabs + store, then a dword and a byte
 			{"init.O2", Options{Form: "load", Size: 8}}},
+		// GCC: immediate stores through esp and ebp; on x64 a movabs, the stack adjustment, then the store
+		"x86-gcc": {{"chars.O0", Options{Form: "store", Size: 1, Base: "bp"}}, {"wide.O0", Options{Form: "store", Size: 2}},
+			{"chars.O2", Options{Form: "store", Size: 4, Base: "sp"}}, {"chars.O2", Options{Form: "mixed", Nul: 1}}, {"init.O0", Options{Form: "store", Size: 4, Base: "bp"}}},
+		"x64-gcc": {{"chars.O0", Options{Form: "store", Size: 1}}, {"wide.O0", Options{Form: "store", Size: 2}}, {"init.O0", Options{Form: "load", Size: 8}},
+			{"init.O2", Options{Form: "load", Size: 8, GapMax: 4}}},
 		"arm64":    byteWise,
 		"arm64be":  {{"chars.O0", Options{Form: "load", Size: 1}}, {"wide.O0", Options{Form: "load", Size: 2}}},
 		"arm":      armO2,
@@ -115,10 +140,10 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 		"dalvik": {{"classes", Options{Form: "load", Size: 1}}},
 		"dotnet": {{"Chars", Options{Form: "load", Size: 1}}, {"Chars:VirtualAllocEx", Options{Form: "load", Size: 1}}},
 	} {
-		a := must(t, id)
+		a := fixtureArch(t, id)
 		for _, w := range wants {
 			var data []byte
-			for _, path := range objects(t, a) {
+			for _, path := range objects(t, a, id) {
 				if name, _, _ := strings.Cut(w.object, ":"); strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) == name {
 					data, _ = os.ReadFile(path)
 				}
@@ -144,12 +169,13 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 // literal-pool load (AArch64 and SuperH at -O2) or a data table (d8's array initialiser)
 // is not a stack string: those objects match nothing.
 func TestPatternsDoNotMatchOtherCode(t *testing.T) {
-	for _, a := range All() {
-		for _, path := range objects(t, a) {
+	for _, dir := range fixtureDirs() {
+		a := fixtureArch(t, dir)
+		for _, path := range objects(t, a, dir) {
 			data, _ := os.ReadFile(path)
 			object := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 			inputs := []string{"LoadLibraryA", utf16("ntdll", a.DataBE)}
-			if (strings.HasPrefix(a.ID, "arm64") || strings.HasPrefix(a.ID, "sh4")) && strings.HasSuffix(object, ".O2") && !strings.HasPrefix(object, "wide") {
+			if (strings.HasPrefix(dir, "arm64") || strings.HasPrefix(dir, "sh4")) && strings.HasSuffix(object, ".O2") && !strings.HasPrefix(object, "wide") {
 				inputs = append(inputs, fixtureInput(a, object))
 			}
 			if a.ID == "dalvik" {

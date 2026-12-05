@@ -1,0 +1,29 @@
+
+obj/x64-gcc/chars.O0.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+   0:	55                   	push   %rbp
+   1:	48 89 e5             	mov    %rsp,%rbp
+   4:	48 83 ec 10          	sub    $0x10,%rsp
+   8:	c6 45 f3 6b          	movb   $0x6b,-0xd(%rbp)
+   c:	c6 45 f4 65          	movb   $0x65,-0xc(%rbp)
+  10:	c6 45 f5 72          	movb   $0x72,-0xb(%rbp)
+  14:	c6 45 f6 6e          	movb   $0x6e,-0xa(%rbp)
+  18:	c6 45 f7 65          	movb   $0x65,-0x9(%rbp)
+  1c:	c6 45 f8 6c          	movb   $0x6c,-0x8(%rbp)
+  20:	c6 45 f9 33          	movb   $0x33,-0x7(%rbp)
+  24:	c6 45 fa 32          	movb   $0x32,-0x6(%rbp)
+  28:	c6 45 fb 2e          	movb   $0x2e,-0x5(%rbp)
+  2c:	c6 45 fc 64          	movb   $0x64,-0x4(%rbp)
+  30:	c6 45 fd 6c          	movb   $0x6c,-0x3(%rbp)
+  34:	c6 45 fe 6c          	movb   $0x6c,-0x2(%rbp)
+  38:	c6 45 ff 00          	movb   $0x0,-0x1(%rbp)
+  3c:	48 8d 45 f3          	lea    -0xd(%rbp),%rax
+  40:	48 89 c7             	mov    %rax,%rdi
+  43:	e8 00 00 00 00       	call   48 <chars+0x48>
+  48:	90                   	nop
+  49:	c9                   	leave
+  4a:	c3                   	ret

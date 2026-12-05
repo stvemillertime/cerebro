@@ -47,7 +47,7 @@ func stackEmitter(a *arch.Arch) *Transform {
 		params = append(params, enum("base", "Register the stack is addressed through: bp (frame pointer), sp (stack pointer) or any", "any", "any", "bp", "sp"))
 	}
 	params = append(params,
-		ParamSpec{Name: "gap", Type: "range", Desc: "Bytes of unrelated code allowed between instructions, e.g. 0-8", Default: 0, Bounded: true, Min: 0, Max: 64},
+		ParamSpec{Name: "gap", Type: "range", Desc: "Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump", Default: 0, Bounded: true, Min: 0, Max: 64},
 		enum("order", "fwd: first chunk first. rev: last chunk first, as optimising compilers often emit", "fwd", "fwd", "rev"),
 		ParamSpec{Name: "nul", Type: "int", Desc: "NUL terminator bytes built along with the string", Default: 0, Bounded: true, Min: 0, Max: 2},
 	)
@@ -62,6 +62,12 @@ func stackEmitter(a *arch.Arch) *Transform {
 		Params: params,
 		Check: func(p Params) error {
 			form, size := p.Str("form"), p.Str("size")
+			if form == "callover" && p["gap"] != nil && p["gap"] != 0 {
+				return fmt.Errorf("gap does not apply to form=callover: the string follows the call directly")
+			}
+			if (form == "push" || form == "callover") && a.Bases && p.Str("base") != "any" {
+				return fmt.Errorf("base does not apply to form=%s, which does not address the stack through a register", form)
+			}
 			if !sized(form) {
 				if size != "1" {
 					return fmt.Errorf("size does not apply to form=%s, which chooses its own chunk sizes", form)
@@ -117,9 +123,18 @@ func fixedBytes(tokens []ir.HexToken) []byte {
 
 func init() {
 	xorb := keyed("xorb", "byte XOR k (pipeline step)", "Every byte XORed with k, as a step before another step or a stack-string form: xorb(1-255) | stack_x64(mixed) is a tight string. "+
-		"On its own it would only repeat YARA-X's xor modifier at one pattern per key, so a pipeline can't end with it.", "k", 255,
-		Example{"xorb(1) | not", "HAL", "\xb6\xbf\xb2"}, func(b byte, k int) byte { return b ^ byte(k) })
+		"On its own, or followed only by steps that move or flip bits (reverse, not, rol), it would only repeat YARA-X's xor modifier at one pattern per key, so a pipeline can't end that way.", "k", 255,
+		Example{"xorb(1) | add(1)", "HAL", "JAN"}, func(b byte, k int) byte { return b ^ byte(k) })
 	xorb.StepOnly = true
+	// After these a byte XOR is still a byte XOR (of the moved bytes, or with a flipped or
+	// rotated key), so xorb in front of them is the xor modifier behind them.
+	for _, id := range []string{"reverse", "flipflop", "swap4", "swap8", "halves", "utf16swap", "not", "rol", "ror"} {
+		t, ok := registry[id]
+		if !ok {
+			panic("no transform " + id)
+		}
+		t.KeepsXor = true
+	}
 	register(xorb,
 		&Transform{ID: "utf32le", Family: "rearrange", Kind: Bytes, Label: "UTF-32LE as bytes",
 			Desc:     "Each byte followed by three 00 bytes, as a pipeline step: a string held as an array of 32-bit characters, or of characters stored as ints.",

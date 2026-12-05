@@ -46,7 +46,14 @@ func x86(id, label, notes string, x64 bool) *Arch {
 	store := func(prefix, op string, size int) Seq {
 		return Seq{opcode(prefix, op), {Alts: x86addr("000")}, one(imm(size))}
 	}
-	save := func(op string) Seq { return Seq{one(op), {Alts: x86addr("rrr")}} }
+	// A store from r8-r15 carries a REX prefix, between the 16-bit prefix and the opcode.
+	save := func(prefix, op string) Seq {
+		p := Part{Alts: []Alt{{Bits: prefix + op}}}
+		if x64 {
+			p.Alts = append(p.Alts, Alt{Bits: prefix + "0100 0!0? " + op})
+		}
+		return Seq{p, {Alts: x86addr("rrr")}}
+	}
 	a := &Arch{ID: id, Label: label, Notes: notes, Unit: 1, ImmLE: true, Bases: true,
 		Store: map[int]Seq{
 			1: store("", "11000110", 1),          // mov byte [..], imm8
@@ -59,9 +66,9 @@ func x86(id, label, notes string, x64 bool) *Arch {
 			4: {{Alts: []Alt{{Bits: movR32 + imm(4)}, {Bits: "01101000" + imm(4) + popReg}}}}, // mov r32 | push imm32, pop
 		},
 		Save: map[int]Seq{
-			1: save("10001000"),          // mov [..], r8
-			2: save("01100110 10001001"), // mov [..], r16
-			4: save("10001001"),          // mov [..], r32
+			1: save("", "10001000"),          // mov [..], r8
+			2: save("01100110 ", "10001001"), // mov [..], r16
+			4: save("", "10001001"),          // mov [..], r32
 		},
 		// push imm32, or push imm8 for a small value: assemblers pick the short form
 		Push: &PushSpec{Size: 4, Op: Seq{{Alts: []Alt{{Bits: "01101000" + imm(4)}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}, Zero: Seq{one(pushI8 + "00000000")}},
@@ -70,7 +77,8 @@ func x86(id, label, notes string, x64 bool) *Arch {
 	if x64 {
 		movabs := "0100100? " + movR32 + imm(8) // movabs r64, imm64
 		a.Load[8] = Seq{one(movabs)}
-		a.Save[8] = save("01001?0? 10001001") // mov [..], r64
+		a.Save[8] = Seq{one("01001?0? 10001001"), {Alts: x86addr("rrr")}}                                // mov [..], r64
+		a.Load[2][0].Alts = append(a.Load[2][0].Alts, Alt{Bits: "01100110 0100000! " + movR32 + imm(2)}) // mov r8w-r15w, imm16
 		// movabs then push of the register; a value that fits is pushed directly (sign-extended)
 		a.Push = &PushSpec{Size: 8, Zero: Seq{one(pushI8 + "00000000")},
 			Op: Seq{{Alts: []Alt{{Bits: movabs + popRegAsPush}, {Bits: "01101000" + imm(4), Max: 0x7fffffff}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}}

@@ -1,0 +1,31 @@
+
+obj/x86-gcc/chars.O0.o:     file format elf32-i386
+
+
+Disassembly of section .text:
+
+00000000 <chars>:
+   0:	55                   	push   %ebp
+   1:	89 e5                	mov    %esp,%ebp
+   3:	83 ec 18             	sub    $0x18,%esp
+   6:	c6 45 eb 6b          	movb   $0x6b,-0x15(%ebp)
+   a:	c6 45 ec 65          	movb   $0x65,-0x14(%ebp)
+   e:	c6 45 ed 72          	movb   $0x72,-0x13(%ebp)
+  12:	c6 45 ee 6e          	movb   $0x6e,-0x12(%ebp)
+  16:	c6 45 ef 65          	movb   $0x65,-0x11(%ebp)
+  1a:	c6 45 f0 6c          	movb   $0x6c,-0x10(%ebp)
+  1e:	c6 45 f1 33          	movb   $0x33,-0xf(%ebp)
+  22:	c6 45 f2 32          	movb   $0x32,-0xe(%ebp)
+  26:	c6 45 f3 2e          	movb   $0x2e,-0xd(%ebp)
+  2a:	c6 45 f4 64          	movb   $0x64,-0xc(%ebp)
+  2e:	c6 45 f5 6c          	movb   $0x6c,-0xb(%ebp)
+  32:	c6 45 f6 6c          	movb   $0x6c,-0xa(%ebp)
+  36:	c6 45 f7 00          	movb   $0x0,-0x9(%ebp)
+  3a:	83 ec 0c             	sub    $0xc,%esp
+  3d:	8d 45 eb             	lea    -0x15(%ebp),%eax
+  40:	50                   	push   %eax
+  41:	e8 fc ff ff ff       	call   42 <chars+0x42>
+  46:	83 c4 10             	add    $0x10,%esp
+  49:	90                   	nop
+  4a:	c9                   	leave
+  4b:	c3                   	ret

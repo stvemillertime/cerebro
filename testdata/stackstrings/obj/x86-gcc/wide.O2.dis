@@ -1,0 +1,21 @@
+
+obj/x86-gcc/wide.O2.o:     file format elf32-i386
+
+
+Disassembly of section .text:
+
+00000000 <wide>:
+   0:	83 ec 28             	sub    $0x28,%esp
+   3:	8d 44 24 0c          	lea    0xc(%esp),%eax
+   7:	c7 44 24 0c 63 00 6d 	movl   $0x6d0063,0xc(%esp)
+   e:	00 
+   f:	c7 44 24 10 64 00 2e 	movl   $0x2e0064,0x10(%esp)
+  16:	00 
+  17:	c7 44 24 14 65 00 78 	movl   $0x780065,0x14(%esp)
+  1e:	00 
+  1f:	c7 44 24 18 65 00 00 	movl   $0x65,0x18(%esp)
+  26:	00 
+  27:	50                   	push   %eax
+  28:	e8 fc ff ff ff       	call   29 <wide+0x29>
+  2d:	83 c4 2c             	add    $0x2c,%esp
+  30:	c3                   	ret

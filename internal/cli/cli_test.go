@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -184,7 +185,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		if !strings.Contains(forms, " load ") {
 			main = "store"
 		}
-		tight = append(tight, "xorb(1-3)|stack_"+id+"("+main+",gap=0-8)")
+		tight = append(tight, "xorb(1-3)|stack_"+id+"("+main+",gap=0-"+strconv.Itoa(min(8, a.MaxGapRange()))+")")
 		if strings.Contains(forms, " mixed ") {
 			tight = append(tight, "add(254-255)|stack_"+id+"(mixed,nul=1,order=rev)")
 		}
@@ -192,6 +193,9 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 			tight = append(tight, "not|utf16le|stack_"+id+"(windowed,gap=4)")
 		}
 	}
+	// Gaps past what YARA-X matches reliably next to an alternation: see internal/arch/safe.go.
+	tight = append(tight, "stack_arm64(load,gap=0-24)", "xorb(1-2)|stack_dotnet(load,gap=0-20)", "stack_x86(store,gap=12-20)", "stack_jvm(load,gap=23-30)",
+		"stack_riscv64(load,gap=10-18)", "stack_wasm(mixed,gap=0-12)", "stack_sh4(load,gap=0-8)", "stack_ppc(load,size=4,gap=0-40)")
 	extra := strings.Join(tight, ",") + "," + `xor(0-255),xor(7),wide|xor(3-9),ascii|wide,ascii|wide|nocase,ascii|wide|xor,fullword,wide|fullword,nocase|fullword,base64|wide,ascii|wide|base64,` +
 		`base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),wide|base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),` +
 		`add(1-255)|xor,sub(250-255),ror(1-7),not|wide,utf16le|base64x,utf16le|utf16swap,swap4(tail=reverse),swap8(tail=reverse),` +
@@ -360,19 +364,22 @@ func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
 		}
 		rule := strings.TrimPrefix(f[0], "cerebro_stack_")
 		arch, object := filepath.Base(filepath.Dir(f[1])), filepath.Base(f[1])
-		if class(rule) != class(arch) {
+		if class(rule) != class(strings.TrimSuffix(arch, "-gcc")) { // x86-gcc holds GCC's output for x86
 			t.Errorf("rule for %s matches %s/%s", rule, arch, object)
 		}
-		if rule == arch {
+		if rule == strings.TrimSuffix(arch, "-gcc") {
 			hit[arch+"/"+object] = true
 		}
 	}
-	for _, arch := range []string{"x86", "x64", "arm64", "arm64be", "arm", "armeb", "thumb", "thumbeb", "mips", "mipsel", "mips64", "mips64el"} {
+	for _, arch := range []string{"x86", "x64", "arm64", "arm64be", "arm", "armeb", "thumb", "thumbeb", "mips", "mipsel", "mips64", "mips64el",
+		"ppc", "ppcle", "ppc64", "ppc64le", "riscv32", "riscv64", "sparc", "sparc64", "m68k", "sh4", "sh4eb", "wasm", "x86-gcc", "x64-gcc"} {
 		if !hit[arch+"/chars.O0.o"] {
 			t.Errorf("the %s rule misses %s/chars.O0.o", arch, arch)
 		}
 	}
-	for _, o := range []string{"x86/chars.O2.o", "x86/init.O2.o", "x64/chars.O2.o", "x64/init.O2.o", "arm/chars.O2.o", "thumb/chars.O2.o", "thumbeb/init.O2.o"} {
+	for _, o := range []string{"x86/chars.O2.o", "x86/init.O2.o", "x64/chars.O2.o", "x64/init.O2.o", "arm/chars.O2.o", "thumb/chars.O2.o", "thumbeb/init.O2.o",
+		"ppc/chars.O2.o", "ppcle/init.O2.o", "riscv32/init.O2.o", "riscv64/chars.O2.o", "m68k/chars.O2.o", "m68k/init.O2.o", "wasm/chars.O2.o", "x86-gcc/chars.O2.o", "x86-gcc/init.O0.o",
+		"jvm/Chars.class", "dalvik/classes.dex", "dotnet/Chars.exe"} { // the bytecode gates are the class, dex and managed-PE headers
 		if !hit[o] {
 			t.Errorf("no rule of its architecture matches %s", o)
 		}

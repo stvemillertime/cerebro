@@ -18,7 +18,7 @@ if [ "${1:-}" = "--docker" ]; then
     # SuperH cross compilers for amd64 hosts only). The C# compiler does not survive
     # emulation, so it runs in a second container of the host's own architecture.
     docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work debian:bookworm-slim sh -c \
-        'apt-get update -qq && apt-get install -y -qq --no-install-recommends clang llvm gcc-m68k-linux-gnu gcc-sh4-linux-gnu \
+        'apt-get update -qq && apt-get install -y -qq --no-install-recommends clang llvm gcc gcc-m68k-linux-gnu gcc-sh4-linux-gnu \
             default-jdk-headless dexdump xxd curl ca-certificates >/dev/null && ./build.sh'
     exec docker run --rm -v "$PWD":/work -w /work debian:bookworm-slim sh -c \
         'apt-get update -qq && apt-get install -y -qq --no-install-recommends mono-mcs mono-utils >/dev/null && ./build.sh --dotnet'
@@ -29,7 +29,8 @@ OBJDUMP=${OBJDUMP:-llvm-objdump}
 MC=${MC:-llvm-mc}
 
 # name | compiler (clang, or a GCC cross compiler) | compiler flags | sample disassembler:
-# llvm-mc arguments for clang targets, objdump arguments for GCC targets
+# llvm-mc arguments for clang targets, objdump arguments for GCC targets; none where the
+# name-gcc fixtures only add a second compiler to an architecture that has a listing
 TARGETS='
 x86|clang|--target=i686-linux-gnu|-triple=i686
 x64|clang|--target=x86_64-linux-gnu|-triple=x86_64
@@ -55,6 +56,8 @@ m68k|m68k-linux-gnu-gcc||-m m68k
 sh4|sh4-linux-gnu-gcc|-ml|-m sh4 -EL
 sh4eb|sh4-linux-gnu-gcc|-mb|-m sh4 -EB
 wasm|clang|--target=wasm32-unknown-unknown|
+x86-gcc|x86_64-linux-gnu-gcc|-m32 -fcf-protection=none|
+x64-gcc|x86_64-linux-gnu-gcc|-fcf-protection=none|
 '
 
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }

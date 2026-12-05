@@ -55,16 +55,22 @@ func TestStackEmitters(t *testing.T) {
 
 func TestStackEmitterErrors(t *testing.T) {
 	for text, want := range map[string]string{
-		"stack_arm64(push)":          "form must be one of", // arm64 has no push form
-		"stack_x86(push,size=4)":     "size does not apply", // push chooses its own chunk size
-		"stack_x86(load,size=8)":     "size",                // eight-byte chunks are x64 only
-		"stack_arm64(load,base=sp)":  "no parameter",        // only x86 distinguishes base registers
-		"stack_x86(store) | reverse": "can't follow",        // bytes steps come first
-		"stack_x86(store) | wide":    "private",             // hex patterns take only the private modifier
-		"xorb(1-255)":                "xor modifier",        // as a last step it only reproduces the modifier
-		"reverse | xorb(5) | wide":   "xor modifier",
-		"stack_x86(store,gap=8-2)":   "min > max",
-		"stack_x86(mixed,nul=3)":     "out of range",
+		"stack_arm64(push)":           "form must be one of", // arm64 has no push form
+		"stack_x86(push,size=4)":      "size does not apply", // push chooses its own chunk size
+		"stack_x86(load,size=8)":      "size",                // eight-byte chunks are x64 only
+		"stack_arm64(load,base=sp)":   "no parameter",        // only x86 distinguishes base registers
+		"stack_x86(store) | reverse":  "can't follow",        // bytes steps come first
+		"stack_x86(store) | wide":     "private",             // hex patterns take only the private modifier
+		"xorb(1-255)":                 "xor modifier",        // as a last step it only reproduces the modifier
+		"reverse | xorb(5) | wide":    "xor modifier",
+		"xorb(5) | reverse":           "xor modifier", // XOR then reverse is reverse then XOR
+		"xorb(1-9) | not | flipflop":  "xor modifier",
+		"stack_x86(callover,gap=4)":   "gap does not apply",
+		"stack_x86(store,gap=0-24)":   "too wide", // alternative addressing forms next to a wide jump: YARA-X would miss matches
+		"stack_x86(push,base=sp)":     "base does not apply",
+		"stack_x64(callover,base=bp)": "base does not apply",
+		"stack_x86(store,gap=8-2)":    "min > max",
+		"stack_x86(mixed,nul=3)":      "out of range",
 	} {
 		_, err := Resolve(text)
 		if err == nil {

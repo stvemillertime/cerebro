@@ -1,0 +1,17 @@
+
+obj/x64-gcc/chars.O2.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+   0:	48 83 ec 18          	sub    $0x18,%rsp
+   4:	48 8b 05 00 00 00 00 	mov    0x0(%rip),%rax        # b <chars+0xb>
+   b:	48 89 e7             	mov    %rsp,%rdi
+   e:	c6 44 24 0c 00       	movb   $0x0,0xc(%rsp)
+  13:	48 89 04 24          	mov    %rax,(%rsp)
+  17:	8b 05 00 00 00 00    	mov    0x0(%rip),%eax        # 1d <chars+0x1d>
+  1d:	89 44 24 08          	mov    %eax,0x8(%rsp)
+  21:	e8 00 00 00 00       	call   26 <chars+0x26>
+  26:	48 83 c4 18          	add    $0x18,%rsp
+  2a:	c3                   	ret
