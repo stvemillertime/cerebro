@@ -1,0 +1,13 @@
+
+obj/x64/wide.O2.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <wide>:
+       0: 48 83 ec 18                  	subq	$24, %rsp
+       4: 0f 28 05 00 00 00 00         	movaps	(%rip), %xmm0           # 0xb <wide+0xb>
+       b: 0f 29 04 24                  	movaps	%xmm0, (%rsp)
+       f: 48 89 e7                     	movq	%rsp, %rdi
+      12: e8 00 00 00 00               	callq	0x17 <wide+0x17>
+      17: 48 83 c4 18                  	addq	$24, %rsp
+      1b: c3                           	retq

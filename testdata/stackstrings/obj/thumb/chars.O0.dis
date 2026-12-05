@@ -1,0 +1,36 @@
+
+obj/thumb/chars.O0.o:	file format elf32-littlearm
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: 80 b5        	push	{r7, lr}
+       2: 6f 46        	mov	r7, sp
+       4: 84 b0        	sub	sp, #16
+       6: 6b 20        	movs	r0, #107
+       8: 07 f8 0d 0c  	strb	r0, [r7, #-13]
+       c: 65 20        	movs	r0, #101
+       e: 07 f8 0c 0c  	strb	r0, [r7, #-12]
+      12: 72 21        	movs	r1, #114
+      14: 07 f8 0b 1c  	strb	r1, [r7, #-11]
+      18: 6e 21        	movs	r1, #110
+      1a: 07 f8 0a 1c  	strb	r1, [r7, #-10]
+      1e: 07 f8 09 0c  	strb	r0, [r7, #-9]
+      22: 6c 20        	movs	r0, #108
+      24: 07 f8 08 0c  	strb	r0, [r7, #-8]
+      28: 33 21        	movs	r1, #51
+      2a: 07 f8 07 1c  	strb	r1, [r7, #-7]
+      2e: 32 21        	movs	r1, #50
+      30: 07 f8 06 1c  	strb	r1, [r7, #-6]
+      34: 2e 21        	movs	r1, #46
+      36: 07 f8 05 1c  	strb	r1, [r7, #-5]
+      3a: 64 21        	movs	r1, #100
+      3c: 07 f8 04 1c  	strb	r1, [r7, #-4]
+      40: 07 f8 03 0c  	strb	r0, [r7, #-3]
+      44: 07 f8 02 0c  	strb	r0, [r7, #-2]
+      48: 00 20        	movs	r0, #0
+      4a: 07 f8 01 0c  	strb	r0, [r7, #-1]
+      4e: a7 f1 0d 00  	sub.w	r0, r7, #13
+      52: ff f7 fe ff  	bl	0x52 <chars+0x52>       @ imm = #-4
+      56: 04 b0        	add	sp, #16
+      58: 80 bd        	pop	{r7, pc}

@@ -1,0 +1,42 @@
+
+obj/mips/chars.O0.o:	file format elf32-mips
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: 27 bd ff d8  	addiu	$sp, $sp, -40 <chars+0xffffffffffffffd8>
+       4: af bf 00 24  	sw	$ra, 36($sp)
+       8: af be 00 20  	sw	$fp, 32($sp)
+       c: 03 a0 f0 25  	move	$fp, $sp
+      10: 24 01 00 6b  	addiu	$1, $zero, 107 <chars+0x6b>
+      14: a3 c1 00 10  	sb	$1, 16($fp)
+      18: 24 01 00 65  	addiu	$1, $zero, 101 <chars+0x65>
+      1c: a3 c1 00 11  	sb	$1, 17($fp)
+      20: 24 02 00 72  	addiu	$2, $zero, 114 <chars+0x72>
+      24: a3 c2 00 12  	sb	$2, 18($fp)
+      28: 24 02 00 6e  	addiu	$2, $zero, 110 <chars+0x6e>
+      2c: a3 c2 00 13  	sb	$2, 19($fp)
+      30: a3 c1 00 14  	sb	$1, 20($fp)
+      34: 24 01 00 6c  	addiu	$1, $zero, 108 <chars+0x6c>
+      38: a3 c1 00 15  	sb	$1, 21($fp)
+      3c: 24 02 00 33  	addiu	$2, $zero, 51 <chars+0x33>
+      40: a3 c2 00 16  	sb	$2, 22($fp)
+      44: 24 02 00 32  	addiu	$2, $zero, 50 <chars+0x32>
+      48: a3 c2 00 17  	sb	$2, 23($fp)
+      4c: 24 02 00 2e  	addiu	$2, $zero, 46 <chars+0x2e>
+      50: a3 c2 00 18  	sb	$2, 24($fp)
+      54: 24 02 00 64  	addiu	$2, $zero, 100 <chars+0x64>
+      58: a3 c2 00 19  	sb	$2, 25($fp)
+      5c: a3 c1 00 1a  	sb	$1, 26($fp)
+      60: a3 c1 00 1b  	sb	$1, 27($fp)
+      64: 24 01 00 00  	addiu	$1, $zero, 0 <chars>
+      68: a3 c0 00 1c  	sb	$zero, 28($fp)
+      6c: 27 c4 00 10  	addiu	$4, $fp, 16 <chars+0x10>
+      70: 0c 00 00 00  	jal	0 <chars>
+      74: 00 00 00 00  	nop <chars>
+      78: 03 c0 e8 25  	move	$sp, $fp
+      7c: 8f be 00 20  	lw	$fp, 32($sp)
+      80: 8f bf 00 24  	lw	$ra, 36($sp)
+      84: 27 bd 00 28  	addiu	$sp, $sp, 40 <chars+0x28>
+      88: 03 e0 00 08  	jr	$ra
+      8c: 00 00 00 00  	nop <chars>

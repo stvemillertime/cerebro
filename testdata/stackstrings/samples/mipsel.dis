@@ -1,0 +1,53 @@
+# sha256 4d720df30d02ff9f17b6a8dd981d2abbc8896d5b93c99283c3aa6d2d5524f185
+	.text
+	addiu	$1, $zero, 107
+	sb	$1, 8($fp)
+	addiu	$1, $zero, 101
+	sb	$1, 9($fp)
+	addiu	$1, $zero, 114
+	sb	$1, 10($fp)
+	addiu	$1, $zero, 110
+	sb	$1, 11($fp)
+	addiu	$1, $zero, 101
+	sb	$1, 12($fp)
+	addiu	$1, $zero, 108
+	sb	$1, 13($fp)
+	addiu	$1, $zero, 51
+	sb	$1, 14($fp)
+	addiu	$1, $zero, 50
+	sb	$1, 15($fp)
+	addiu	$1, $zero, 107
+	sb	$1, 8($fp)
+	addiu	$1, $zero, 101
+	sb	$1, 9($fp)
+	addiu	$1, $zero, 114
+	sb	$1, 10($fp)
+	addiu	$1, $zero, 110
+	sb	$1, 11($fp)
+	sb	$1, 12($fp)
+	addiu	$1, $zero, 108
+	sb	$1, 13($fp)
+	addiu	$1, $zero, 51
+	sb	$1, 14($fp)
+	addiu	$1, $zero, 50
+	sb	$1, 15($fp)
+	addiu	$1, $zero, 25963
+	sh	$1, 8($fp)
+	addiu	$1, $zero, 28274
+	sh	$1, 10($fp)
+	addiu	$1, $zero, 27749
+	sh	$1, 12($fp)
+	addiu	$1, $zero, 12851
+	sh	$1, 14($fp)
+	lui	$1, 28274
+	ori	$1, $1, 25963
+	sw	$1, 8($fp)
+	lui	$1, 12851
+	ori	$1, $1, 27749
+	sw	$1, 12($fp)
+	lui	$1, 28274
+	ori	$1, $1, 25963
+	sw	$1, 8($fp)
+	lui	$1, 12851
+	ori	$1, $1, 27749
+	sw	$1, 12($fp)

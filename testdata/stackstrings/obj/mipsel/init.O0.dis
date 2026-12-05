@@ -1,0 +1,34 @@
+
+obj/mipsel/init.O0.o:	file format elf32-mips
+
+Disassembly of section .text:
+
+00000000 <init>:
+       0: d8 ff bd 27  	addiu	$sp, $sp, -40 <init+0xffffffffffffffd8>
+       4: 24 00 bf af  	sw	$ra, 36($sp)
+       8: 20 00 be af  	sw	$fp, 32($sp)
+       c: 25 f0 a0 03  	move	$fp, $sp
+      10: 00 00 03 3c  	lui	$3, 0 <init>
+      14: 00 00 64 24  	addiu	$4, $3, 0 <init>
+      18: 0e 00 81 88  	lwl	$1, 14($4)
+      1c: 0b 00 81 98  	lwr	$1, 11($4)
+      20: 1e 00 c1 ab  	swl	$1, 30($fp)
+      24: 0b 00 82 88  	lwl	$2, 11($4)
+      28: 08 00 82 98  	lwr	$2, 8($4)
+      2c: 18 00 c2 af  	sw	$2, 24($fp)
+      30: 07 00 82 88  	lwl	$2, 7($4)
+      34: 04 00 82 98  	lwr	$2, 4($4)
+      38: 14 00 c2 af  	sw	$2, 20($fp)
+      3c: 03 00 82 88  	lwl	$2, 3($4)
+      40: 00 00 62 98  	lwr	$2, 0($3)
+      44: 10 00 c2 af  	sw	$2, 16($fp)
+      48: 1b 00 c1 bb  	swr	$1, 27($fp)
+      4c: 10 00 c4 27  	addiu	$4, $fp, 16 <init+0x10>
+      50: 00 00 00 0c  	jal	0 <init>
+      54: 00 00 00 00  	nop <init>
+      58: 25 e8 c0 03  	move	$sp, $fp
+      5c: 20 00 be 8f  	lw	$fp, 32($sp)
+      60: 24 00 bf 8f  	lw	$ra, 36($sp)
+      64: 28 00 bd 27  	addiu	$sp, $sp, 40 <init+0x28>
+      68: 08 00 e0 03  	jr	$ra
+      6c: 00 00 00 00  	nop <init>

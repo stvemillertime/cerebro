@@ -1,0 +1,46 @@
+package arch
+
+import (
+	"testing"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/ir"
+)
+
+// Every byte a bit mask allows, and no other, must match the nibble-mask form YARA-X gets.
+func TestByteTokenExhaustive(t *testing.T) {
+	for mask := 0; mask < 256; mask++ {
+		for v := 0; v < 256; v++ {
+			tok := ByteToken(byte(v), byte(mask))
+			if _, err := (ir.Pattern{Kind: ir.Hex, Tokens: []ir.HexToken{tok}}).Render(); err != nil {
+				t.Fatalf("v=%#02x mask=%#02x does not render: %v", v, mask, err)
+			}
+			for x := 0; x < 256; x++ {
+				want := x&mask == v&mask
+				if got := ir.FindHex([]ir.HexToken{tok}, []byte{byte(x)}) == 0; got != want {
+					t.Fatalf("v=%#02x mask=%#02x byte=%#02x: matched=%v, want %v", v, mask, x, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestByteTokenIsSmallest(t *testing.T) {
+	for _, c := range []struct {
+		v, mask byte
+		want    string
+	}{
+		{0x6b, 0xff, "{ 6b }"},
+		{0x6b, 0x00, "{ ?? }"},
+		{0x6b, 0xf0, "{ 6? }"},
+		{0x6b, 0x0f, "{ ?b }"},
+		{0xe8, 0xe0, "{ (e? | f?) }"}, // ARM64: three immediate bits above a 5-bit register
+		{0x38, 0xfe, "{ (38 | 39) }"}, // one free bit in the low nibble
+		{0x45, 0x07, "{ (?5 | ?d) }"}, // x86 ModRM with a free register field
+		{0x40, 0xc0, "{ (4? | 5? | 6? | 7?) }"},
+	} {
+		got, err := (ir.Pattern{Kind: ir.Hex, Tokens: []ir.HexToken{ByteToken(c.v, c.mask)}}).Render()
+		if err != nil || got != c.want {
+			t.Errorf("v=%#02x mask=%#02x: got %s (%v), want %s", c.v, c.mask, got, err, c.want)
+		}
+	}
+}

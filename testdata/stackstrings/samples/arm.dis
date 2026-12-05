@@ -1,0 +1,53 @@
+# sha256 13ec8854ac501a7029c3c2270f894f4a86830ab3d24060db918693ec2cfbe447
+	.text
+	movw	r0, #107
+	strb	r0, [sp, #8]
+	movw	r0, #101
+	strb	r0, [sp, #9]
+	movw	r0, #114
+	strb	r0, [sp, #10]
+	movw	r0, #110
+	strb	r0, [sp, #11]
+	movw	r0, #101
+	strb	r0, [sp, #12]
+	movw	r0, #108
+	strb	r0, [sp, #13]
+	movw	r0, #51
+	strb	r0, [sp, #14]
+	movw	r0, #50
+	strb	r0, [sp, #15]
+	movw	r0, #107
+	strb	r0, [sp, #8]
+	movw	r0, #101
+	strb	r0, [sp, #9]
+	movw	r0, #114
+	strb	r0, [sp, #10]
+	movw	r0, #110
+	strb	r0, [sp, #11]
+	strb	r0, [sp, #12]
+	movw	r0, #108
+	strb	r0, [sp, #13]
+	movw	r0, #51
+	strb	r0, [sp, #14]
+	movw	r0, #50
+	strb	r0, [sp, #15]
+	movw	r0, #25963
+	strh	r0, [sp, #8]
+	movw	r0, #28274
+	strh	r0, [sp, #10]
+	movw	r0, #27749
+	strh	r0, [sp, #12]
+	movw	r0, #12851
+	strh	r0, [sp, #14]
+	movw	r0, #25963
+	movt	r0, #28274
+	str	r0, [sp, #8]
+	movw	r0, #27749
+	movt	r0, #12851
+	str	r0, [sp, #12]
+	movw	r0, #25963
+	movt	r0, #28274
+	str	r0, [sp, #8]
+	movw	r0, #27749
+	movt	r0, #12851
+	str	r0, [sp, #12]

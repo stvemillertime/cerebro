@@ -1,0 +1,89 @@
+package arch
+
+// x86 and x64. Immediates are stored least significant byte first, so the string's bytes
+// appear in order inside each instruction.
+
+const disp32 = " oooooooo ???????? ???????? ????????"
+
+// x86addr lists the ModRM forms that address the stack. reg is the three-bit register
+// field: "000" for the immediate stores (it is an opcode extension there), "rrr" for
+// register stores, where the pattern also leaves the two mode bits free rather than spell
+// out every register.
+func x86addr(reg string) []Alt {
+	m8, m32, m0 := "01", "10", "00"
+	if reg != "000" {
+		m8, m32, m0, reg = "?!", "!?", "??", "???"
+	}
+	return []Alt{
+		{Bits: m8 + reg + "101 oooooooo", Base: "bp"},           // [ebp + disp8]
+		{Bits: m32 + reg + "101" + disp32, Base: "bp"},          // [ebp + disp32]
+		{Bits: m8 + reg + "100 00100100 oooooooo", Base: "sp"},  // [esp + disp8]
+		{Bits: m32 + reg + "100 00100100" + disp32, Base: "sp"}, // [esp + disp32]
+		{Bits: m0 + reg + "100 00100100", Base: "sp"},           // [esp]
+	}
+}
+
+func imm(bytes int) string { return rep("a", 8*bytes) }
+
+const (
+	rex    = "0100!00? " // REX with W and B free: 40, 41, 48, 49
+	popReg = "0101!???"  // pop r32/r64
+	movR32 = "1011!???"  // mov r32, imm32
+	pushI8 = "01101010"  // push imm8
+)
+
+func x86(id, label, notes string, x64 bool) *Arch {
+	// opcode gives the opcode bytes, with an optional REX prefix on x64.
+	opcode := func(prefix, op string) Part {
+		p := Part{Alts: []Alt{{Bits: prefix + op}}}
+		if x64 && prefix == "" {
+			p.Alts = append(p.Alts, Alt{Bits: rex + op})
+		} else if x64 {
+			p.Alts = append(p.Alts, Alt{Bits: prefix + "0100000? " + op}) // REX.W would undo the 16-bit prefix
+		}
+		return p
+	}
+	store := func(prefix, op string, size int) Seq {
+		return Seq{opcode(prefix, op), {Alts: x86addr("000")}, one(imm(size))}
+	}
+	save := func(op string) Seq { return Seq{one(op), {Alts: x86addr("rrr")}} }
+	a := &Arch{ID: id, Label: label, Notes: notes, Unit: 1, ImmLE: true, Bases: true,
+		Store: map[int]Seq{
+			1: store("", "11000110", 1),          // mov byte [..], imm8
+			2: store("01100110 ", "11000111", 2), // mov word [..], imm16
+			4: store("", "11000111", 4),          // mov dword [..], imm32 (with REX.W: a sign-extended qword)
+		},
+		Load: map[int]Seq{
+			1: {{Alts: []Alt{{Bits: movR32 + imm(4)}, {Bits: "1011???? " + imm(1)}, {Bits: pushI8 + imm(1) + popReg, Max: 0x7f}}}}, // mov r32 | mov r8 | push/pop
+			2: {{Alts: []Alt{{Bits: movR32 + imm(4)}, {Bits: "01100110 " + movR32 + imm(2)}, {Bits: pushI8 + imm(1) + popReg, Max: 0x7f}}}},
+			4: {{Alts: []Alt{{Bits: movR32 + imm(4)}, {Bits: "01101000" + imm(4) + popReg}}}}, // mov r32 | push imm32, pop
+		},
+		Save: map[int]Seq{
+			1: save("10001000"),          // mov [..], r8
+			2: save("01100110 10001001"), // mov [..], r16
+			4: save("10001001"),          // mov [..], r32
+		},
+		Push: &PushSpec{Size: 4, Op: Seq{one("01101000" + imm(4))}, Zero: Seq{one(pushI8 + "00000000")}},
+		Call: &CallSpec{Op: Seq{one("11101000" + imm(4))}, Imm: func(n int) uint64 { return uint64(n) }, Align: 1, After: Seq{one(popReg)}},
+	}
+	if x64 {
+		movabs := "0100100? " + movR32 + imm(8) // movabs r64, imm64
+		a.Load[8] = Seq{one(movabs)}
+		a.Save[8] = save("01001?0? 10001001") // mov [..], r64
+		a.Push = &PushSpec{Size: 8, Op: Seq{one(movabs), one(popRegAsPush)}, Zero: Seq{one(pushI8 + "00000000")}}
+	}
+	return a
+}
+
+const popRegAsPush = "0101 0???" // push r64
+
+func init() {
+	register(
+		x86("x86", "x86 (32-bit)",
+			"Stores are matched through ebp or esp with an 8- or 32-bit displacement. A compiler may interleave other code or reorder the stores; gap and order cover the usual cases.", false),
+		x86("x64", "x64 (64-bit x86)",
+			"As x86, plus REX-prefixed stores and movabs of eight bytes at a time followed by a store. The push form is movabs into a register followed by a push of it.", true),
+	)
+	registry["x86"].gate = gate{elf: 3, pe: []int{0x14c}, macho: 7}
+	registry["x64"].gate = gate{elf: 62, pe: []int{0x8664}, macho: 0x01000007, macho64: true}
+}

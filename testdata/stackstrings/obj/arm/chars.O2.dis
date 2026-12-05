@@ -1,0 +1,23 @@
+
+obj/arm/chars.O2.o:	file format elf32-littlearm
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: 00 48 2d e9  	push	{r11, lr}
+       4: 10 d0 4d e2  	sub	sp, sp, #16
+       8: 00 00 a0 e3  	mov	r0, #0
+       c: 0f 00 cd e5  	strb	r0, [sp, #15]
+      10: 2e 04 06 e3  	movw	r0, #25646
+      14: 6c 0c 46 e3  	movt	r0, #27756
+      18: 0b 00 8d e5  	str	r0, [sp, #11]
+      1c: 65 0c 06 e3  	movw	r0, #27749
+      20: 33 02 43 e3  	movt	r0, #12851
+      24: 07 00 8d e5  	str	r0, [sp, #7]
+      28: 6b 05 06 e3  	movw	r0, #25963
+      2c: 72 0e 46 e3  	movt	r0, #28274
+      30: 03 00 8d e5  	str	r0, [sp, #3]
+      34: 03 00 8d e2  	add	r0, sp, #3
+      38: fe ff ff eb  	bl	0x38 <chars+0x38>       @ imm = #-8
+      3c: 10 d0 8d e2  	add	sp, sp, #16
+      40: 00 88 bd e8  	pop	{r11, pc}

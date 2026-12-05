@@ -1,0 +1,45 @@
+
+obj/armeb/init.O0.o:	file format elf32-bigarm
+
+Disassembly of section .text:
+
+00000000 <init>:
+       0: e9 2d 48 00  	subeq	r2, r8, r9, ror #27
+       4: e1 a0 b0 0d  	ldceq	p0, c10, [r0, #900]!
+       8: e2 4d d0 10  	sbcsne	r4, r0, r2, ror #27
+       c: e3 00 00 00  	andeq	r0, r0, r3, ror #1
+      10: e3 40 00 00  	andeq	r4, r0, r3, ror #1
+      14: e5 d0 10 00  	andseq	sp, r0, r5, ror #1
+      18: e5 cd 10 01  	tsteq	r0, r5, ror #27
+      1c: e5 d0 10 01  	tsteq	r0, r5, ror #1
+      20: e5 cd 10 02  	andseq	r12, r0, #14656
+      24: e5 d0 10 02  	andseq	sp, r0, #229
+      28: e5 cd 10 03  	tsteq	r0, #14656
+      2c: e5 d0 10 03  	tsteq	r0, #229
+      30: e5 cd 10 04  	ldreq	r12, [r0], #-3557
+      34: e5 d0 10 04  	ldreq	sp, [r0], #-229
+      38: e5 cd 10 05  	ldreq	r12, [r0, #-3557]
+      3c: e5 d0 10 05  	ldreq	sp, [r0, #-229]
+      40: e5 cd 10 06  	ldreq	r12, [r0], -r5, ror #27
+      44: e5 d0 10 06  	ldreq	sp, [r0], -r5, ror #1
+      48: e5 cd 10 07  	ldreq	r12, [r0, -r5, ror #27]
+      4c: e5 d0 10 07  	ldreq	sp, [r0, -r5, ror #1]
+      50: e5 cd 10 08  	ldmdaeq	r0, {r0, r2, r5, r6, r7, r8, r10, r11, lr, pc}
+      54: e5 d0 10 08  	ldmdaeq	r0, {r0, r2, r5, r6, r7, r12, lr, pc}
+      58: e5 cd 10 09  	ldmdbeq	r0, {r0, r2, r5, r6, r7, r8, r10, r11, lr, pc}
+      5c: e5 d0 10 09  	ldmdbeq	r0, {r0, r2, r5, r6, r7, r12, lr, pc}
+      60: e5 cd 10 0a  	beq	0x4337fc <init+0x4337fc> @ imm = #4405140
+      64: e5 d0 10 0a  	beq	0x434400 <init+0x434400> @ imm = #4408212
+      68: e5 cd 10 0b  	bleq	0x433804 <init+0x433804> @ imm = #4405140
+      6c: e5 d0 10 0b  	bleq	0x434408 <init+0x434408> @ imm = #4408212
+      70: e5 cd 10 0c  	<unknown>
+      74: e5 d0 10 0c  	<unknown>
+      78: e5 cd 10 0d  	ldceq	p13, c12, [r0, #-916]
+      7c: e5 d0 10 0d  	ldceq	p0, c13, [r0, #-916]
+      80: e5 cd 10 0e  	cdpeq	p13, #1, c12, c0, c5, #7
+      84: e5 d0 00 0e  	cdpeq	p0, #0, c13, c0, c5, #7
+      88: e5 cd 00 0f  	svceq	#52709
+      8c: e2 8d 00 01  	smlatteq	r0, r2, sp, r8
+      90: eb ff ff fe  	cdp2	p15, #15, c15, c15, c11, #7
+      94: e1 a0 d0 0b  	bleq	0xff428420 <init+0xffffffffff428420> @ imm = #-12418172
+      98: e8 bd 88 00  	addeq	r11, r8, r8, ror #27

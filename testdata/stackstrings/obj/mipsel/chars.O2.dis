@@ -1,0 +1,23 @@
+
+obj/mipsel/chars.O2.o:	file format elf32-mips
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: d8 ff bd 27  	addiu	$sp, $sp, -40 <chars+0xffffffffffffffd8>
+       4: 24 00 bf af  	sw	$ra, 36($sp)
+       8: 6c 6c 01 3c  	lui	$1, 27756 <chars+0x6c6c>
+       c: 2e 64 21 34  	ori	$1, $1, 25646 <chars+0x642e>
+      10: 20 00 a0 a3  	sb	$zero, 32($sp)
+      14: 1c 00 a1 af  	sw	$1, 28($sp)
+      18: 33 32 01 3c  	lui	$1, 12851 <chars+0x3233>
+      1c: 65 6c 21 34  	ori	$1, $1, 27749 <chars+0x6c65>
+      20: 18 00 a1 af  	sw	$1, 24($sp)
+      24: 72 6e 01 3c  	lui	$1, 28274 <chars+0x6e72>
+      28: 6b 65 21 34  	ori	$1, $1, 25963 <chars+0x656b>
+      2c: 14 00 a1 af  	sw	$1, 20($sp)
+      30: 00 00 00 0c  	jal	0 <chars>
+      34: 14 00 a4 27  	addiu	$4, $sp, 20 <chars+0x14>
+      38: 24 00 bf 8f  	lw	$ra, 36($sp)
+      3c: 08 00 e0 03  	jr	$ra
+      40: 28 00 bd 27  	addiu	$sp, $sp, 40 <chars+0x28>

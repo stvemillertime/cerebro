@@ -1,0 +1,23 @@
+
+obj/armeb/wide.O2.o:	file format elf32-bigarm
+
+Disassembly of section .text:
+
+00000000 <wide>:
+       0: e9 2d 48 00  	subeq	r2, r8, r9, ror #27
+       4: e2 4d d0 10  	sbcsne	r4, r0, r2, ror #27
+       8: e3 a0 08 65  	strvs	r10, [r8, #-227]
+       c: e5 8d 00 0c  	<unknown>
+      10: e3 00 00 78  	stmdavc	r0, {r0, r1, r5, r6, r7}
+      14: e3 40 00 65  	strvs	r4, [r0, #-227]
+      18: e5 8d 00 08  	stmdaeq	r0, {r0, r2, r5, r6, r7, r8, r10, r11, pc}
+      1c: e3 00 00 2e  	cdphs	p0, #0, c0, c0, c3, #7
+      20: e3 40 00 64  	strvs	r4, [r0], #-227
+      24: e5 8d 00 04  	streq	r8, [r0], #-3557
+      28: e3 00 00 6d  	stcvs	p0, c0, [r0, #-908]
+      2c: e3 40 00 63  	movwvs	r4, #227
+      30: e5 8d 00 00  	andeq	r8, r0, r5, ror #27
+      34: e1 a0 00 0d  	stceq	p0, c10, [r0, #-900]
+      38: eb ff ff fe  	cdp2	p15, #15, c15, c15, c11, #7
+      3c: e2 8d d0 10  	sbcsne	r8, r0, r2, ror #27
+      40: e8 bd 88 00  	addeq	r11, r8, r8, ror #27

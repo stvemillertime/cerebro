@@ -1,0 +1,20 @@
+
+obj/arm64/init.O2.o:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+0000000000000000 <init>:
+       0: ff 83 00 d1  	sub	sp, sp, #32
+       4: 08 00 00 90  	adrp	x8, 0x0 <init+0x4>
+       8: e0 03 00 91  	mov	x0, sp
+       c: 08 01 00 91  	add	x8, x8, #0
+      10: fd 7b 01 a9  	stp	x29, x30, [sp, #16]
+      14: fd 43 00 91  	add	x29, sp, #16
+      18: 09 01 40 f9  	ldr	x9, [x8]
+      1c: 08 71 40 f8  	ldur	x8, [x8, #7]
+      20: e9 03 00 f9  	str	x9, [sp]
+      24: e8 73 00 f8  	stur	x8, [sp, #7]
+      28: 00 00 00 94  	bl	0x28 <init+0x28>
+      2c: fd 7b 41 a9  	ldp	x29, x30, [sp, #16]
+      30: ff 83 00 91  	add	sp, sp, #32
+      34: c0 03 5f d6  	ret

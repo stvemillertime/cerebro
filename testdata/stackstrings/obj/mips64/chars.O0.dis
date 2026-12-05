@@ -1,0 +1,48 @@
+
+obj/mips64/chars.O0.o:	file format elf64-mips
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: 67 bd ff d0  	daddiu	$sp, $sp, -48 <chars+0xffffffffffffffd0>
+       4: ff bf 00 28  	sd	$ra, 40($sp)
+       8: ff be 00 20  	sd	$fp, 32($sp)
+       c: ff bc 00 18  	sd	$gp, 24($sp)
+      10: 03 a0 f0 25  	move	$fp, $sp
+      14: 3c 01 00 00  	lui	$1, 0 <chars>
+      18: 00 39 08 2d  	daddu	$1, $1, $25
+      1c: 64 3c 00 00  	daddiu	$gp, $1, 0 <chars>
+      20: 24 01 00 6b  	addiu	$1, $zero, 107 <chars+0x6b>
+      24: a3 c1 00 08  	sb	$1, 8($fp)
+      28: 24 01 00 65  	addiu	$1, $zero, 101 <chars+0x65>
+      2c: a3 c1 00 09  	sb	$1, 9($fp)
+      30: 24 02 00 72  	addiu	$2, $zero, 114 <chars+0x72>
+      34: a3 c2 00 0a  	sb	$2, 10($fp)
+      38: 24 02 00 6e  	addiu	$2, $zero, 110 <chars+0x6e>
+      3c: a3 c2 00 0b  	sb	$2, 11($fp)
+      40: a3 c1 00 0c  	sb	$1, 12($fp)
+      44: 24 01 00 6c  	addiu	$1, $zero, 108 <chars+0x6c>
+      48: a3 c1 00 0d  	sb	$1, 13($fp)
+      4c: 24 02 00 33  	addiu	$2, $zero, 51 <chars+0x33>
+      50: a3 c2 00 0e  	sb	$2, 14($fp)
+      54: 24 02 00 32  	addiu	$2, $zero, 50 <chars+0x32>
+      58: a3 c2 00 0f  	sb	$2, 15($fp)
+      5c: 24 02 00 2e  	addiu	$2, $zero, 46 <chars+0x2e>
+      60: a3 c2 00 10  	sb	$2, 16($fp)
+      64: 24 02 00 64  	addiu	$2, $zero, 100 <chars+0x64>
+      68: a3 c2 00 11  	sb	$2, 17($fp)
+      6c: a3 c1 00 12  	sb	$1, 18($fp)
+      70: a3 c1 00 13  	sb	$1, 19($fp)
+      74: 24 01 00 00  	addiu	$1, $zero, 0 <chars>
+      78: a3 c0 00 14  	sb	$zero, 20($fp)
+      7c: df 99 00 00  	ld	$25, 0($gp)
+      80: 67 c4 00 08  	daddiu	$4, $fp, 8 <chars+0x8>
+      84: 03 20 f8 09  	jalr	$25
+      88: 00 00 00 00  	nop <chars>
+      8c: 03 c0 e8 25  	move	$sp, $fp
+      90: df bc 00 18  	ld	$gp, 24($sp)
+      94: df be 00 20  	ld	$fp, 32($sp)
+      98: df bf 00 28  	ld	$ra, 40($sp)
+      9c: 67 bd 00 30  	daddiu	$sp, $sp, 48 <chars+0x30>
+      a0: 03 e0 00 08  	jr	$ra
+      a4: 00 00 00 00  	nop <chars>

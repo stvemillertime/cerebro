@@ -1,0 +1,36 @@
+
+obj/arm64/chars.O0.o:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: ff 83 00 d1  	sub	sp, sp, #32
+       4: fd 7b 01 a9  	stp	x29, x30, [sp, #16]
+       8: fd 43 00 91  	add	x29, sp, #16
+       c: e0 0f 00 91  	add	x0, sp, #3
+      10: 68 0d 80 52  	mov	w8, #107
+      14: e8 0f 00 39  	strb	w8, [sp, #3]
+      18: a8 0c 80 52  	mov	w8, #101
+      1c: e8 13 00 39  	strb	w8, [sp, #4]
+      20: 49 0e 80 52  	mov	w9, #114
+      24: e9 17 00 39  	strb	w9, [sp, #5]
+      28: c9 0d 80 52  	mov	w9, #110
+      2c: e9 1b 00 39  	strb	w9, [sp, #6]
+      30: e8 1f 00 39  	strb	w8, [sp, #7]
+      34: 88 0d 80 52  	mov	w8, #108
+      38: e8 23 00 39  	strb	w8, [sp, #8]
+      3c: 69 06 80 52  	mov	w9, #51
+      40: e9 27 00 39  	strb	w9, [sp, #9]
+      44: 49 06 80 52  	mov	w9, #50
+      48: e9 2b 00 39  	strb	w9, [sp, #10]
+      4c: c9 05 80 52  	mov	w9, #46
+      50: e9 2f 00 39  	strb	w9, [sp, #11]
+      54: 89 0c 80 52  	mov	w9, #100
+      58: e9 33 00 39  	strb	w9, [sp, #12]
+      5c: e8 37 00 39  	strb	w8, [sp, #13]
+      60: e8 3b 00 39  	strb	w8, [sp, #14]
+      64: ff 3f 00 39  	strb	wzr, [sp, #15]
+      68: 00 00 00 94  	bl	0x68 <chars+0x68>
+      6c: fd 7b 41 a9  	ldp	x29, x30, [sp, #16]
+      70: ff 83 00 91  	add	sp, sp, #32
+      74: c0 03 5f d6  	ret

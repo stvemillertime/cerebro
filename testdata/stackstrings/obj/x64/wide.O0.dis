@@ -1,0 +1,22 @@
+
+obj/x64/wide.O0.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <wide>:
+       0: 55                           	pushq	%rbp
+       1: 48 89 e5                     	movq	%rsp, %rbp
+       4: 48 83 ec 10                  	subq	$16, %rsp
+       8: 66 c7 45 f0 63 00            	movw	$99, -16(%rbp)
+       e: 66 c7 45 f2 6d 00            	movw	$109, -14(%rbp)
+      14: 66 c7 45 f4 64 00            	movw	$100, -12(%rbp)
+      1a: 66 c7 45 f6 2e 00            	movw	$46, -10(%rbp)
+      20: 66 c7 45 f8 65 00            	movw	$101, -8(%rbp)
+      26: 66 c7 45 fa 78 00            	movw	$120, -6(%rbp)
+      2c: 66 c7 45 fc 65 00            	movw	$101, -4(%rbp)
+      32: 66 c7 45 fe 00 00            	movw	$0, -2(%rbp)
+      38: 48 8d 7d f0                  	leaq	-16(%rbp), %rdi
+      3c: e8 00 00 00 00               	callq	0x41 <wide+0x41>
+      41: 48 83 c4 10                  	addq	$16, %rsp
+      45: 5d                           	popq	%rbp
+      46: c3                           	retq

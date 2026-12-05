@@ -1,0 +1,34 @@
+
+obj/mips64el/init.O0.o:	file format elf64-mips
+
+Disassembly of section .text:
+
+0000000000000000 <init>:
+       0: d0 ff bd 67  	daddiu	$sp, $sp, -48 <init+0xffffffffffffffd0>
+       4: 28 00 bf ff  	sd	$ra, 40($sp)
+       8: 20 00 be ff  	sd	$fp, 32($sp)
+       c: 18 00 bc ff  	sd	$gp, 24($sp)
+      10: 25 f0 a0 03  	move	$fp, $sp
+      14: 00 00 01 3c  	lui	$1, 0 <init>
+      18: 2d 08 39 00  	daddu	$1, $1, $25
+      1c: 00 00 3c 64  	daddiu	$gp, $1, 0 <init>
+      20: 00 00 83 df  	ld	$3, 0($gp)
+      24: 00 00 64 64  	daddiu	$4, $3, 0 <init>
+      28: 0e 00 81 68  	ldl	$1, 14($4)
+      2c: 07 00 81 6c  	ldr	$1, 7($4)
+      30: 16 00 c1 b3  	sdl	$1, 22($fp)
+      34: 07 00 82 68  	ldl	$2, 7($4)
+      38: 00 00 62 6c  	ldr	$2, 0($3)
+      3c: 08 00 c2 ff  	sd	$2, 8($fp)
+      40: 0f 00 c1 b7  	sdr	$1, 15($fp)
+      44: 00 00 99 df  	ld	$25, 0($gp)
+      48: 08 00 c4 67  	daddiu	$4, $fp, 8 <init+0x8>
+      4c: 09 f8 20 03  	jalr	$25
+      50: 00 00 00 00  	nop <init>
+      54: 25 e8 c0 03  	move	$sp, $fp
+      58: 18 00 bc df  	ld	$gp, 24($sp)
+      5c: 20 00 be df  	ld	$fp, 32($sp)
+      60: 28 00 bf df  	ld	$ra, 40($sp)
+      64: 30 00 bd 67  	daddiu	$sp, $sp, 48 <init+0x30>
+      68: 08 00 e0 03  	jr	$ra
+      6c: 00 00 00 00  	nop <init>

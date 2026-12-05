@@ -1,0 +1,31 @@
+
+obj/mips64/chars.O2.o:	file format elf64-mips
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: 67 bd ff e0  	daddiu	$sp, $sp, -32 <chars+0xffffffffffffffe0>
+       4: ff bf 00 18  	sd	$ra, 24($sp)
+       8: ff bc 00 10  	sd	$gp, 16($sp)
+       c: 3c 01 00 00  	lui	$1, 0 <chars>
+      10: 00 39 08 2d  	daddu	$1, $1, $25
+      14: 64 3c 00 00  	daddiu	$gp, $1, 0 <chars>
+      18: 3c 01 06 b6  	lui	$1, 1718 <chars+0x6b6>
+      1c: 64 21 57 27  	daddiu	$1, $1, 22311 <chars+0x5727>
+      20: 00 01 0c b8  	dsll	$1, $1, 18 <chars+0x12>
+      24: 64 21 99 5b  	daddiu	$1, $1, -26277 <chars+0xffffffffffff995b>
+      28: 00 01 0c b8  	dsll	$1, $1, 18 <chars+0x12>
+      2c: 64 21 33 32  	daddiu	$1, $1, 13106 <chars+0x3332>
+      30: b3 a1 00 00  	sdl	$1, 0($sp)
+      34: a3 a0 00 0c  	sb	$zero, 12($sp)
+      38: 3c 02 2e 64  	lui	$2, 11876 <chars+0x2e64>
+      3c: 34 42 6c 6c  	ori	$2, $2, 27756 <chars+0x6c6c>
+      40: af a2 00 08  	sw	$2, 8($sp)
+      44: b7 a1 00 07  	sdr	$1, 7($sp)
+      48: df 99 00 00  	ld	$25, 0($gp)
+      4c: 03 20 f8 09  	jalr	$25
+      50: 67 a4 00 00  	daddiu	$4, $sp, 0 <chars>
+      54: df bc 00 10  	ld	$gp, 16($sp)
+      58: df bf 00 18  	ld	$ra, 24($sp)
+      5c: 03 e0 00 08  	jr	$ra
+      60: 67 bd 00 20  	daddiu	$sp, $sp, 32 <chars+0x20>

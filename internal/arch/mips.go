@@ -1,0 +1,33 @@
+package arch
+
+// MIPS32 and MIPS64, both byte orders. Free fields: t is the register that carries the
+// value, s the source register of ori, o the stack offset.
+
+func mips(id, label string, be, is64 bool) *Arch {
+	li := "001?01 00000 ttttt" + rep("a", 16) // li: addiu r, $zero, imm16 or ori r, $zero, imm16
+	store := func(op string) Seq {            // base register 24-31, which holds sp (29) and fp (30)
+		return Seq{one(op + " 11!!? ttttt ???????? oooooooo")}
+	}
+	return &Arch{ID: id, Label: label, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1},
+		Notes: "Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.",
+		Load: map[int]Seq{
+			1: {one(li)},
+			2: {one(li)},
+			4: {{Alts: []Alt{{Bits: "001111 00000 ttttt" + rep("a", 16)}}, Shift: 16}, one("001101 sssss ttttt" + rep("a", 16))}, // lui; ori
+		},
+		Save: map[int]Seq{1: store("101000"), 2: store("101001"), 4: store("101011")}, // sb, sh, sw
+		// bal over the data: the branch field counts words from the delay slot.
+		Call: &CallSpec{Op: Seq{one("0000 0100 0001 0001" + rep("a", 16))}, Imm: func(n int) uint64 { return uint64(1+(n+3)/4) & 0xffff }, Slot: 4, Align: 4},
+		gate: gate{elf: 8, elfBE: be, elfClass: map[bool]int{false: 1, true: 2}[is64]},
+	}
+}
+
+func init() {
+	register(
+		mips("mips", "MIPS32, big-endian", true, false),
+		mips("mipsel", "MIPS32, little-endian", false, false),
+		mips("mips64", "MIPS64, big-endian", true, true),
+		mips("mips64el", "MIPS64, little-endian", false, true),
+	)
+	registry["mipsel"].gate.pe = []int{0x166, 0x169}
+}

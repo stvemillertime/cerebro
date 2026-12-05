@@ -1,0 +1,21 @@
+
+obj/arm64/chars.O2.o:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: ff 83 00 d1  	sub	sp, sp, #32
+       4: 08 00 00 90  	adrp	x8, 0x0 <chars+0x4>
+       8: c9 85 8c 52  	mov	w9, #25646
+       c: 89 8d ad 72  	movk	w9, #27756, lsl #16
+      10: e0 03 00 91  	mov	x0, sp
+      14: fd 7b 01 a9  	stp	x29, x30, [sp, #16]
+      18: fd 43 00 91  	add	x29, sp, #16
+      1c: 00 01 40 fd  	ldr	d0, [x8]
+      20: ff 33 00 39  	strb	wzr, [sp, #12]
+      24: e9 0b 00 b9  	str	w9, [sp, #8]
+      28: e0 03 00 fd  	str	d0, [sp]
+      2c: 00 00 00 94  	bl	0x2c <chars+0x2c>
+      30: fd 7b 41 a9  	ldp	x29, x30, [sp, #16]
+      34: ff 83 00 91  	add	sp, sp, #32
+      38: c0 03 5f d6  	ret

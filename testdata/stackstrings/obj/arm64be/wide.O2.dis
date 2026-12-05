@@ -1,0 +1,19 @@
+
+obj/arm64be/wide.O2.o:	file format elf64-bigaarch64
+
+Disassembly of section .text:
+
+0000000000000000 <wide>:
+       0: ff 83 00 d1  	sub	sp, sp, #32
+       4: 08 00 00 90  	adrp	x8, 0x0 <wide+0x4>
+       8: e0 03 00 91  	mov	x0, sp
+       c: 08 01 00 91  	add	x8, x8, #0
+      10: fd 7b 01 a9  	stp	x29, x30, [sp, #16]
+      14: fd 43 00 91  	add	x29, sp, #16
+      18: 00 75 40 4c  	ld1	{ v0.8h }, [x8]
+      1c: e8 03 00 91  	mov	x8, sp
+      20: 00 75 00 4c  	st1	{ v0.8h }, [x8]
+      24: 00 00 00 94  	bl	0x24 <wide+0x24>
+      28: fd 7b 41 a9  	ldp	x29, x30, [sp, #16]
+      2c: ff 83 00 91  	add	sp, sp, #32
+      30: c0 03 5f d6  	ret

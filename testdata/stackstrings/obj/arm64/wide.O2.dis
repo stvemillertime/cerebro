@@ -1,0 +1,17 @@
+
+obj/arm64/wide.O2.o:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+0000000000000000 <wide>:
+       0: ff 83 00 d1  	sub	sp, sp, #32
+       4: 08 00 00 90  	adrp	x8, 0x0 <wide+0x4>
+       8: e0 03 00 91  	mov	x0, sp
+       c: fd 7b 01 a9  	stp	x29, x30, [sp, #16]
+      10: fd 43 00 91  	add	x29, sp, #16
+      14: 00 01 c0 3d  	ldr	q0, [x8]
+      18: e0 03 80 3d  	str	q0, [sp]
+      1c: 00 00 00 94  	bl	0x1c <wide+0x1c>
+      20: fd 7b 41 a9  	ldp	x29, x30, [sp, #16]
+      24: ff 83 00 91  	add	sp, sp, #32
+      28: c0 03 5f d6  	ret

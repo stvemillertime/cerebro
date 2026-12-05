@@ -1,0 +1,15 @@
+
+obj/x64/init.O2.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <init>:
+       0: 48 83 ec 18                  	subq	$24, %rsp
+       4: 48 b8 41 6c 6c 6f 63 45 78 00	movabsq	$33853290578734145, %rax # imm = 0x7845636F6C6C41
+       e: 48 89 44 24 0f               	movq	%rax, 15(%rsp)
+      13: 48 b8 56 69 72 74 75 61 6c 41	movabsq	$4714250067042789718, %rax # imm = 0x416C617574726956
+      1d: 48 89 44 24 08               	movq	%rax, 8(%rsp)
+      22: 48 8d 7c 24 08               	leaq	8(%rsp), %rdi
+      27: e8 00 00 00 00               	callq	0x2c <init+0x2c>
+      2c: 48 83 c4 18                  	addq	$24, %rsp
+      30: c3                           	retq

@@ -1,0 +1,28 @@
+
+obj/mips64/init.O2.o:	file format elf64-mips
+
+Disassembly of section .text:
+
+0000000000000000 <init>:
+       0: 67 bd ff e0  	daddiu	$sp, $sp, -32 <init+0xffffffffffffffe0>
+       4: ff bf 00 18  	sd	$ra, 24($sp)
+       8: ff bc 00 10  	sd	$gp, 16($sp)
+       c: 3c 01 00 00  	lui	$1, 0 <init>
+      10: 00 39 08 2d  	daddu	$1, $1, $25
+      14: 64 3c 00 00  	daddiu	$gp, $1, 0 <init>
+      18: df 81 00 00  	ld	$1, 0($gp)
+      1c: 64 22 00 00  	daddiu	$2, $1, 0 <init>
+      20: 68 43 00 07  	ldl	$3, 7($2)
+      24: 6c 43 00 0e  	ldr	$3, 14($2)
+      28: b3 a3 00 07  	sdl	$3, 7($sp)
+      2c: 68 21 00 00  	ldl	$1, 0($1)
+      30: 6c 41 00 07  	ldr	$1, 7($2)
+      34: ff a1 00 00  	sd	$1, 0($sp)
+      38: b7 a3 00 0e  	sdr	$3, 14($sp)
+      3c: df 99 00 00  	ld	$25, 0($gp)
+      40: 03 20 f8 09  	jalr	$25
+      44: 67 a4 00 00  	daddiu	$4, $sp, 0 <init>
+      48: df bc 00 10  	ld	$gp, 16($sp)
+      4c: df bf 00 18  	ld	$ra, 24($sp)
+      50: 03 e0 00 08  	jr	$ra
+      54: 67 bd 00 20  	daddiu	$sp, $sp, 32 <init+0x20>

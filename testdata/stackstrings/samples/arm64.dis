@@ -1,0 +1,57 @@
+# sha256 f4db850f3255e877f91b2e728bd3825d00a1d96bee6e91c9707cefd573283ddf
+	.text
+	mov	w8, #107
+	strb	w8, [sp, #8]
+	mov	w8, #101
+	strb	w8, [sp, #9]
+	mov	w8, #114
+	strb	w8, [sp, #10]
+	mov	w8, #110
+	strb	w8, [sp, #11]
+	mov	w8, #101
+	strb	w8, [sp, #12]
+	mov	w8, #108
+	strb	w8, [sp, #13]
+	mov	w8, #51
+	strb	w8, [sp, #14]
+	mov	w8, #50
+	strb	w8, [sp, #15]
+	mov	w8, #107
+	strb	w8, [sp, #8]
+	mov	w8, #101
+	strb	w8, [sp, #9]
+	mov	w8, #114
+	strb	w8, [sp, #10]
+	mov	w8, #110
+	strb	w8, [sp, #11]
+	strb	w8, [sp, #12]
+	mov	w8, #108
+	strb	w8, [sp, #13]
+	mov	w8, #51
+	strb	w8, [sp, #14]
+	mov	w8, #50
+	strb	w8, [sp, #15]
+	mov	w8, #25963
+	strh	w8, [sp, #16]
+	mov	w8, #28274
+	strh	w8, [sp, #20]
+	mov	w8, #27749
+	strh	w8, [sp, #24]
+	mov	w8, #12851
+	strh	w8, [sp, #28]
+	mov	w8, #25963
+	movk	w8, #28274, lsl #16
+	str	w8, [sp, #32]
+	mov	w8, #27749
+	movk	w8, #12851, lsl #16
+	str	w8, [sp, #48]
+	mov	x8, #25963
+	movk	x8, #28274, lsl #16
+	movk	x8, #27749, lsl #32
+	movk	x8, #12851, lsl #48
+	str	x8, [sp, #64]
+	mov	x8, #25963
+	movk	x8, #28274, lsl #16
+	movk	x8, #27749, lsl #32
+	movk	x8, #12851, lsl #48
+	str	x8, [sp, #64]

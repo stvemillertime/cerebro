@@ -1,0 +1,24 @@
+
+obj/mipsel/wide.O2.o:	file format elf32-mips
+
+Disassembly of section .text:
+
+00000000 <wide>:
+       0: d8 ff bd 27  	addiu	$sp, $sp, -40 <wide+0xffffffffffffffd8>
+       4: 24 00 bf af  	sw	$ra, 36($sp)
+       8: 78 00 01 3c  	lui	$1, 120 <wide+0x78>
+       c: 65 00 21 34  	ori	$1, $1, 101 <wide+0x65>
+      10: 65 00 02 24  	addiu	$2, $zero, 101 <wide+0x65>
+      14: 20 00 a2 af  	sw	$2, 32($sp)
+      18: 1c 00 a1 af  	sw	$1, 28($sp)
+      1c: 2e 00 01 3c  	lui	$1, 46 <wide+0x2e>
+      20: 64 00 21 34  	ori	$1, $1, 100 <wide+0x64>
+      24: 18 00 a1 af  	sw	$1, 24($sp)
+      28: 6d 00 01 3c  	lui	$1, 109 <wide+0x6d>
+      2c: 63 00 21 34  	ori	$1, $1, 99 <wide+0x63>
+      30: 14 00 a1 af  	sw	$1, 20($sp)
+      34: 00 00 00 0c  	jal	0 <wide>
+      38: 14 00 a4 27  	addiu	$4, $sp, 20 <wide+0x14>
+      3c: 24 00 bf 8f  	lw	$ra, 36($sp)
+      40: 08 00 e0 03  	jr	$ra
+      44: 28 00 bd 27  	addiu	$sp, $sp, 40 <wide+0x28>

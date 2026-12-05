@@ -1,0 +1,23 @@
+
+obj/arm64be/chars.O2.o:	file format elf64-bigaarch64
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: ff 83 00 d1  	sub	sp, sp, #32
+       4: 08 00 00 90  	adrp	x8, 0x0 <chars+0x4>
+       8: e9 03 00 91  	mov	x9, sp
+       c: 08 01 00 91  	add	x8, x8, #0
+      10: e0 03 00 91  	mov	x0, sp
+      14: fd 7b 01 a9  	stp	x29, x30, [sp, #16]
+      18: fd 43 00 91  	add	x29, sp, #16
+      1c: ff 33 00 39  	strb	wzr, [sp, #12]
+      20: 00 71 40 0c  	ld1	{ v0.8b }, [x8]
+      24: 88 8d 8d 52  	mov	w8, #27756
+      28: 88 cc a5 72  	movk	w8, #11876, lsl #16
+      2c: e8 0b 00 b9  	str	w8, [sp, #8]
+      30: 20 71 00 0c  	st1	{ v0.8b }, [x9]
+      34: 00 00 00 94  	bl	0x34 <chars+0x34>
+      38: fd 7b 41 a9  	ldp	x29, x30, [sp, #16]
+      3c: ff 83 00 91  	add	sp, sp, #32
+      40: c0 03 5f d6  	ret

@@ -1,0 +1,48 @@
+
+obj/mips64el/chars.O0.o:	file format elf64-mips
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+       0: d0 ff bd 67  	daddiu	$sp, $sp, -48 <chars+0xffffffffffffffd0>
+       4: 28 00 bf ff  	sd	$ra, 40($sp)
+       8: 20 00 be ff  	sd	$fp, 32($sp)
+       c: 18 00 bc ff  	sd	$gp, 24($sp)
+      10: 25 f0 a0 03  	move	$fp, $sp
+      14: 00 00 01 3c  	lui	$1, 0 <chars>
+      18: 2d 08 39 00  	daddu	$1, $1, $25
+      1c: 00 00 3c 64  	daddiu	$gp, $1, 0 <chars>
+      20: 6b 00 01 24  	addiu	$1, $zero, 107 <chars+0x6b>
+      24: 08 00 c1 a3  	sb	$1, 8($fp)
+      28: 65 00 01 24  	addiu	$1, $zero, 101 <chars+0x65>
+      2c: 09 00 c1 a3  	sb	$1, 9($fp)
+      30: 72 00 02 24  	addiu	$2, $zero, 114 <chars+0x72>
+      34: 0a 00 c2 a3  	sb	$2, 10($fp)
+      38: 6e 00 02 24  	addiu	$2, $zero, 110 <chars+0x6e>
+      3c: 0b 00 c2 a3  	sb	$2, 11($fp)
+      40: 0c 00 c1 a3  	sb	$1, 12($fp)
+      44: 6c 00 01 24  	addiu	$1, $zero, 108 <chars+0x6c>
+      48: 0d 00 c1 a3  	sb	$1, 13($fp)
+      4c: 33 00 02 24  	addiu	$2, $zero, 51 <chars+0x33>
+      50: 0e 00 c2 a3  	sb	$2, 14($fp)
+      54: 32 00 02 24  	addiu	$2, $zero, 50 <chars+0x32>
+      58: 0f 00 c2 a3  	sb	$2, 15($fp)
+      5c: 2e 00 02 24  	addiu	$2, $zero, 46 <chars+0x2e>
+      60: 10 00 c2 a3  	sb	$2, 16($fp)
+      64: 64 00 02 24  	addiu	$2, $zero, 100 <chars+0x64>
+      68: 11 00 c2 a3  	sb	$2, 17($fp)
+      6c: 12 00 c1 a3  	sb	$1, 18($fp)
+      70: 13 00 c1 a3  	sb	$1, 19($fp)
+      74: 00 00 01 24  	addiu	$1, $zero, 0 <chars>
+      78: 14 00 c0 a3  	sb	$zero, 20($fp)
+      7c: 00 00 99 df  	ld	$25, 0($gp)
+      80: 08 00 c4 67  	daddiu	$4, $fp, 8 <chars+0x8>
+      84: 09 f8 20 03  	jalr	$25
+      88: 00 00 00 00  	nop <chars>
+      8c: 25 e8 c0 03  	move	$sp, $fp
+      90: 18 00 bc df  	ld	$gp, 24($sp)
+      94: 20 00 be df  	ld	$fp, 32($sp)
+      98: 28 00 bf df  	ld	$ra, 40($sp)
+      9c: 30 00 bd 67  	daddiu	$sp, $sp, 48 <chars+0x30>
+      a0: 08 00 e0 03  	jr	$ra
+      a4: 00 00 00 00  	nop <chars>

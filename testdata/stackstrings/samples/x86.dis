@@ -1,0 +1,100 @@
+# sha256 4c2ef0c0265df59a066a528341b36bb381eb96b9955f390d523c1c6dcd4a2081
+	.text
+	movb	$107, 8(%ebp)
+	movb	$101, 9(%ebp)
+	movb	$114, 10(%ebp)
+	movb	$110, 11(%ebp)
+	movb	$101, 12(%ebp)
+	movb	$108, 13(%ebp)
+	movb	$51, 14(%ebp)
+	movb	$50, 15(%ebp)
+	movb	$107, (%esp)
+	movb	$101, (%esp)
+	movb	$114, (%esp)
+	movb	$110, (%esp)
+	movb	$101, (%esp)
+	movb	$108, (%esp)
+	movb	$51, (%esp)
+	movb	$50, (%esp)
+	movw	$25963, 8(%ebp)                 # imm = 0x656B
+	movw	$28274, 10(%ebp)                # imm = 0x6E72
+	movw	$27749, 12(%ebp)                # imm = 0x6C65
+	movw	$12851, 14(%ebp)                # imm = 0x3233
+	movw	$25963, (%esp)                  # imm = 0x656B
+	movw	$28274, (%esp)                  # imm = 0x6E72
+	movw	$27749, (%esp)                  # imm = 0x6C65
+	movw	$12851, (%esp)                  # imm = 0x3233
+	movl	$1852990827, 8(%ebp)            # imm = 0x6E72656B
+	movl	$842230885, 12(%ebp)            # imm = 0x32336C65
+	movl	$1852990827, (%esp)             # imm = 0x6E72656B
+	movl	$842230885, (%esp)              # imm = 0x32336C65
+	movl	$107, %eax
+	movb	%al, 8(%ebp)
+	movl	$101, %eax
+	movb	%al, 9(%ebp)
+	movl	$114, %eax
+	movb	%al, 10(%ebp)
+	movl	$110, %eax
+	movb	%al, 11(%ebp)
+	movl	$101, %eax
+	movb	%al, 12(%ebp)
+	movl	$108, %eax
+	movb	%al, 13(%ebp)
+	movl	$51, %eax
+	movb	%al, 14(%ebp)
+	movl	$50, %eax
+	movb	%al, 15(%ebp)
+	pushl	$107
+	popl	%eax
+	movb	%al, (%esp)
+	pushl	$101
+	popl	%eax
+	movb	%al, (%esp)
+	pushl	$114
+	popl	%eax
+	movb	%al, (%esp)
+	pushl	$110
+	popl	%eax
+	movb	%al, (%esp)
+	movb	%al, (%esp)
+	pushl	$108
+	popl	%eax
+	movb	%al, (%esp)
+	pushl	$51
+	popl	%eax
+	movb	%al, (%esp)
+	pushl	$50
+	popl	%eax
+	movb	%al, (%esp)
+	movl	$25963, %eax                    # imm = 0x656B
+	movw	%ax, 8(%ebp)
+	movl	$28274, %eax                    # imm = 0x6E72
+	movw	%ax, 10(%ebp)
+	movl	$27749, %eax                    # imm = 0x6C65
+	movw	%ax, 12(%ebp)
+	movl	$12851, %eax                    # imm = 0x3233
+	movw	%ax, 14(%ebp)
+	movw	$25963, %ax                     # imm = 0x656B
+	movw	%ax, (%esp)
+	movw	$28274, %ax                     # imm = 0x6E72
+	movw	%ax, (%esp)
+	movw	$27749, %ax                     # imm = 0x6C65
+	movw	%ax, (%esp)
+	movw	$12851, %ax                     # imm = 0x3233
+	movw	%ax, (%esp)
+	movl	$1852990827, %eax               # imm = 0x6E72656B
+	movl	%eax, 8(%ebp)
+	movl	$842230885, %eax                # imm = 0x32336C65
+	movl	%eax, 12(%ebp)
+	pushl	$1852990827                     # imm = 0x6E72656B
+	popl	%eax
+	movl	%eax, (%esp)
+	pushl	$842230885                      # imm = 0x32336C65
+	popl	%eax
+	movl	%eax, (%esp)
+	pushl	$842230885                      # imm = 0x32336C65
+	pushl	$1852990827                     # imm = 0x6E72656B
+	movl	$1852990827, 8(%ebp)            # imm = 0x6E72656B
+	movl	$842230885, 12(%ebp)            # imm = 0x32336C65
+	movl	$1852990827, (%esp)             # imm = 0x6E72656B
+	movl	$842230885, (%esp)              # imm = 0x32336C65

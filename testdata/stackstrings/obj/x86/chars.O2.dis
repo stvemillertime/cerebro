@@ -1,0 +1,16 @@
+
+obj/x86/chars.O2.o:	file format elf32-i386
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: 83 ec 1c                     	subl	$28, %esp
+       3: c7 44 24 0f 6b 65 72 6e      	movl	$1852990827, 15(%esp)   # imm = 0x6E72656B
+       b: c7 44 24 13 65 6c 33 32      	movl	$842230885, 19(%esp)    # imm = 0x32336C65
+      13: c7 44 24 17 2e 64 6c 6c      	movl	$1819042862, 23(%esp)   # imm = 0x6C6C642E
+      1b: c6 44 24 1b 00               	movb	$0, 27(%esp)
+      20: 8d 44 24 0f                  	leal	15(%esp), %eax
+      24: 89 04 24                     	movl	%eax, (%esp)
+      27: e8 fc ff ff ff               	calll	0x28 <chars+0x28>
+      2c: 83 c4 1c                     	addl	$28, %esp
+      2f: c3                           	retl

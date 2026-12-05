@@ -1,0 +1,28 @@
+
+obj/mips/init.O2.o:	file format elf32-mips
+
+Disassembly of section .text:
+
+00000000 <init>:
+       0: 27 bd ff d8  	addiu	$sp, $sp, -40 <init+0xffffffffffffffd8>
+       4: af bf 00 24  	sw	$ra, 36($sp)
+       8: 3c 01 00 00  	lui	$1, 0 <init>
+       c: 88 22 00 00  	lwl	$2, 0($1)
+      10: 24 21 00 00  	addiu	$1, $1, 0 <init>
+      14: 98 22 00 03  	lwr	$2, 3($1)
+      18: 88 23 00 0b  	lwl	$3, 11($1)
+      1c: 98 23 00 0e  	lwr	$3, 14($1)
+      20: ab a3 00 1f  	swl	$3, 31($sp)
+      24: af a2 00 14  	sw	$2, 20($sp)
+      28: 88 22 00 08  	lwl	$2, 8($1)
+      2c: 98 22 00 0b  	lwr	$2, 11($1)
+      30: af a2 00 1c  	sw	$2, 28($sp)
+      34: 88 22 00 04  	lwl	$2, 4($1)
+      38: 98 22 00 07  	lwr	$2, 7($1)
+      3c: af a2 00 18  	sw	$2, 24($sp)
+      40: bb a3 00 22  	swr	$3, 34($sp)
+      44: 0c 00 00 00  	jal	0 <init>
+      48: 27 a4 00 14  	addiu	$4, $sp, 20 <init+0x14>
+      4c: 8f bf 00 24  	lw	$ra, 36($sp)
+      50: 03 e0 00 08  	jr	$ra
+      54: 27 bd 00 28  	addiu	$sp, $sp, 40 <init+0x28>

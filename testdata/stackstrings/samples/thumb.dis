@@ -1,0 +1,73 @@
+# sha256 264b6ab1dd02dfea9f2622ec3147a893a13b738d5a551abcaafeb848ee2e2bbe
+	.text
+	movs	r0, #107
+	strb.w	r0, [sp, #8]
+	movs	r0, #101
+	strb.w	r0, [sp, #9]
+	movs	r0, #114
+	strb.w	r0, [sp, #10]
+	movs	r0, #110
+	strb.w	r0, [sp, #11]
+	movs	r0, #101
+	strb.w	r0, [sp, #12]
+	movs	r0, #108
+	strb.w	r0, [sp, #13]
+	movs	r0, #51
+	strb.w	r0, [sp, #14]
+	movs	r0, #50
+	strb.w	r0, [sp, #15]
+	mov.w	r0, #107
+	strb	r0, [r0, #8]
+	mov.w	r0, #101
+	strb	r0, [r0, #9]
+	mov.w	r0, #114
+	strb	r0, [r0, #10]
+	mov.w	r0, #110
+	strb	r0, [r0, #11]
+	strb	r0, [r0, #12]
+	mov.w	r0, #108
+	strb	r0, [r0, #13]
+	mov.w	r0, #51
+	strb	r0, [r0, #14]
+	mov.w	r0, #50
+	strb	r0, [r0, #15]
+	movw	r0, #25963
+	strh.w	r0, [sp, #8]
+	movw	r0, #28274
+	strh.w	r0, [sp, #10]
+	movw	r0, #27749
+	strh.w	r0, [sp, #12]
+	movw	r0, #12851
+	strh.w	r0, [sp, #14]
+	movw	r0, #25963
+	strh	r0, [r0, #16]
+	movw	r0, #28274
+	strh	r0, [r0, #20]
+	movw	r0, #27749
+	strh	r0, [r0, #24]
+	movw	r0, #12851
+	strh	r0, [r0, #28]
+	movw	r0, #25963
+	movt	r0, #28274
+	str.w	r0, [sp, #8]
+	movw	r0, #27749
+	movt	r0, #12851
+	str.w	r0, [sp, #12]
+	movw	r0, #25963
+	movt	r0, #28274
+	str	r0, [sp, #32]
+	movw	r0, #27749
+	movt	r0, #12851
+	str	r0, [sp, #48]
+	movw	r0, #25963
+	movt	r0, #28274
+	str.w	r0, [sp, #8]
+	movw	r0, #27749
+	movt	r0, #12851
+	str.w	r0, [sp, #12]
+	movw	r0, #25963
+	movt	r0, #28274
+	str	r0, [sp, #32]
+	movw	r0, #27749
+	movt	r0, #12851
+	str	r0, [sp, #48]

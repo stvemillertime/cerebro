@@ -1,0 +1,24 @@
+
+obj/armeb/init.O2.o:	file format elf32-bigarm
+
+Disassembly of section .text:
+
+00000000 <init>:
+       0: e9 2d 48 00  	subeq	r2, r8, r9, ror #27
+       4: e2 4d d0 10  	sbcsne	r4, r0, r2, ror #27
+       8: e3 07 08 00  	andeq	r0, r8, r3, ror #15
+       c: e3 46 03 45  	strmi	r4, [r3, #-1763]
+      10: e5 8d 00 0b  	bleq	0x237ac <init+0x237ac>  @ imm = #145300
+      14: e3 06 0f 63  	movwvs	r0, #63203
+      18: e3 46 0c 6c  	<unknown>
+      1c: e5 8d 00 08  	stmdaeq	r0, {r0, r2, r5, r6, r7, r8, r10, r11, pc}
+      20: e3 06 0c 41  	smlattmi	r12, r3, r6, r0
+      24: e3 47 05 61  	smlattvs	r5, r3, r7, r4
+      28: e5 8d 00 04  	streq	r8, [r0], #-3557
+      2c: e3 07 02 74  	strvc	r0, [r2], #-2019
+      30: e3 45 06 69  	stmdbvs	r6, {r0, r1, r5, r6, r7, r8, r10, lr}
+      34: e5 8d 00 00  	andeq	r8, r0, r5, ror #27
+      38: e1 a0 00 0d  	stceq	p0, c10, [r0, #-900]
+      3c: eb ff ff fe  	cdp2	p15, #15, c15, c15, c11, #7
+      40: e2 8d d0 10  	sbcsne	r8, r0, r2, ror #27
+      44: e8 bd 88 00  	addeq	r11, r8, r8, ror #27

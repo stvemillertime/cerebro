@@ -1,0 +1,25 @@
+
+obj/x86/init.O0.o:	file format elf32-i386
+
+Disassembly of section .text:
+
+00000000 <init>:
+       0: 55                           	pushl	%ebp
+       1: 89 e5                        	movl	%esp, %ebp
+       3: 83 ec 18                     	subl	$24, %esp
+       6: a1 00 00 00 00               	movl	0, %eax
+       b: 89 45 f1                     	movl	%eax, -15(%ebp)
+       e: a1 04 00 00 00               	movl	4, %eax
+      13: 89 45 f5                     	movl	%eax, -11(%ebp)
+      16: a1 08 00 00 00               	movl	8, %eax
+      1b: 89 45 f9                     	movl	%eax, -7(%ebp)
+      1e: 66 a1 0c 00 00 00            	movw	12, %ax
+      24: 66 89 45 fd                  	movw	%ax, -3(%ebp)
+      28: a0 0e 00 00 00               	movb	14, %al
+      2d: 88 45 ff                     	movb	%al, -1(%ebp)
+      30: 8d 45 f1                     	leal	-15(%ebp), %eax
+      33: 89 04 24                     	movl	%eax, (%esp)
+      36: e8 fc ff ff ff               	calll	0x37 <init+0x37>
+      3b: 83 c4 18                     	addl	$24, %esp
+      3e: 5d                           	popl	%ebp
+      3f: c3                           	retl

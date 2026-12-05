@@ -1,0 +1,22 @@
+
+obj/x64/init.O0.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <init>:
+       0: 55                           	pushq	%rbp
+       1: 48 89 e5                     	movq	%rsp, %rbp
+       4: 48 83 ec 10                  	subq	$16, %rsp
+       8: 48 8b 04 25 00 00 00 00      	movq	0, %rax
+      10: 48 89 45 f1                  	movq	%rax, -15(%rbp)
+      14: 8b 04 25 00 00 00 00         	movl	0, %eax
+      1b: 89 45 f9                     	movl	%eax, -7(%rbp)
+      1e: 66 8b 04 25 00 00 00 00      	movw	0, %ax
+      26: 66 89 45 fd                  	movw	%ax, -3(%rbp)
+      2a: 8a 04 25 00 00 00 00         	movb	0, %al
+      31: 88 45 ff                     	movb	%al, -1(%rbp)
+      34: 48 8d 7d f1                  	leaq	-15(%rbp), %rdi
+      38: e8 00 00 00 00               	callq	0x3d <init+0x3d>
+      3d: 48 83 c4 10                  	addq	$16, %rsp
+      41: 5d                           	popq	%rbp
+      42: c3                           	retq

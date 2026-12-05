@@ -1,0 +1,28 @@
+
+obj/x86/chars.O0.o:	file format elf32-i386
+
+Disassembly of section .text:
+
+00000000 <chars>:
+       0: 55                           	pushl	%ebp
+       1: 89 e5                        	movl	%esp, %ebp
+       3: 83 ec 18                     	subl	$24, %esp
+       6: c6 45 f3 6b                  	movb	$107, -13(%ebp)
+       a: c6 45 f4 65                  	movb	$101, -12(%ebp)
+       e: c6 45 f5 72                  	movb	$114, -11(%ebp)
+      12: c6 45 f6 6e                  	movb	$110, -10(%ebp)
+      16: c6 45 f7 65                  	movb	$101, -9(%ebp)
+      1a: c6 45 f8 6c                  	movb	$108, -8(%ebp)
+      1e: c6 45 f9 33                  	movb	$51, -7(%ebp)
+      22: c6 45 fa 32                  	movb	$50, -6(%ebp)
+      26: c6 45 fb 2e                  	movb	$46, -5(%ebp)
+      2a: c6 45 fc 64                  	movb	$100, -4(%ebp)
+      2e: c6 45 fd 6c                  	movb	$108, -3(%ebp)
+      32: c6 45 fe 6c                  	movb	$108, -2(%ebp)
+      36: c6 45 ff 00                  	movb	$0, -1(%ebp)
+      3a: 8d 45 f3                     	leal	-13(%ebp), %eax
+      3d: 89 04 24                     	movl	%eax, (%esp)
+      40: e8 fc ff ff ff               	calll	0x41 <chars+0x41>
+      45: 83 c4 18                     	addl	$24, %esp
+      48: 5d                           	popl	%ebp
+      49: c3                           	retl

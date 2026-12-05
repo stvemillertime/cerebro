@@ -1,0 +1,23 @@
+
+obj/x86/wide.O0.o:	file format elf32-i386
+
+Disassembly of section .text:
+
+00000000 <wide>:
+       0: 55                           	pushl	%ebp
+       1: 89 e5                        	movl	%esp, %ebp
+       3: 83 ec 18                     	subl	$24, %esp
+       6: 66 c7 45 f0 63 00            	movw	$99, -16(%ebp)
+       c: 66 c7 45 f2 6d 00            	movw	$109, -14(%ebp)
+      12: 66 c7 45 f4 64 00            	movw	$100, -12(%ebp)
+      18: 66 c7 45 f6 2e 00            	movw	$46, -10(%ebp)
+      1e: 66 c7 45 f8 65 00            	movw	$101, -8(%ebp)
+      24: 66 c7 45 fa 78 00            	movw	$120, -6(%ebp)
+      2a: 66 c7 45 fc 65 00            	movw	$101, -4(%ebp)
+      30: 66 c7 45 fe 00 00            	movw	$0, -2(%ebp)
+      36: 8d 45 f0                     	leal	-16(%ebp), %eax
+      39: 89 04 24                     	movl	%eax, (%esp)
+      3c: e8 fc ff ff ff               	calll	0x3d <wide+0x3d>
+      41: 83 c4 18                     	addl	$24, %esp
+      44: 5d                           	popl	%ebp
+      45: c3                           	retl
