@@ -17,9 +17,9 @@ func arm64(id, label string, dataBE bool) *Arch {
 		Load: map[int]Seq{
 			1: {one(movz)},
 			2: {one(movz)},
-			4: {one(movz), {Alts: []Alt{{Bits: movk("0", "01")}}, Shift: 16}},
-			8: {one("1101 0010 100" + rep("a", 16) + "ttttt"), {Alts: []Alt{{Bits: movk("1", "01")}}, Shift: 16},
-				{Alts: []Alt{{Bits: movk("1", "10")}}, Shift: 32}, {Alts: []Alt{{Bits: movk("1", "11")}}, Shift: 48}},
+			4: {one(movz), {Alts: []Alt{{Bits: movk("0", "01")}}, Shift: 16, ZeroSkip: true}},
+			8: {one("1101 0010 100" + rep("a", 16) + "ttttt"), {Alts: []Alt{{Bits: movk("1", "01")}}, Shift: 16, ZeroSkip: true},
+				{Alts: []Alt{{Bits: movk("1", "10")}}, Shift: 32, ZeroSkip: true}, {Alts: []Alt{{Bits: movk("1", "11")}}, Shift: 48, ZeroSkip: true}},
 		},
 		Save: map[int]Seq{1: arm64Store("00"), 2: arm64Store("01"), 4: arm64Store("10"), 8: arm64Store("11")},
 		// bl over the data: the branch field counts 4-byte words from the bl itself.
@@ -28,14 +28,22 @@ func arm64(id, label string, dataBE bool) *Arch {
 	}
 }
 
+// bigEndianNote states what the big-endian ARM tables match: code stored big-endian.
+func bigEndianNote(be bool) string {
+	if !be {
+		return ""
+	}
+	return "Matches big-endian code: object files and old-style (BE32) images. Most linked big-endian ARMv6+ images are BE8, whose code is little-endian and only the data big-endian; this table does not match those. "
+}
+
 func arm32(id, label string, be bool) *Arch {
 	const base = "1!?1" // sp (1101), r11 (1011), and their neighbours r9 and pc
 	return &Arch{ID: id, Label: label, Unit: 4, CodeBE: be, DataBE: be,
-		Notes: "Models mov/movw with movt for 32-bit values, then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.",
+		Notes: bigEndianNote(be) + "Models mov/movw with movt for 32-bit values, then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.",
 		Load: map[int]Seq{
-			1: {one("1110 0011 ?0?0 0000 tttt 0000 aaaaaaaa")},                                                                           // mov r, #imm8 or movw r, #imm8
-			2: {one("1110 0011 0000 aaaa tttt bbbbbbbbbbbb")},                                                                            // movw r, #imm16
-			4: {one("1110 0011 0000 aaaa tttt bbbbbbbbbbbb"), {Alts: []Alt{{Bits: "1110 0011 0100 aaaa tttt bbbbbbbbbbbb"}}, Shift: 16}}, // movw; movt
+			1: {one("1110 0011 ?0?0 0000 tttt 0000 aaaaaaaa")},                                                                                           // mov r, #imm8 or movw r, #imm8
+			2: {{Alts: []Alt{{Bits: "1110 0011 0000 aaaa tttt bbbbbbbbbbbb"}, {Bits: "1110 0011 1010 0000 tttt 0000 aaaaaaaa", Max: 0xff}}}},             // movw r, #imm16 | mov r, #imm8 for a small value
+			4: {one("1110 0011 0000 aaaa tttt bbbbbbbbbbbb"), {Alts: []Alt{{Bits: "1110 0011 0100 aaaa tttt bbbbbbbbbbbb"}}, Shift: 16, ZeroSkip: true}}, // movw; movt
 		},
 		Save: map[int]Seq{
 			1: {one("1110 0101 !100 " + base + " tttt oooooooooooo")},   // strb
@@ -52,11 +60,11 @@ func thumb(id, label string, be bool) *Arch {
 	movw := func(op string) string { return "1111 0b10 " + op + " aaaa 0ccc tttt dddddddd" }          // imm16 = imm4:i:imm3:imm8
 	wide := func(op string) Alt { return Alt{Bits: "1111 1000 !" + op + " nnnn tttt ???? oooooooo"} } // strb.w / strh.w / str.w, either offset form
 	return &Arch{ID: id, Label: label, Unit: 2, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'n': 13},
-		Notes: "Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.",
+		Notes: bigEndianNote(be) + "Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.",
 		Load: map[int]Seq{
 			1: {{Alts: []Alt{{Bits: "0010 ?ttt aaaaaaaa"}, {Bits: "1111 0000 0100 1111 0000 tttt aaaaaaaa"}}}}, // movs r, #imm8 | mov.w r, #imm8
 			2: {{Alts: []Alt{{Bits: movw("0100")}, {Bits: "0010 ?ttt aaaaaaaa", Max: 0xff}}}},                  // movw | movs for a small value
-			4: {one(movw("0100")), {Alts: []Alt{{Bits: movw("1100")}}, Shift: 16}},                             // movw; movt
+			4: {one(movw("0100")), {Alts: []Alt{{Bits: movw("1100")}}, Shift: 16, ZeroSkip: true}},             // movw; movt
 		},
 		Save: map[int]Seq{
 			1: {{Alts: []Alt{wide("000"), {Bits: "0111 ?ooo oo??? ttt"}}}},                               // strb.w | strb (16-bit)

@@ -1,39 +1,14 @@
+# Raw .text bytes. See ../arm/chars.O0.dis for the instructions: this is the same code with
+# every code unit stored most significant byte first.
 
 obj/armeb/chars.O0.o:	file format elf32-bigarm
-
-Disassembly of section .text:
-
-00000000 <chars>:
-       0: e9 2d 48 00  	subeq	r2, r8, r9, ror #27
-       4: e1 a0 b0 0d  	ldceq	p0, c10, [r0, #900]!
-       8: e2 4d d0 10  	sbcsne	r4, r0, r2, ror #27
-       c: e3 00 00 6b  	blvs	0x3a0 <chars+0x3a0>     @ imm = #908
-      10: e5 cd 00 03  	movweq	r12, #3557
-      14: e3 00 00 65  	strvs	r0, [r0, #-227]
-      18: e5 cd 00 04  	streq	r12, [r0], #-3557
-      1c: e3 00 00 72  	andvc	r0, r0, #227
-      20: e5 cd 00 05  	streq	r12, [r0, #-3557]
-      24: e3 00 00 6e  	cdpvs	p0, #0, c0, c0, c3, #7
-      28: e5 cd 00 06  	streq	r12, [r0], -r5, ror #27
-      2c: e3 00 00 65  	strvs	r0, [r0, #-227]
-      30: e5 cd 00 07  	streq	r12, [r0, -r5, ror #27]
-      34: e3 00 00 6c  	<unknown>
-      38: e5 cd 00 08  	stmdaeq	r0, {r0, r2, r5, r6, r7, r8, r10, r11, lr, pc}
-      3c: e3 00 00 33  	movwlo	r0, #227
-      40: e5 cd 00 09  	stmdbeq	r0, {r0, r2, r5, r6, r7, r8, r10, r11, lr, pc}
-      44: e3 00 00 32  	andlo	r0, r0, #227
-      48: e5 cd 00 0a  	beq	0x337e4 <chars+0x337e4> @ imm = #210836
-      4c: e3 00 00 2e  	cdphs	p0, #0, c0, c0, c3, #7
-      50: e5 cd 00 0b  	bleq	0x337ec <chars+0x337ec> @ imm = #210836
-      54: e3 00 00 64  	strvs	r0, [r0], #-227
-      58: e5 cd 00 0c  	<unknown>
-      5c: e3 00 00 6c  	<unknown>
-      60: e5 cd 00 0d  	stceq	p13, c12, [r0, #-916]
-      64: e3 00 00 6c  	<unknown>
-      68: e5 cd 00 0e  	cdpeq	p13, #0, c12, c0, c5, #7
-      6c: e3 00 00 00  	andeq	r0, r0, r3, ror #1
-      70: e5 cd 00 0f  	svceq	#52709
-      74: e2 8d 00 03  	movweq	r8, #3554
-      78: eb ff ff fe  	cdp2	p15, #15, c15, c15, c11, #7
-      7c: e1 a0 d0 0b  	bleq	0xff428408 <chars+0xffffffffff428408> @ imm = #-12418172
-      80: e8 bd 88 00  	addeq	r11, r8, r8, ror #27
+Contents of section .text:
+ 0000 e92d4800 e1a0b00d e24dd010 e300006b  .-H......M.....k
+ 0010 e5cd0003 e3000065 e5cd0004 e3000072  .......e.......r
+ 0020 e5cd0005 e300006e e5cd0006 e3000065  .......n.......e
+ 0030 e5cd0007 e300006c e5cd0008 e3000033  .......l.......3
+ 0040 e5cd0009 e3000032 e5cd000a e300002e  .......2........
+ 0050 e5cd000b e3000064 e5cd000c e300006c  .......d.......l
+ 0060 e5cd000d e300006c e5cd000e e3000000  .......l........
+ 0070 e5cd000f e28d0003 ebfffffe e1a0d00b  ................
+ 0080 e8bd8800                             ....

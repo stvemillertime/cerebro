@@ -1,29 +1,11 @@
+# Raw .text bytes. See ../arm/wide.O0.dis for the instructions: this is the same code with
+# every code unit stored most significant byte first.
 
 obj/armeb/wide.O0.o:	file format elf32-bigarm
-
-Disassembly of section .text:
-
-00000000 <wide>:
-       0: e9 2d 48 00  	subeq	r2, r8, r9, ror #27
-       4: e1 a0 b0 0d  	ldceq	p0, c10, [r0, #900]!
-       8: e2 4d d0 10  	sbcsne	r4, r0, r2, ror #27
-       c: e3 00 00 63  	movwvs	r0, #227
-      10: e1 cd 00 b0  	andlt	r12, r0, r1, ror #27
-      14: e3 00 00 6d  	stcvs	p0, c0, [r0, #-908]
-      18: e1 cd 00 b2  	andlt	r12, r0, #14400
-      1c: e3 00 00 64  	strvs	r0, [r0], #-227
-      20: e1 cd 00 b4  	strlt	r12, [r0], #-3553
-      24: e3 00 00 2e  	cdphs	p0, #0, c0, c0, c3, #7
-      28: e1 cd 00 b6  	strlt	r12, [r0], -r1, ror #27
-      2c: e3 00 00 65  	strvs	r0, [r0, #-227]
-      30: e1 cd 00 b8  	stmdalt	r0, {r0, r5, r6, r7, r8, r10, r11, lr, pc}
-      34: e3 00 00 78  	stmdavc	r0, {r0, r1, r5, r6, r7}
-      38: e1 cd 00 ba  	blt	0x337c4 <wide+0x337c4>  @ imm = #210820
-      3c: e3 00 00 65  	strvs	r0, [r0, #-227]
-      40: e1 cd 00 bc  	<unknown>
-      44: e3 00 00 00  	andeq	r0, r0, r3, ror #1
-      48: e1 cd 00 be  	cdplt	p13, #0, c12, c0, c1, #7
-      4c: e1 a0 00 0d  	stceq	p0, c10, [r0, #-900]
-      50: eb ff ff fe  	cdp2	p15, #15, c15, c15, c11, #7
-      54: e1 a0 d0 0b  	bleq	0xff4283e0 <wide+0xffffffffff4283e0> @ imm = #-12418172
-      58: e8 bd 88 00  	addeq	r11, r8, r8, ror #27
+Contents of section .text:
+ 0000 e92d4800 e1a0b00d e24dd010 e3000063  .-H......M.....c
+ 0010 e1cd00b0 e300006d e1cd00b2 e3000064  .......m.......d
+ 0020 e1cd00b4 e300002e e1cd00b6 e3000065  ...............e
+ 0030 e1cd00b8 e3000078 e1cd00ba e3000065  .......x.......e
+ 0040 e1cd00bc e3000000 e1cd00be e1a0000d  ................
+ 0050 ebfffffe e1a0d00b e8bd8800           ............

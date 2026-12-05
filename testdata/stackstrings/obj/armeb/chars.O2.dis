@@ -1,23 +1,10 @@
+# Raw .text bytes. See ../arm/chars.O2.dis for the instructions: this is the same code with
+# every code unit stored most significant byte first.
 
 obj/armeb/chars.O2.o:	file format elf32-bigarm
-
-Disassembly of section .text:
-
-00000000 <chars>:
-       0: e9 2d 48 00  	subeq	r2, r8, r9, ror #27
-       4: e2 4d d0 10  	sbcsne	r4, r0, r2, ror #27
-       8: e3 a0 00 00  	andeq	r10, r0, r3, ror #1
-       c: e5 cd 00 0f  	svceq	#52709
-      10: e3 06 0c 6c  	<unknown>
-      14: e3 42 0e 64  	strvs	r4, [lr], #-739
-      18: e5 8d 00 0b  	bleq	0x237b4 <chars+0x237b4> @ imm = #145300
-      1c: e3 03 03 32  	andlo	r0, r3, #-1946157053
-      20: e3 46 05 6c  	<unknown>
-      24: e5 8d 00 07  	streq	r8, [r0, -r5, ror #27]
-      28: e3 07 02 6e  	cdpvs	p7, #0, c0, c2, c3, #7
-      2c: e3 46 0b 65  	strvs	r4, [r11, #-1763]
-      30: e5 8d 00 03  	movweq	r8, #3557
-      34: e2 8d 00 03  	movweq	r8, #3554
-      38: eb ff ff fe  	cdp2	p15, #15, c15, c15, c11, #7
-      3c: e2 8d d0 10  	sbcsne	r8, r0, r2, ror #27
-      40: e8 bd 88 00  	addeq	r11, r8, r8, ror #27
+Contents of section .text:
+ 0000 e92d4800 e24dd010 e3a00000 e5cd000f  .-H..M..........
+ 0010 e3060c6c e3420e64 e58d000b e3030332  ...l.B.d.......2
+ 0020 e346056c e58d0007 e307026e e3460b65  .F.l.......n.F.e
+ 0030 e58d0003 e28d0003 ebfffffe e28dd010  ................
+ 0040 e8bd8800                             ....

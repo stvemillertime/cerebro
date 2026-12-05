@@ -1,29 +1,8 @@
+# Raw .text bytes. See ../thumb/wide.O2.dis for the instructions: this is the same code with
+# every code unit stored most significant byte first.
 
 obj/thumbeb/wide.O2.o:	file format elf32-bigarm
-
-Disassembly of section .text:
-
-00000000 <wide>:
-       0: b5 80        	strh	r5, [r6, #4]
-       2: b0 84        	strh	r0, [r6, #36]
-       4: f4 4f        	ldr	r7, [pc, #976]          @ 0x3d8 <wide+0x3d8>
-       6: 00           	<unknown>
-       7: ca 90        	str	r0, [sp, #808]
-       9: 03 20        	movs	r0, #3
-       b: 78           	<unknown>
-       c: f2 c0        	stm	r0!, {r1, r4, r5, r6, r7}
-       e: 00 65        	str	r0, [r0, #80]
-      10: 90 02        	lsls	r0, r2, #10
-      12: 20 2e        	cmp	r6, #32
-      14: f2 c0        	stm	r0!, {r1, r4, r5, r6, r7}
-      16: 00 64        	str	r0, [r0, #64]
-      18: 90 01        	lsls	r0, r2, #6
-      1a: 20 6d        	ldr	r0, [r4, #80]
-      1c: f2 c0        	stm	r0!, {r1, r4, r5, r6, r7}
-      1e: 00 63        	str	r0, [r0, #48]
-      20: 90 00        	lsls	r0, r2, #2
-      22: 46 68        	ldr	r6, [r0, #4]
-      24: f7           	<unknown>
-      25: ff           	<unknown>
-      26: ff fe b0 04  	mrc2	p4, #7, r0, c15, c0, #5
-      2a: bd 80        	strh	r5, [r7, #4]
+Contents of section .text:
+ 0000 b580b084 f44f00ca 90032078 f2c00065  .....O.... x...e
+ 0010 9002202e f2c00064 9001206d f2c00063  .. ....d.. m...c
+ 0020 90004668 f7fffffe b004bd80           ..Fh........

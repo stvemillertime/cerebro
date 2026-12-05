@@ -1,37 +1,9 @@
+# Raw .text bytes. See ../thumb/wide.O0.dis for the instructions: this is the same code with
+# every code unit stored most significant byte first.
 
 obj/thumbeb/wide.O0.o:	file format elf32-bigarm
-
-Disassembly of section .text:
-
-00000000 <wide>:
-       0: b5 80        	strh	r5, [r6, #4]
-       2: 46 6f        	ldr	r6, [r0, #116]
-       4: b0 84        	strh	r0, [r6, #36]
-       6: 20 63        	str	r0, [r4, #48]
-       8: f8 ad        	add	r5, sp, #992
-       a: 00 00        	movs	r0, r0
-       c: 20 6d        	ldr	r0, [r4, #80]
-       e: f8 ad        	add	r5, sp, #992
-      10: 00 02        	lsls	r0, r0, #8
-      12: 20 64        	str	r0, [r4, #64]
-      14: f8 ad        	add	r5, sp, #992
-      16: 00 04        	lsls	r0, r0, #16
-      18: 20 2e        	cmp	r6, #32
-      1a: f8 ad        	add	r5, sp, #992
-      1c: 00 06        	lsls	r0, r0, #24
-      1e: 20 65        	str	r0, [r4, #80]
-      20: f8 ad        	add	r5, sp, #992
-      22: 00 08        	lsrs	r0, r0, #32
-      24: 21 78        	ldrb	r1, [r4]
-      26: f8 ad        	add	r5, sp, #992
-      28: 10 0a        	lsrs	r0, r2, #8
-      2a: f8 ad        	add	r5, sp, #992
-      2c: 00 0c        	lsrs	r0, r0, #16
-      2e: 20 00        	movs	r0, r4
-      30: f8 ad        	add	r5, sp, #992
-      32: 00 0e        	lsrs	r0, r0, #24
-      34: 46 68        	ldr	r6, [r0, #4]
-      36: f7           	<unknown>
-      37: ff           	<unknown>
-      38: ff fe b0 04  	mrc2	p4, #7, r0, c15, c0, #5
-      3c: bd 80        	strh	r5, [r7, #4]
+Contents of section .text:
+ 0000 b580466f b0842063 f8ad0000 206df8ad  ..Fo.. c.... m..
+ 0010 00022064 f8ad0004 202ef8ad 00062065  .. d.... ..... e
+ 0020 f8ad0008 2178f8ad 100af8ad 000c2000  ....!x........ .
+ 0030 f8ad000e 4668f7ff fffeb004 bd80      ....Fh........

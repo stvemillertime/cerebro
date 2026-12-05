@@ -52,7 +52,19 @@ echo "$TARGETS" | while IFS='|' read -r name target flags triple; do
                 rm -f "$out.o"
                 break 2
             fi
-            "$OBJDUMP" -d "$out.o" | sed -e "s|$PWD/||" >"$out.dis"
+            case "$name" in
+            armeb | thumbeb)
+                # llvm-objdump decodes big-endian ARM code as little-endian and prints wrong
+                # mnemonics, so these listings are the raw bytes only. The instructions are
+                # those of the arm/ and thumb/ listings with each code unit byte-swapped.
+                {
+                    echo "# Raw .text bytes. See ../${name%eb}/$base.$opt.dis for the instructions: this is the same code with"
+                    echo "# every code unit stored most significant byte first."
+                    "$OBJDUMP" -s -j .text "$out.o" | sed -e "s|$PWD/||"
+                } >"$out.dis"
+                ;;
+            *) "$OBJDUMP" -d "$out.o" | sed -e "s|$PWD/||" >"$out.dis" ;;
+            esac
         done
     done
     # samples/<name>.hex holds the bytes Cerebro's own instruction tables assemble (written

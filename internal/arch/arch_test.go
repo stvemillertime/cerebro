@@ -141,7 +141,7 @@ func TestX86Forms(t *testing.T) {
 		{"kernel32.dll", Options{Form: "push"}, "{ 68 2e 64 6c 6c 68 65 6c 33 32 68 6b 65 72 6e }"},
 		{"ntdll", Options{Form: "push"}, "{ 68 6e 74 64 6c }"},                                                    // unaligned tail has unknown padding, dropped
 		{"cmd", Options{Form: "push"}, "{ 68 63 6d 64 }"},                                                         // a lone short chunk keeps its known bytes
-		{"ntdll", Options{Form: "push", Nul: 1}, "{ 68 6c 00 00 00 68 6e 74 64 6c }"},                             // NULs fold into the tail
+		{"ntdll", Options{Form: "push", Nul: 1}, "{ (68 6c 00 00 00 | 6a 6c) 68 6e 74 64 6c }"},                   // NULs fold into the tail
 		{"kernel32.dll", Options{Form: "push", Nul: 1}, "{ 6a 00 68 2e 64 6c 6c 68 65 6c 33 32 68 6b 65 72 6e }"}, // separate push 0
 		{"abcdefg", Options{Form: "push", Nul: 2}, "{ 6a 00 68 65 66 67 00 68 61 62 63 64 }"},                     // one NUL folds, one is pushed
 		{"ab", Options{Form: "store", Size: 1, Base: "bp"}, "{ c6 (45 ?? | 85 ?? ?? ?? ??) 61 c6 (45 ?? | 85 ?? ?? ?? ??) 62 }"},
@@ -204,5 +204,49 @@ func TestGates(t *testing.T) {
 	}
 	if g := must(t, "mips").Gate(true, false, true); g != "" {
 		t.Errorf("mips has no PE or Mach-O form, got %s", g)
+	}
+}
+
+// Compilers leave out an instruction that would load a zero half of a value, so a pattern
+// that demands it can never match. (Found in review: samples from the same table hid it.)
+func TestZeroHalvesAreNotLoaded(t *testing.T) {
+	for _, c := range []struct {
+		arch, in string
+		size     int
+		want     string // the assembled sample: one load, one store
+	}{
+		{"arm64", "ab", 4, "284c8c52" + "e82300b9"},                                // mov w8, #0x6261; str w8, [sp, #8]: no movk #0
+		{"arm64", "abcdef", 8, "284c8cd2" + "688cac f2" + "a8ccccf2" + "e82300f9"}, // movz, two movk, no movk #0 lsl 48
+		{"arm", "ab", 4, "610206e3" + "08008de5"},                                  // movw r0, #0x6261; str: no movt #0
+		{"mips", "ab", 4, "3c016162" + "afc10008"},                                 // lui $1, 0x6162; sw: no ori 0
+		{"mipsel", "ab", 4, "61622134" + "0800c1af"},                               // ori $1, $1, 0x6261; sw: no lui 0
+	} {
+		r, err := must(t, c.arch).Emit([]byte(c.in), Options{Form: "load", Size: c.size})
+		if err != nil {
+			t.Errorf("%s %q: %v", c.arch, c.in, err)
+			continue
+		}
+		if got, want := hex.EncodeToString(r.Samples[0]), strings.ReplaceAll(c.want, " ", ""); got != want {
+			t.Errorf("%s %q: assembled %s, want %s", c.arch, c.in, got, want)
+		}
+	}
+}
+
+// A short push tail is assembled with the short push encodings, and GCC loads a small
+// 16-bit value on ARM with mov, not movw.
+func TestShortImmediateEncodings(t *testing.T) {
+	if got, want := render(t, "x86", "abcde", Options{Form: "push", Nul: 1}), "{ (68 65 00 00 00 | 6a 65) 68 61 62 63 64 }"; got != want {
+		t.Errorf("x86 push tail:\n got %s\nwant %s", got, want)
+	}
+	got := render(t, "x64", "abcdefghij", Options{Form: "push", Nul: 1})
+	for _, piece := range []string{"68 69 6a 00 00", "b? 69 6a 00 00 00 00 00 00 5?", "b? 61 62 63 64 65 66 67 68 5?"} {
+		if !strings.Contains(got, piece) {
+			t.Errorf("x64 push lacks %q: %s", piece, got)
+		}
+	}
+	r, err := must(t, "arm").Emit([]byte("c\x00"), Options{Form: "load", Size: 2})
+	gcc, _ := hex.DecodeString("6300a0e3" + "b800cde1") // mov r0, #0x63; strh r0, [sp, #8]
+	if err != nil || ir.FindHex(r.Tokens, gcc) != 0 {
+		t.Errorf("arm: mov r0, #imm8 before strh is not matched (%v)", err)
 	}
 }

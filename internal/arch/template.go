@@ -32,6 +32,9 @@ type Alt struct {
 type Part struct {
 	Alts  []Alt
 	Shift uint
+	// ZeroSkip marks an instruction that only adds bits to a value another instruction
+	// started (movk, movt, lui/ori): compilers leave it out when its bits are all zero.
+	ZeroSkip bool
 }
 
 // Seq is a sequence of parts: one instruction, or several that belong together.
@@ -229,7 +232,12 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 		sample[k] = v
 	}
 	var out piece
-	for _, part := range s {
+	for i, part := range s {
+		if w := immWidth(part.Alts[0].Bits); part.ZeroSkip && w > 0 && w < 64 && val>>part.Shift&(1<<w-1) == 0 {
+			if i < len(s)-1 || len(out.tokens) > 0 {
+				continue // nothing to add; an all-zero value keeps its last instruction
+			}
+		}
 		type encoded struct{ v, mask, imm []byte }
 		var encs []encoded
 		for _, alt := range part.Alts {

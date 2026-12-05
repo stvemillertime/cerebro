@@ -1,36 +1,9 @@
+# Raw .text bytes. See ../thumb/init.O0.dis for the instructions: this is the same code with
+# every code unit stored most significant byte first.
 
 obj/thumbeb/init.O0.o:	file format elf32-bigarm
-
-Disassembly of section .text:
-
-00000000 <init>:
-       0: b5 80        	strh	r5, [r6, #4]
-       2: 46 6f        	ldr	r6, [r0, #116]
-       4: b0 84        	strh	r0, [r6, #36]
-       6: f6           	<unknown>
-       7: 47 00        	lsls	r7, r0, #1
-       9: 00 f2 c6 30  	addw	r0, r0, #966
-       d: 45           	<unknown>
-       e: f8 cd        	ldm	r5, {r3, r4, r5, r6, r7}
-      10: 00 0b        	lsrs	r0, r0, #12
-      12: f6 46        	mov	lr, lr
-      14: 70 63        	str	r0, [r6, #52]
-      16: f6 c6        	stm	r6!, {r1, r2, r4, r5, r6, r7}
-      18: 40 6c        	ldr	r0, [r0, #68]
-      1a: 90 02        	lsls	r0, r2, #10
-      1c: f6 46        	mov	lr, lr
-      1e: 40 41        	adcs	r0, r0
-      20: f2 c7        	stm	r7!, {r1, r4, r5, r6, r7}
-      22: 50 61        	str	r0, [r2, #20]
-      24: 90 01        	lsls	r0, r2, #6
-      26: f2           	<unknown>
-      27: 47 20        	movs	r0, #71
-      29: 74           	<unknown>
-      2a: f2 c5        	stm	r5!, {r1, r4, r5, r6, r7}
-      2c: 60 69        	ldr	r0, [r4, #20]
-      2e: 90 00        	lsls	r0, r2, #2
-      30: 46 68        	ldr	r6, [r0, #4]
-      32: f7           	<unknown>
-      33: ff           	<unknown>
-      34: ff fe b0 04  	mrc2	p4, #7, r0, c15, c0, #5
-      38: bd 80        	strh	r5, [r7, #4]
+Contents of section .text:
+ 0000 b580466f b084f647 0000f2c6 3045f8cd  ..Fo...G....0E..
+ 0010 000bf646 7063f6c6 406c9002 f6464041  ...Fpc..@l...F@A
+ 0020 f2c75061 9001f247 2074f2c5 60699000  ..Pa...G t..`i..
+ 0030 4668f7ff fffeb004 bd80               Fh........

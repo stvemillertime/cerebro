@@ -63,14 +63,17 @@ func x86(id, label, notes string, x64 bool) *Arch {
 			2: save("01100110 10001001"), // mov [..], r16
 			4: save("10001001"),          // mov [..], r32
 		},
-		Push: &PushSpec{Size: 4, Op: Seq{one("01101000" + imm(4))}, Zero: Seq{one(pushI8 + "00000000")}},
+		// push imm32, or push imm8 for a small value: assemblers pick the short form
+		Push: &PushSpec{Size: 4, Op: Seq{{Alts: []Alt{{Bits: "01101000" + imm(4)}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}, Zero: Seq{one(pushI8 + "00000000")}},
 		Call: &CallSpec{Op: Seq{one("11101000" + imm(4))}, Imm: func(n int) uint64 { return uint64(n) }, Align: 1, After: Seq{one(popReg)}},
 	}
 	if x64 {
 		movabs := "0100100? " + movR32 + imm(8) // movabs r64, imm64
 		a.Load[8] = Seq{one(movabs)}
 		a.Save[8] = save("01001?0? 10001001") // mov [..], r64
-		a.Push = &PushSpec{Size: 8, Op: Seq{one(movabs), one(popRegAsPush)}, Zero: Seq{one(pushI8 + "00000000")}}
+		// movabs then push of the register; a value that fits is pushed directly (sign-extended)
+		a.Push = &PushSpec{Size: 8, Zero: Seq{one(pushI8 + "00000000")},
+			Op: Seq{{Alts: []Alt{{Bits: movabs + popRegAsPush}, {Bits: "01101000" + imm(4), Max: 0x7fffffff}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}}
 	}
 	return a
 }
