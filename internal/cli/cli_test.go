@@ -205,7 +205,9 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		`xorkey(key=s3cr3t!),xorkey(key=hex:00ff10),vigenere(lemon),vigenere(key=lemon,advance=all),subst(qwertyuiopasdfghjklzxcvbnm),affine(5,8),railfence(2-16),` +
 		`xorb(1-3)|wide,xorb(1-3)|base64,xorb(250-255)|hex|nocase,xorinc(0)|wide|xor,xorchain|base64(urlsafe),` +
 		`base64x(alphabet=binhex,mode=whole),base64x(alphabet=uu),z85(mode=whole),base85(mode=whole),base45(mode=whole),base91(mode=whole),base32(mode=whole,alphabet=zbase32),` +
-		`uuencode(mode=whole),xxencode,xxencode(mode=whole),qp,utf7(mode=std),nibbles(base=65),nibbles(base=240),ebcdic|hex,wide|base64(alphabet=bcrypt),base64(alphabet=xx)|wide`
+		`uuencode(mode=whole),xxencode,xxencode(mode=whole),qp,utf7(mode=std),nibbles(base=65),nibbles(base=240),ebcdic|hex,wide|base64(alphabet=bcrypt),base64(alphabet=xx)|wide,` +
+		`aes(pad=all,keys=default),aes(offset=0-15,bits=128),des(offset=0-7,pad=all),des3(keys=seq,mode=cbc,pad=all),blowfish(key=hex:00ff,pad=nul),tea(mode=cbc,endian=big,pad=zero),xtea(keys=ascii,pad=pkcs7),` +
+		`rc4(key=Secret,offset=0-9),rc4(keys=common,drop=768),chacha20(counter=1,offset=3-5),salsa20(counter=2),xxtea(length=true,endian=big),aes|base64,rc4(keys=seq)|xor,des(pad=pkcs7)|hex|nocase`
 	code, out, _ := run(stdin, "gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0", "--hex", "00ff10203040", "--hex", "0000000041424344")
 	r := parse(t, out)
 	if !r.Validation.Compiled || r.Validation.SelfTest == nil {

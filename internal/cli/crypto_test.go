@@ -1,0 +1,152 @@
+package cli
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/validate"
+)
+
+func TestCryptoListDescribe(t *testing.T) {
+	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY SETS") || !strings.Contains(out, "YELLOW SUBMARINE") || !strings.Contains(out, "crypto") {
+		t.Errorf("list does not show the key sets, the common keys and the crypto set")
+	}
+	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"keySets"`) || !strings.Contains(out, `"commonKeys"`) {
+		t.Errorf("list --json has no keySets / commonKeys")
+	}
+	for id, want := range map[string]string{"aes": "starts on a 16-byte block boundary", "des": "starts on a 8-byte block boundary", "rc4": "position of the keystream",
+		"chacha20": "position of the keystream", "xxtea": "entire plaintext"} {
+		if code, out, _ := run("", "describe", id); code != 0 || !strings.Contains(out, "Limit: ") || !strings.Contains(out, want) || !strings.Contains(out, "Reference: http") {
+			t.Errorf("describe %s does not state its limit (%q) and references:\n%s", id, want, out)
+		}
+		if _, out, _ := run("", "describe", id, "--json"); !strings.Contains(out, `"limits"`) {
+			t.Errorf("describe %s --json has no limits", id)
+		}
+	}
+	// The limit is also on every pattern of the rule file.
+	_, out, _ := run("", "gen", "-s", "kernel32.dll", "-t", "aes,rc4", "--validate", "none", "-q")
+	if !strings.Contains(out, "(only on a cipher block boundary)") || !strings.Contains(out, "(only at the start of the encoded data)") {
+		t.Errorf("rule comments do not state the limits:\n%s", out)
+	}
+	// One input stays inside the default budget.
+	if code, out, _ := run("", "estimate", "-s", "CreateRemoteThreadExCreateRemoteThreadEx", "--set", "crypto", "--format", "json"); code != 0 || !strings.Contains(out, `"withinBudget": true`) {
+		t.Errorf("set crypto over one input is over the default budget:\n%s", out)
+	}
+}
+
+func TestKeysFileFlag(t *testing.T) {
+	dir := t.TempDir()
+	keys := filepath.Join(dir, "keys.txt")
+	os.WriteFile(keys, []byte("# keys seen in the samples\nhunter2\nhex:000102030405060708090a0b0c0d0e0f\n"), 0o644)
+	gen := func(args ...string) (int, report) {
+		code, out, _ := run("", append([]string{"gen", "-s", "kernel32.dll", "--validate", "none", "--format", "json", "-q"}, args...)...)
+		return code, parse(t, out)
+	}
+	code, r := gen("-t", "rc4(keys=file)", "--keys-file", keys)
+	if code != 0 || len(r.Patterns) != 2 || !strings.HasSuffix(r.Patterns[0].ID, "_f2") || !strings.HasSuffix(r.Patterns[1].ID, "_f3") {
+		t.Errorf("rc4(keys=file): exit %d, patterns %+v", code, r.Patterns)
+	}
+	if code, r := gen("-t", "rc4,des(pad=pkcs7)", "--keys-file", keys); code != 0 || len(r.Patterns) != 5 { // null + two; null + hunter2 (the 16-byte key is too long for DES)
+		t.Errorf("key set plus keys file: exit %d, %d patterns", code, len(r.Patterns))
+	}
+	// The keys of one run do not leak into the next.
+	if code, r := gen("-t", "rc4"); code != 0 || len(r.Patterns) != 1 {
+		t.Errorf("after a run with --keys-file: exit %d, %d patterns", code, len(r.Patterns))
+	}
+	if code, r := gen("-t", "rc4(keys=file)"); code != ExitInvalid || len(r.Diagnostics) == 0 || !strings.Contains(r.Diagnostics[0].Message, "--keys-file") {
+		t.Errorf("keys=file with no file: exit %d %+v", code, r.Diagnostics)
+	}
+	if code, _, e := run("", "gen", "-s", "x", "-t", "rc4", "--keys-file", filepath.Join(dir, "missing")); code != ExitInvalid || !strings.Contains(e, "--keys-file") {
+		t.Errorf("missing keys file: exit %d %s", code, e)
+	}
+	os.WriteFile(keys, []byte("hex:xyz\n"), 0o644)
+	if code, _, e := run("", "gen", "-s", "x", "-t", "rc4", "--keys-file", keys); code != ExitInvalid || !strings.Contains(e, "line 1") {
+		t.Errorf("bad keys file: exit %d %s", code, e)
+	}
+}
+
+// Files encrypted by OpenSSL, scanned with YARA-X: the rules match where describe says
+// they do and nowhere else.
+func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
+	needEngine(t)
+	if _, err := exec.LookPath("openssl"); err != nil {
+		t.Skip("openssl is not installed")
+	}
+	eng, _ := validate.Find("")
+	dir := t.TempDir()
+	files := filepath.Join(dir, "files")
+	os.Mkdir(files, 0o755)
+	str := "CreateRemoteThreadEx|VirtualAllocEx" // 35 bytes
+	zeros := func(n int) string { return strings.Repeat("0", n) }
+	legacy := []string{"-provider", "legacy", "-provider", "default"}
+	enc := func(name string, plain []byte, args ...string) {
+		t.Helper()
+		cmd := exec.Command("openssl", append([]string{"enc", "-e"}, args...)...)
+		cmd.Stdin = bytes.NewReader(plain)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("openssl %v: %v", args, err)
+		}
+		os.WriteFile(filepath.Join(files, name), append(append([]byte("HEADER.."), out...), "..TRAILER"...), 0o644)
+	}
+	config := []byte(str + "\x00C:\\Windows\\System32\\cmd.exe\x00https://example.invalid/gate.php\x00")
+	inside := append([]byte("0123456789abcdef0123456789abcdef"), config...) // the string at byte 32: on a block boundary for AES and DES
+	off5 := append([]byte("12345"), config...)
+	enc("aes128-ecb-null-boundary", inside, "-aes-128-ecb", "-K", zeros(32))
+	enc("aes256-ecb-seq-boundary", inside, "-aes-256-ecb", "-K", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+	enc("aes128-cbc-null-start", config, "-aes-128-cbc", "-K", zeros(32), "-iv", zeros(32))
+	enc("aes128-ecb-password-whole", []byte(str), "-aes-128-ecb", "-K", "70617373776f72640000000000000000") // "password", zero-padded
+	enc("des-ecb-ascii-boundary", inside, append([]string{"-des-ecb", "-K", "3132333435363738"}, legacy...)...)
+	enc("des3-cbc-null-start", config, "-des-ede3-cbc", "-K", zeros(48), "-iv", zeros(16))
+	enc("bf-ecb-hexlc-boundary", inside, append([]string{"-bf-ecb", "-K", "30313233343536373839616263646566"}, legacy...)...)
+	enc("rc4-yellow-start", config, append([]string{"-rc4", "-K", "59454c4c4f57205355424d4152494e45"}, legacy...)...)
+	enc("chacha20-null-start", config, "-chacha20", "-K", zeros(64), "-iv", zeros(32))
+	enc("chacha20-null-counter1", config, "-chacha20", "-K", zeros(64), "-iv", "01"+zeros(30))
+	enc("aes128-ecb-null-offset5", off5, "-aes-128-ecb", "-K", zeros(32))
+	// These must not match: a key outside the sets, a non-zero IV, CBC away from the start, a stream cipher away from the start.
+	enc("no-aes-otherkey", inside, "-aes-128-ecb", "-K", "a1b2c3d4e5f60718293a4b5c6d7e8f90")
+	enc("no-aes-cbc-iv", config, "-aes-128-cbc", "-K", zeros(32), "-iv", "01"+zeros(30))
+	enc("no-aes-cbc-inside", inside, "-aes-128-cbc", "-K", zeros(32), "-iv", zeros(32))
+	enc("no-chacha20-inside", inside, "-chacha20", "-K", zeros(64), "-iv", zeros(32))
+	enc("no-chacha20-nonce", config, "-chacha20", "-K", zeros(64), "-iv", zeros(30)+"01")
+
+	scan := func(args ...string) map[string]bool {
+		t.Helper()
+		rules := filepath.Join(dir, "r.yar")
+		if code, _, e := run("", append([]string{"gen", "-s", str, "-o", rules, "-q", "--max-patterns", "0"}, args...)...); code != 0 {
+			t.Fatalf("gen %v: exit %d %s", args, code, e)
+		}
+		out, err := exec.Command(eng.Path, "scan", "--disable-console-logs", rules, files).Output()
+		if err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		hit := map[string]bool{}
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if f := strings.Fields(line); len(f) == 2 {
+				hit[filepath.Base(f[1])] = true
+			}
+		}
+		return hit
+	}
+	hit := scan("--set", "crypto")
+	entries, _ := os.ReadDir(files)
+	for _, e := range entries {
+		want := !strings.HasPrefix(e.Name(), "no-") && e.Name() != "aes128-ecb-null-offset5"
+		if hit[e.Name()] != want {
+			t.Errorf("set crypto: %s matched=%v, want %v", e.Name(), hit[e.Name()], want)
+		}
+	}
+	// The string 5 bytes into a block needs the offset range, which gives up its first 11 bytes:
+	// a string has to be at least 27 bytes long for a whole AES block to be left.
+	if hit := scan("-t", "aes(offset=0-15,pad=all)"); !hit["aes128-ecb-null-offset5"] || !hit["aes128-ecb-null-boundary"] || hit["no-aes-otherkey"] {
+		t.Errorf("aes(offset=0-15): %v", hit)
+	}
+	// A key the sets do not have, given by the caller.
+	if hit := scan("-t", "aes(key=hex:a1b2c3d4e5f60718293a4b5c6d7e8f90)"); !hit["no-aes-otherkey"] || len(hit) != 1 {
+		t.Errorf("aes(key=…): %v", hit)
+	}
+}

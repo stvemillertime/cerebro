@@ -54,6 +54,12 @@ func Yara(rules []*gen.Rule, o Options) string {
 				} else {
 					c += " [" + p.Noise.Quality + "]"
 				}
+				switch p.Align { // where the string has to sit for the pattern to match; see `cerebro describe`
+				case "start":
+					c += " (only at the start of the encoded data)"
+				case "block":
+					c += " (only on a cipher block boundary)"
+				}
 				sb.WriteString(c)
 			}
 			sb.WriteString("\n")

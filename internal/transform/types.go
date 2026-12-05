@@ -110,6 +110,7 @@ type Transform struct {
 	Params        []ParamSpec
 	MinLen        int
 	Align         string
+	Limits        string               // when the patterns can and cannot match, in a sentence or two; shown by describe in place of the general note for Align
 	CaseSensitive bool                 // output must not be combined with nocase
 	Rewrites      bool                 // writes every byte out as fresh text (hex digits, numbers), so the case of what went in no longer matters
 	Arch          string               // processor architecture of an emitter's patterns; --arch filters on it

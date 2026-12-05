@@ -1,0 +1,437 @@
+package transform
+
+import (
+	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/des"
+	"crypto/rc4"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"strings"
+
+	"golang.org/x/crypto/blowfish"
+	"golang.org/x/crypto/chacha20"
+	"golang.org/x/crypto/salsa20/salsa"
+	"golang.org/x/crypto/tea"
+	"golang.org/x/crypto/xtea"
+)
+
+// Simple encryption: a string encrypted with a standard cipher under a key that needs no
+// guessing (all zero, a counting sequence, a typed-in default) or one the caller knows.
+// The output is the ciphertext as a plain byte pattern. A cipher hides where a string
+// sits far better than an encoding does, so every transform here says exactly when its
+// pattern can match; none of them finds a string at an arbitrary place under an
+// arbitrary key.
+
+const keysNote = " Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own."
+
+// raw turns hex digits into the bytes they stand for, for the examples.
+func raw(s string) string {
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
+// tags joins the non-empty parts of a variant name.
+func tags(parts ...string) string {
+	var out []string
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "_")
+}
+
+// ---- stream ciphers ----
+
+type streamCipher struct {
+	id, label, desc string
+	ks              keySizes
+	refs            []string
+	examples        []Example
+	extra           []ParamSpec
+	stream          func(key []byte, n int) ([]byte, error) // the first n bytes of keystream
+}
+
+const streamLimits = "Matches only when the string starts at the given position of the keystream: by default position 0, the first bytes encrypted under that key. " +
+	"Anything encrypted before the string moves it to another position, where this pattern will not match; offset=a-b writes one pattern for each position in a range. " +
+	"A different key or a non-zero nonce gives unrelated bytes."
+
+var offsetParam = ParamSpec{Name: "offset", Type: "range", Desc: "Position of the string in the encrypted data, or a range of positions (one pattern each)", Default: 0, Bounded: true, Min: 0, Max: 65535}
+
+func (c streamCipher) transform() *Transform {
+	return &Transform{ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: streamLimits, Align: AlignStart, CaseSensitive: true, NamedIdents: true,
+		Refs: c.refs, Examples: c.examples, MinLen: 1,
+		Params: append(append(append([]ParamSpec(nil), keyParams...), offsetParam), c.extra...),
+		Check:  func(p Params) error { _, err := resolveKeys(p, c.id, c.ks); return err },
+		Apply: func(in []byte, p Params) ([]Variant, error) {
+			keys, err := resolveKeys(p, c.id, c.ks)
+			if err != nil {
+				return nil, err
+			}
+			base := p.Int("drop") + 64*p.Int("counter")
+			offsets := p.Expand("offset")
+			last := offsets[len(offsets)-1].V
+			var out []Variant
+			for _, k := range keys {
+				stream, err := c.stream(k.Bytes, base+last+len(in))
+				if err != nil {
+					return nil, err
+				}
+				for _, o := range offsets {
+					b := make([]byte, len(in))
+					for i, x := range in {
+						b[i] = x ^ stream[base+o.V+i]
+					}
+					out = append(out, Variant{Bytes: b, Name: tags(k.Tag, offsetTag(o))})
+				}
+			}
+			return out, nil
+		}}
+}
+
+func offsetTag(o Keyed) string {
+	if o.Name == "" {
+		return ""
+	}
+	return fmt.Sprintf("o%d", o.V)
+}
+
+func rc4Stream(key []byte, n int) ([]byte, error) {
+	c, err := rc4.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]byte, n)
+	c.XORKeyStream(out, out)
+	return out, nil
+}
+
+func chachaStream(key []byte, n int) ([]byte, error) {
+	c, err := chacha20.NewUnauthenticatedCipher(key, make([]byte, chacha20.NonceSize))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]byte, n)
+	c.XORKeyStream(out, out)
+	return out, nil
+}
+
+func salsaStream(key []byte, n int) ([]byte, error) {
+	var k [32]byte
+	var counter [16]byte // 8 bytes of nonce, then the block counter
+	copy(k[:], key)
+	out := make([]byte, n)
+	salsa.XORKeyStream(out, out, &counter, &k)
+	return out, nil
+}
+
+// ---- block ciphers ----
+
+type blockCipher struct {
+	id, label, desc string
+	bs              int
+	ks              keySizes
+	refs            []string
+	examples        []Example
+	extra           []ParamSpec
+	new             func(key []byte, p Params) (cipher.Block, error)
+}
+
+func blockLimits(bs int) string {
+	return fmt.Sprintf("ECB: matches only when the string starts on a %d-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-%d there is one pattern for each position in a block, each without the bytes that share a block with unknown data. "+
+		"CBC: matches only when the string is the very start of the plaintext and the IV is all zero. "+
+		"A string shorter than one block can match only as the entire plaintext with its padding (the pkcs7, zero and nul forms). A different key, IV or mode gives unrelated bytes.", bs, bs-1)
+}
+
+type padForm struct {
+	name  string
+	plain []byte
+}
+
+// padForms lists the plaintexts to encrypt for one string: its whole blocks alone (it may
+// be followed by anything), or the string as the end of the plaintext with padding.
+func padForms(body []byte, bs int, pad string) []padForm {
+	whole := body[:len(body)/bs*bs]
+	n := bs - len(body)%bs
+	fill := func(b []byte) []byte { // zero bytes up to the next block boundary
+		return append(append([]byte(nil), b...), make([]byte, (bs-len(b)%bs)%bs)...)
+	}
+	pkcs7 := append(append([]byte(nil), body...), bytes.Repeat([]byte{byte(n)}, n)...)
+	zero := fill(body)
+	nul := fill(append(append([]byte(nil), body...), 0))
+	switch pad {
+	case "none":
+		if len(whole) > 0 {
+			return []padForm{{"", whole}}
+		}
+	case "pkcs7":
+		return []padForm{{"", pkcs7}}
+	case "zero":
+		return []padForm{{"", zero}}
+	case "nul":
+		return []padForm{{"", nul}}
+	case "auto":
+		if len(whole) > 0 {
+			return []padForm{{"blk", whole}}
+		}
+		return []padForm{{"pkcs7", pkcs7}, {"zero", zero}}
+	case "all":
+		out := []padForm{{"pkcs7", pkcs7}, {"zero", zero}, {"nul", nul}}
+		if len(whole) > 0 {
+			out = append([]padForm{{"blk", whole}}, out...)
+		}
+		return out
+	}
+	return nil
+}
+
+func encryptBlocks(blk cipher.Block, mode string, plain []byte) []byte {
+	out := make([]byte, len(plain))
+	if mode == "cbc" {
+		cipher.NewCBCEncrypter(blk, make([]byte, blk.BlockSize())).CryptBlocks(out, plain)
+		return out
+	}
+	for i := 0; i < len(plain); i += blk.BlockSize() {
+		blk.Encrypt(out[i:], plain[i:])
+	}
+	return out
+}
+
+func (c blockCipher) sizes(p Params) keySizes {
+	ks := c.ks
+	if b := p.Str("bits"); b != "" && b != "all" {
+		var n int
+		fmt.Sscan(b, &n)
+		ks.fixed = []int{n / 8}
+	}
+	return ks
+}
+
+func (c blockCipher) transform() *Transform {
+	params := append([]ParamSpec(nil), keyParams...)
+	params = append(params,
+		enum("mode", "ecb: each block on its own. cbc: chained, with an all-zero IV", "ecb", "ecb", "cbc"),
+		enum("pad", "What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). "+
+			"auto: none when the string fills a block, else pkcs7 and zero. all: every form", "auto", "auto", "none", "pkcs7", "zero", "nul", "all"),
+		ParamSpec{Name: "offset", Type: "range", Desc: fmt.Sprintf("Position of the string within a block, 0-%d, or a range (one pattern each). ECB only", c.bs-1), Default: 0, Bounded: true, Min: 0, Max: c.bs - 1})
+	params = append(params, c.extra...)
+	return &Transform{ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: blockLimits(c.bs), Align: AlignBlock, CaseSensitive: true, NamedIdents: true,
+		Refs: c.refs, Examples: c.examples, MinLen: 1, Params: params,
+		Check: func(p Params) error {
+			if _, single := p["offset"].(int); p.Str("mode") == "cbc" && (!single || p.Int("offset") != 0) {
+				return fmt.Errorf("offset needs mode=ecb: in CBC every block depends on all the plaintext before it, so only a string at the start can be matched")
+			}
+			_, err := resolveKeys(p, c.id, c.sizes(p))
+			return err
+		},
+		Apply: func(in []byte, p Params) ([]Variant, error) {
+			keys, err := resolveKeys(p, c.id, c.sizes(p))
+			if err != nil {
+				return nil, err
+			}
+			var out []Variant
+			for _, k := range keys {
+				blk, err := c.new(k.Bytes, p)
+				if err != nil {
+					return nil, err
+				}
+				seen := map[string]bool{}
+				for _, o := range p.Expand("offset") {
+					skip := (c.bs - o.V) % c.bs // bytes that share a block with whatever precedes the string
+					if skip >= len(in) {
+						continue
+					}
+					for _, f := range padForms(in[skip:], c.bs, p.Str("pad")) {
+						ct := encryptBlocks(blk, p.Str("mode"), f.plain)
+						if !seen[string(ct)] {
+							seen[string(ct)] = true
+							out = append(out, Variant{Bytes: ct, Name: tags(k.Tag, offsetTag(o), f.name)})
+						}
+					}
+				}
+			}
+			if len(out) == 0 {
+				return nil, SkipError(fmt.Sprintf("no whole %d-byte block of the string to encrypt at this position (use pad=pkcs7, zero or nul if the string is the entire plaintext), skipped", c.bs))
+			}
+			return out, nil
+		}}
+}
+
+// wordSwapped turns a cipher that reads its block as big-endian 32-bit words into the
+// little-endian form, which is what the reference C code does on x86 and ARM.
+type wordSwapped struct{ b cipher.Block }
+
+func swapWords(dst, src []byte) {
+	for i := 0; i+4 <= len(src); i += 4 {
+		dst[i], dst[i+1], dst[i+2], dst[i+3] = src[i+3], src[i+2], src[i+1], src[i]
+	}
+}
+
+func (w wordSwapped) BlockSize() int { return w.b.BlockSize() }
+func (w wordSwapped) Encrypt(dst, src []byte) {
+	var t [8]byte
+	swapWords(t[:], src[:8])
+	w.b.Encrypt(t[:], t[:])
+	swapWords(dst, t[:])
+}
+func (w wordSwapped) Decrypt(dst, src []byte) {
+	var t [8]byte
+	swapWords(t[:], src[:8])
+	w.b.Decrypt(t[:], t[:])
+	swapWords(dst, t[:])
+}
+
+var endianParam = enum("endian", "Byte order of the 32-bit words of key and data. little: the reference C code on x86, x64 and ARM. big: network order, and big-endian processors", "little", "little", "big")
+
+// teaLike builds a TEA-family block cipher in either byte order.
+func teaLike(new func(key []byte) (cipher.Block, error)) func([]byte, Params) (cipher.Block, error) {
+	return func(key []byte, p Params) (cipher.Block, error) {
+		if p.Str("endian") == "big" {
+			return new(key)
+		}
+		k := make([]byte, len(key))
+		swapWords(k, key)
+		b, err := new(k)
+		return wordSwapped{b}, err
+	}
+}
+
+// ---- XXTEA ----
+
+// xxtea encrypts v in place with the Corrected Block TEA of Wheeler and Needham (1998).
+func xxtea(v []uint32, k [4]uint32) {
+	const delta = 0x9e3779b9
+	n := len(v)
+	var sum uint32
+	z := v[n-1]
+	for rounds := 6 + 52/n; rounds > 0; rounds-- {
+		sum += delta
+		e := sum >> 2 & 3
+		for p := 0; p < n; p++ {
+			y := v[(p+1)%n]
+			v[p] += ((z>>5 ^ y<<2) + (y>>3 ^ z<<4)) ^ ((sum ^ y) + (k[uint32(p)&3^e] ^ z))
+			z = v[p]
+		}
+	}
+}
+
+func xxteaApply(in []byte, p Params) ([]Variant, error) {
+	keys, err := resolveKeys(p, "xxtea", keySizes{fixed: []int{16}})
+	if err != nil {
+		return nil, err
+	}
+	var order interface {
+		binary.ByteOrder
+		binary.AppendByteOrder
+	} = binary.LittleEndian
+	if p.Str("endian") == "big" {
+		order = binary.BigEndian
+	}
+	padded := append(append([]byte(nil), in...), make([]byte, (4-len(in)%4)%4)...)
+	if p.Bool("length") {
+		padded = order.AppendUint32(padded, uint32(len(in)))
+	}
+	if len(padded) < 8 {
+		return nil, SkipError("XXTEA needs at least two 32-bit words: a string of 5 bytes or more, or length=true, skipped")
+	}
+	var out []Variant
+	for _, key := range keys {
+		var k [4]uint32
+		for i := range k {
+			k[i] = order.Uint32(key.Bytes[4*i:])
+		}
+		v := make([]uint32, len(padded)/4)
+		for i := range v {
+			v[i] = order.Uint32(padded[4*i:])
+		}
+		xxtea(v, k)
+		b := make([]byte, 0, len(padded))
+		for _, w := range v {
+			b = order.AppendUint32(b, w)
+		}
+		out = append(out, Variant{Bytes: b, Name: key.Tag})
+	}
+	return out, nil
+}
+
+const (
+	refRFC6229   = "https://www.rfc-editor.org/rfc/rfc6229"
+	refRFC8439   = "https://www.rfc-editor.org/rfc/rfc8439"
+	refSalsa     = "https://cr.yp.to/snuffle/spec.pdf"
+	refFIPS197   = "https://csrc.nist.gov/pubs/fips/197/final"
+	refFIPS46    = "https://csrc.nist.gov/files/pubs/fips/46-3/final/docs/fips46-3.pdf"
+	refSP80067   = "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-67r2.pdf"
+	refBlowfish  = "https://www.schneier.com/academic/blowfish/"
+	refBlowfishV = "https://www.schneier.com/wp-content/uploads/2015/12/vectors-2.txt"
+	refTEA       = "https://www.cix.co.uk/~klockstone/tea.pdf"
+	refXTEA      = "https://www.cix.co.uk/~klockstone/xtea.pdf"
+	refXXTEA     = "https://www.cix.co.uk/~klockstone/xxtea.pdf"
+	refTEAVect   = "http://www.cix.co.uk/~klockstone/teavect.htm"
+	refECRYPT    = "https://www.ecrypt.eu.org/stream/salsa20pf.html"
+)
+
+func init() {
+	bitsParam := enum("bits", "Key size for the key sets: 128, 192, 256, or all three", "all", "all", "128", "192", "256")
+	register(
+		streamCipher{id: "rc4", examples: []Example{{"rc4(key=Key)", "Plaintext", raw("bbf316e8d940af0ad3")}, {"rc4", "kernel32.dll", raw("b57dfb2fc65b6e08a462720b")}}, label: "RC4", ks: keySizes{min: 1, max: 256, nominal: 16}, refs: []string{refRFC6229}, stream: rc4Stream,
+			desc: "The string encrypted with RC4. RC4 has no nonce: the same key always gives the same keystream, so a string that is the first thing encrypted under a default key always comes out as the same bytes. " +
+				"drop=n is RC4-drop[n], which throws away the first n keystream bytes (768, 3072 and 4096 are usual). Generated keys are 16 bytes long; an all-zero or all-0xff key gives the same output at any length.",
+			extra: []ParamSpec{{Name: "drop", Type: "int", Desc: "Keystream bytes thrown away before encrypting (RC4-drop[n])", Default: 0, Bounded: true, Min: 0, Max: 65536}},
+		}.transform(),
+		streamCipher{id: "chacha20", examples: []Example{{"chacha20", "kernel32.dll", raw("1ddd92c3c59d0ea26e390689")}}, label: "ChaCha20, all-zero nonce", ks: keySizes{fixed: []int{32}}, refs: []string{refRFC8439}, stream: chachaStream,
+			desc: "The string encrypted with ChaCha20 (20 rounds, 256-bit key) under an all-zero nonce, from block counter 0. With a zero nonce and counter the original 64-bit-nonce form and the RFC 8439 96-bit-nonce form are the same. " +
+				"counter=1 starts one 64-byte block in, which is where ChaCha20-Poly1305 begins encrypting. 128-bit keys are not covered.",
+			extra: []ParamSpec{{Name: "counter", Type: "int", Desc: "Starting block counter; each block is 64 bytes of keystream", Default: 0, Bounded: true, Min: 0, Max: 1023}},
+		}.transform(),
+		streamCipher{id: "salsa20", examples: []Example{{"salsa20", "kernel32.dll", raw("f1f28435fe204129b86e0b4d")}}, label: "Salsa20, all-zero nonce", ks: keySizes{fixed: []int{32}}, refs: []string{refSalsa, refECRYPT}, stream: salsaStream,
+			desc:  "The string encrypted with Salsa20/20 (256-bit key) under an all-zero 64-bit nonce, from block counter 0. 128-bit keys and XSalsa20 are not covered.",
+			extra: []ParamSpec{{Name: "counter", Type: "int", Desc: "Starting block counter; each block is 64 bytes of keystream", Default: 0, Bounded: true, Min: 0, Max: 1023}},
+		}.transform(),
+
+		blockCipher{id: "aes", examples: []Example{{"aes(bits=128,pad=pkcs7)", "kernel32.dll", raw("e7e669b303359431049c4971bd3d07f6")}, {`aes(key="YELLOW SUBMARINE",pad=none)`, "VirtualAllocEx!!", raw("2e42bf348892d71bcfd3b73df899ea3c")}}, label: "AES, ECB or CBC with a zero IV", bs: 16, ks: keySizes{fixed: []int{16, 24, 32}}, refs: []string{refFIPS197, refSP80038A}, extra: []ParamSpec{bitsParam},
+			desc: "The string encrypted with AES-128, AES-192 and AES-256. A key set is tried at all three key sizes unless bits= names one; a key given with key= or in a keys file sets the size by its length.",
+			new:  func(key []byte, _ Params) (cipher.Block, error) { return aes.NewCipher(key) },
+		}.transform(),
+		blockCipher{id: "des", examples: []Example{{"des(pad=none)", "kernel32.dll", raw("dffc770b44ba3b89")}}, label: "DES, ECB or CBC with a zero IV", bs: 8, ks: keySizes{fixed: []int{8}}, refs: []string{refFIPS46},
+			desc: "The string encrypted with single DES. DES ignores the lowest bit of every key byte, so the all-zero key is also 01 01 01 … and all-0xff is also fe fe fe ….",
+			new:  func(key []byte, _ Params) (cipher.Block, error) { return des.NewCipher(key) },
+		}.transform(),
+		blockCipher{id: "des3", examples: []Example{{"des3(key=hex:0123456789abcdeffedcba9876543210,pad=none)", "kernel32.dll", raw("0f1958a30b4586f8")}}, label: "Triple DES, ECB or CBC with a zero IV", bs: 8, ks: keySizes{fixed: []int{16, 24}}, refs: []string{refSP80067},
+			desc: "The string encrypted with Triple DES (encrypt, decrypt, encrypt): a 24-byte key, or a 16-byte key used as K1 K2 K1. When the three parts are equal, as in an all-zero key, Triple DES is single DES and the pattern is the same as the des one.",
+			new: func(key []byte, _ Params) (cipher.Block, error) {
+				if len(key) == 16 {
+					key = append(append([]byte(nil), key...), key[:8]...)
+				}
+				return des.NewTripleDESCipher(key)
+			},
+		}.transform(),
+		blockCipher{id: "blowfish", examples: []Example{{"blowfish(pad=none)", "kernel32.dll", raw("5086ab11a510e4d9")}}, label: "Blowfish, ECB or CBC with a zero IV", bs: 8, ks: keySizes{min: 1, max: 56, nominal: 16}, refs: []string{refBlowfish, refBlowfishV},
+			desc: "The string encrypted with Blowfish (16 rounds, big-endian blocks as in the reference code). Keys can be 1 to 56 bytes; generated keys are 16 bytes long, and an all-zero or all-0xff key gives the same output at any length.",
+			new:  func(key []byte, _ Params) (cipher.Block, error) { return blowfish.NewCipher(key) },
+		}.transform(),
+		blockCipher{id: "tea", examples: []Example{{"tea(pad=none)", "kernel32.dll", raw("91469247f7e95c81")}, {"tea(pad=none,endian=big)", "kernel32.dll", raw("b845f90686b23d1d")}}, label: "TEA, ECB or CBC with a zero IV", bs: 8, ks: keySizes{fixed: []int{16}}, refs: []string{refTEA, refTEAVect}, extra: []ParamSpec{endianParam},
+			desc: "The string encrypted with the Tiny Encryption Algorithm (32 cycles, 128-bit key). Modified round counts or constants, which are common in malware, give unrelated bytes.",
+			new:  teaLike(tea.NewCipher),
+		}.transform(),
+		blockCipher{id: "xtea", examples: []Example{{"xtea(pad=none)", "kernel32.dll", raw("9b8c77a2cb0ffcbf")}}, label: "XTEA, ECB or CBC with a zero IV", bs: 8, ks: keySizes{fixed: []int{16}}, refs: []string{refXTEA}, extra: []ParamSpec{endianParam},
+			desc: "The string encrypted with XTEA (32 cycles, 128-bit key). Modified round counts or constants give unrelated bytes.",
+			new:  teaLike(func(key []byte) (cipher.Block, error) { return xtea.NewCipher(key) }),
+		}.transform(),
+
+		&Transform{ID: "xxtea", Family: "crypto", Kind: Bytes, Label: "XXTEA over the whole string", Align: AlignStart, CaseSensitive: true, NamedIdents: true, MinLen: 1, Refs: []string{refXXTEA},
+			Examples: []Example{{"xxtea", "kernel32.dll", raw("87ff7c2bb7c78eee337a9636")}, {"xxtea(length=true)", "kernel32.dll", raw("ee8f90f08fb7b72725f1e28bdeddc67d")}},
+			Desc: "The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats the whole message as one block, so the string must be the entire plaintext: " +
+				"it is padded with zero bytes to a multiple of 4, and with length=true its length is appended as one more word, which is what the widespread xxtea libraries do." + keysNote,
+			Limits: "Matches only when the string is the entire plaintext: every output byte depends on every input byte, so a string inside a longer message cannot be matched at all. A different key gives unrelated bytes.",
+			Params: append(append([]ParamSpec(nil), keyParams...), endianParam,
+				ParamSpec{Name: "length", Type: "bool", Desc: "Append the length of the string as a final 32-bit word before encrypting", Default: false}),
+			Check: func(p Params) error { _, err := resolveKeys(p, "xxtea", keySizes{fixed: []int{16}}); return err },
+			Apply: xxteaApply},
+	)
+}

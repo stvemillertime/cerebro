@@ -270,7 +270,7 @@ rule cerebro_basen {
     $VirtualAlloc_ascii85_o1 = "FEM#.6#:@U" // VirtualAlloc | ascii85 [good]
     $VirtualAlloc_ascii85_o2 = "EccG4CdDlR" // VirtualAlloc | ascii85 [good]
     $VirtualAlloc_ascii85_o3 = "Bl\\<<@;J5G" // VirtualAlloc | ascii85 [good]
-    $VirtualAlloc_base58 = "2daZhsrzREApVDF3x" // VirtualAlloc | base58 [good]
+    $VirtualAlloc_base58 = "2daZhsrzREApVDF3x" // VirtualAlloc | base58 [good] (only at the start of the encoded data)
     $kernel32_dll_base32_o0 = "NNSXE3TFNQZTELTENRW" // kernel32.dll | base32 [good]
     $kernel32_dll_base32_o1 = "VWK4TOMVWDGMROMRWG" // kernel32.dll | base32 [good]
     $kernel32_dll_base32_o2 = "WZLSNZSWYMZSFZSGY3" // kernel32.dll | base32 [good]
@@ -280,7 +280,7 @@ rule cerebro_basen {
     $kernel32_dll_ascii85_o1 = "DImW?1+m*R" // kernel32.dll | ascii85 [good]
     $kernel32_dll_ascii85_o2 = "Ec,H)1GURn" // kernel32.dll | ascii85 [good]
     $kernel32_dll_ascii85_o3 = "ATD[\"Cbmh!" // kernel32.dll | ascii85 [good]
-    $kernel32_dll_base58 = "32YgjbLY8RFnnd923" // kernel32.dll | base58 [good]
+    $kernel32_dll_base58 = "32YgjbLY8RFnnd923" // kernel32.dll | base58 [good] (only at the start of the encoded data)
   condition:
     any of them
 }

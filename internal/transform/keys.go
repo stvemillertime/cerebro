@@ -1,0 +1,268 @@
+package transform
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"io"
+	"strings"
+)
+
+// Keys for the cipher transforms. Nobody can guess a real key, so these are the keys
+// that need no guessing: all zero, all 0xff, counting sequences, the ASCII strings people
+// type into sample code, and a short list of well-known passwords and published example
+// keys. A caller with a real key passes it as key=, or many of them with --keys-file.
+
+// Key is one key to try, with the tag that names it in a pattern identifier.
+type Key struct {
+	Tag   string
+	Bytes []byte
+}
+
+// KeySet describes one named set of keys.
+type KeySet struct {
+	Name string `json:"name"`
+	Desc string `json:"description"`
+}
+
+// KeySets lists the values the keys parameter of a cipher takes.
+var KeySets = []KeySet{
+	{"null", "Every key byte zero."},
+	{"ff", "Every key byte 0xff."},
+	{"seq", "Counting sequences: 00 01 02 …, 01 02 03 …, 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10, and 00 11 22 … ff."},
+	{"ascii", "Typed-in text keys: 0123456789abcdef, 0123456789ABCDEF, 1234567890…, 0123456789…, abcdefgh…, each repeated or cut to the key size."},
+	{"common", "A short list of very common passwords, placeholder words, and example keys from widely copied documentation (see `cerebro list`)."},
+	{"default", "null, ff, seq and ascii together."},
+	{"all", "default and common together."},
+	{"file", "Only the keys read from --keys-file."},
+}
+
+func cycle(src string, n int) []byte {
+	out := make([]byte, n)
+	for i := range out {
+		out[i] = src[i%len(src)]
+	}
+	return out
+}
+
+func count(n int, f func(i int) byte) []byte {
+	out := make([]byte, n)
+	for i := range out {
+		out[i] = f(i)
+	}
+	return out
+}
+
+// generated returns the keys of one of the generated sets at one key size.
+func generated(set string, n int) []Key {
+	switch set {
+	case "null":
+		return []Key{{"null", make([]byte, n)}}
+	case "ff":
+		return []Key{{"ff", bytes.Repeat([]byte{0xff}, n)}}
+	case "seq":
+		return []Key{
+			{"seq0", count(n, func(i int) byte { return byte(i) })},
+			{"seq1", count(n, func(i int) byte { return byte(i + 1) })},
+			{"nib", cycle("\x01\x23\x45\x67\x89\xab\xcd\xef\xfe\xdc\xba\x98\x76\x54\x32\x10", n)},
+			{"rep", count(n, func(i int) byte { return byte(i%16) * 0x11 })},
+		}
+	case "ascii":
+		return []Key{
+			{"hexlc", cycle("0123456789abcdef", n)},
+			{"hexuc", cycle("0123456789ABCDEF", n)},
+			{"dig1", cycle("1234567890", n)},
+			{"dig0", cycle("0123456789", n)},
+			{"alpha", cycle("abcdefghijklmnopqrstuvwxyz", n)},
+		}
+	}
+	return nil
+}
+
+// CommonKey is one entry of the common set.
+type CommonKey struct {
+	Tag    string `json:"tag"`
+	Key    string `json:"key"`    // text, or hex digits after hex:
+	Source string `json:"source"` // where the key is published
+	Only   string `json:"only,omitempty"`
+}
+
+const (
+	refCommonPasswords = "https://en.wikipedia.org/wiki/List_of_the_most_common_passwords"
+	refSP80038A        = "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+	refCryptopals      = "https://cryptopals.com/sets/1/challenges/7"
+	refPyCryptodome    = "https://pycryptodome-master.readthedocs.io/en/latest/src/cipher/aes.html"
+	ownChoice          = "placeholder word, our own choice"
+)
+
+// CommonKeys is the common set. Every entry names where it is published; nothing here is
+// taken from a malware family.
+var CommonKeys = []CommonKey{
+	{"password", "password", refCommonPasswords, ""},
+	{"p123456", "123456", refCommonPasswords, ""},
+	{"p12345678", "12345678", refCommonPasswords, ""},
+	{"p123456789", "123456789", refCommonPasswords, ""},
+	{"qwerty", "qwerty", refCommonPasswords, ""},
+	{"abc123", "abc123", refCommonPasswords, ""},
+	{"p111111", "111111", refCommonPasswords, ""},
+	{"admin", "admin", refCommonPasswords, ""},
+	{"letmein", "letmein", refCommonPasswords, ""},
+	{"secret", "secret", ownChoice, ""},
+	{"key", "key", ownChoice, ""},
+	{"test", "test", ownChoice, ""},
+	{"changeme", "changeme", ownChoice, ""},
+	{"yellowsub", "YELLOW SUBMARINE", refCryptopals, ""},
+	{"sixteen", "Sixteen byte key", refPyCryptodome, ""},
+	{"sp800a128", "hex:2b7e151628aed2a6abf7158809cf4f3c", refSP80038A, "aes"},
+	{"sp800a192", "hex:8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", refSP80038A, "aes"},
+	{"sp800a256", "hex:603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", refSP80038A, "aes"},
+}
+
+// fileKeys are the keys read from --keys-file.
+var fileKeys []Key
+
+// SetFileKeys installs the keys of --keys-file (nil removes them). They are tried by every
+// cipher step that uses a key set, and alone by keys=file.
+func SetFileKeys(keys []Key) { fileKeys = keys }
+
+// ReadKeys reads a keys file: one key per line, as text or as hex digits after hex:.
+// Blank lines and lines that start with # are skipped. Tags are f<line number>.
+func ReadKeys(r io.Reader) ([]Key, error) {
+	var out []Key
+	sc := bufio.NewScanner(r)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimRight(sc.Text(), "\r")
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		b, err := ParseKey(line)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %v", n, err)
+		}
+		out = append(out, Key{fmt.Sprintf("f%d", n), b})
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no keys found")
+	}
+	return out, nil
+}
+
+// keySizes says what key lengths a cipher takes.
+type keySizes struct {
+	fixed    []int // the allowed lengths, ascending; nil when any length from min to max will do
+	min, max int   // for a cipher with a key of any length
+	nominal  int   // the length of the generated keys for such a cipher
+}
+
+func (ks keySizes) String() string {
+	if ks.fixed == nil {
+		return fmt.Sprintf("%d to %d bytes", ks.min, ks.max)
+	}
+	parts := make([]string, len(ks.fixed))
+	for i, n := range ks.fixed {
+		parts[i] = fmt.Sprint(n)
+	}
+	return strings.Join(parts, ", ") + " bytes"
+}
+
+// fit makes a key the cipher can take: as it is when the length is allowed, padded with
+// zero bytes to the next allowed length when it is shorter. ok is false when it is too long.
+func (ks keySizes) fit(b []byte) (key []byte, ok bool) {
+	if ks.fixed == nil {
+		return b, len(b) >= ks.min && len(b) <= ks.max
+	}
+	for _, n := range ks.fixed {
+		if len(b) <= n {
+			return append(append(make([]byte, 0, n), b...), make([]byte, n-len(b))...), true
+		}
+	}
+	return nil, false
+}
+
+var keyParams = []ParamSpec{
+	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes"},
+	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set",
+		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "file"}},
+}
+
+// resolveKeys lists the keys a cipher step tries, each fitted to the cipher.
+func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
+	if s := p.Str("key"); s != "" {
+		if p.Str("keys") != "" {
+			return nil, fmt.Errorf("give either key or keys, not both")
+		}
+		b, err := ParseKey(s)
+		if err != nil {
+			return nil, err
+		}
+		k, ok := ks.fit(b)
+		if !ok {
+			return nil, fmt.Errorf("a key of %d bytes does not fit: %s takes %s", len(b), cipherID, ks)
+		}
+		return []Key{{"", k}}, nil
+	}
+	set := p.Str("keys")
+	if set == "" {
+		set = "null"
+	}
+	var names []string
+	switch set {
+	case "default":
+		names = []string{"null", "ff", "seq", "ascii"}
+	case "all":
+		names = []string{"null", "ff", "seq", "ascii", "common"}
+	case "file":
+		if len(fileKeys) == 0 {
+			return nil, fmt.Errorf("keys=file needs a keys file: pass --keys-file FILE")
+		}
+	default:
+		names = []string{set}
+	}
+	sizes := ks.fixed
+	if sizes == nil {
+		sizes = []int{ks.nominal}
+	}
+	var out []Key
+	seen := map[string]bool{}
+	add := func(tag string, b []byte) {
+		if !seen[string(b)] {
+			seen[string(b)] = true
+			out = append(out, Key{tag, b})
+		}
+	}
+	for _, name := range names {
+		if name == "common" {
+			for _, c := range CommonKeys {
+				if c.Only != "" && c.Only != cipherID {
+					continue
+				}
+				b, _ := ParseKey(c.Key)
+				if k, ok := ks.fit(b); ok {
+					add(c.Tag, k)
+				}
+			}
+			continue
+		}
+		for _, n := range sizes {
+			for _, k := range generated(name, n) {
+				tag := k.Tag
+				if len(sizes) > 1 {
+					tag += fmt.Sprint(n * 8)
+				}
+				add(tag, k.Bytes)
+			}
+		}
+	}
+	for _, k := range fileKeys { // a key of the wrong length for this cipher is left out
+		if b, ok := ks.fit(k.Bytes); ok {
+			add(k.Tag, b)
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no key in the keys file fits: %s takes %s", cipherID, ks)
+	}
+	return out, nil
+}

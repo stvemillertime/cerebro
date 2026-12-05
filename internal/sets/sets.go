@@ -77,6 +77,21 @@ var decoded = []string{
 	"neg | xor(0-255)", "bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
 }
 
+// crypto is every cipher under the default keys and the common ones. Block ciphers in ECB
+// and in CBC with a zero IV; the padding form is chosen by the length of the string.
+func crypto() []string {
+	out := []string{"rc4(keys=all)", "chacha20(keys=all)", "chacha20(counter=1)", "salsa20(keys=all)"}
+	for _, c := range []string{"aes", "des", "des3", "blowfish"} {
+		out = append(out, c+"(keys=all)", c+"(keys=all,mode=cbc)")
+	}
+	for _, c := range []string{"tea", "xtea"} {
+		for _, e := range []string{"", ",endian=big"} {
+			out = append(out, c+"(keys=all"+e+")", c+"(keys=all,mode=cbc"+e+")")
+		}
+	}
+	return append(out, "xxtea(keys=all)", "xxtea(keys=all,length=true)", "xxtea(keys=all,endian=big)", "xxtea(keys=all,endian=big,length=true)")
+}
+
 func ciphers() []string {
 	out := cat(substitute, []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "railfence(2-5)"})
 	for _, a := range []int{3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25} { // a=1 is caesar, above
@@ -200,6 +215,8 @@ var all = []Set{
 	{"encodings", "Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings.", cat(encodings, moreEncodings)},
 	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
 	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 1,700 patterns per input. A known multi-byte key goes in -t as xorkey(key).", decoded},
+	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. " +
+		"These match only a string at the start of the encrypted data (stream ciphers, CBC, XXTEA) or on a block boundary (ECB), under exactly these keys: see `cerebro describe aes`. About 500 to 900 patterns per input. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
 	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
 	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},

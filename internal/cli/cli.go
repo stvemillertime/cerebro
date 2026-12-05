@@ -56,6 +56,8 @@ What to generate:
   --set NAMES      comma-separated sets (default: default)
   -t PIPELINES     comma-separated pipelines, e.g. -t 'reverse,flipflop|wide,add(1-8)|xor'
                    steps are joined with |; byte steps first, YARA-X modifiers last
+  --keys-file FILE keys for the cipher mutations, one per line: text, or hex digits after hex:
+                   (# starts a comment line); every cipher tries them next to its key set
   --arch LIST      keep stack-string patterns only for these architectures, e.g. x64,arm64
                    (default: all; see: cerebro list)
 
@@ -88,6 +90,7 @@ Examples:
   printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
   cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
   cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
+  cerebro gen -s kernel32.dll --set crypto --keys-file keys.txt
 `
 
 type multi []string
@@ -183,6 +186,7 @@ type genFlags struct {
 	strs, files, lists, hexes, pipes, tags, metas multi
 	set, format, out, validate, yaraX, archs      string
 	strict, quiet                                 bool
+	keysFile                                      string
 	o                                             gen.Options
 }
 
@@ -220,6 +224,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.BoolVar(&g.o.NoComments, "no-comments", false, "")
 	fl.BoolVar(&g.o.NoDedupe, "no-dedupe", false, "")
 	fl.StringVar(&g.archs, "arch", "", "")
+	fl.StringVar(&g.keysFile, "keys-file", "", "")
 	fl.BoolVar(&g.o.ArchGate, "arch-gate", false, "")
 	if err := fl.Parse(args); err != nil {
 		return g, err
@@ -264,6 +269,19 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 			return g, fmt.Errorf("--arch: %v", err)
 		}
 		g.o.Archs = ids
+	}
+	transform.SetFileKeys(nil)
+	if g.keysFile != "" {
+		fh, err := os.Open(g.keysFile)
+		if err != nil {
+			return g, fmt.Errorf("--keys-file: %v", err)
+		}
+		keys, err := transform.ReadKeys(fh)
+		fh.Close()
+		if err != nil {
+			return g, fmt.Errorf("--keys-file %s: %v", g.keysFile, err)
+		}
+		transform.SetFileKeys(keys)
 	}
 	for _, t := range g.tags {
 		if gen.RuleName(t) != t {
@@ -634,13 +652,14 @@ type transformJSON struct {
 	Params   []transform.ParamSpec `json:"params"`
 	MinLen   int                   `json:"minLen,omitempty"`
 	Align    string                `json:"align"`
+	Limits   string                `json:"limits,omitempty"`
 	Refs     []string              `json:"references"`
 	Examples []transform.Example   `json:"examples"`
 }
 
 func toJSON(t *transform.Transform) transformJSON {
 	// Copy the parameters: the registry's own slice must never be modified.
-	j := transformJSON{t.ID, t.Family, t.Kind, t.Label, t.Desc, append([]transform.ParamSpec{}, t.Params...), t.MinLen, t.Align, t.AllRefs(), t.Examples}
+	j := transformJSON{t.ID, t.Family, t.Kind, t.Label, t.Desc, append([]transform.ParamSpec{}, t.Params...), t.MinLen, t.Align, t.Limits, t.AllRefs(), t.Examples}
 	for i, p := range j.Params {
 		if r, ok := p.Default.(transform.Range); ok {
 			j.Params[i].Default = fmt.Sprintf("%d-%d", r.Min, r.Max)
@@ -679,7 +698,7 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
+		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
 		return ExitOK
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
@@ -708,6 +727,14 @@ func (e env) list(args []string) int {
 	for _, a := range transform.Base64Alphabets() {
 		fmt.Fprintf(e.stdout, "  %-10s %s\n             %s\n             %s\n", a.Name, a.Desc, a.Chars, a.Ref)
 	}
+	fmt.Fprintln(e.stdout, "\nKEY SETS (for the cipher mutations: aes(keys=default), rc4(keys=common); one pattern per key)")
+	for _, k := range transform.KeySets {
+		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
+	}
+	fmt.Fprintln(e.stdout, "  The common set:")
+	for _, k := range transform.CommonKeys {
+		fmt.Fprintf(e.stdout, "    %-34s %s\n", k.Key, k.Source)
+	}
 	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")
 	for _, n := range listNames() {
@@ -735,10 +762,12 @@ func (e env) describe(args []string) int {
 			return ExitOK
 		}
 		fmt.Fprintf(e.stdout, "%s — %s\n\n%s\n\nFamily: %s · Kind: %s\n", signature(t), t.Label, t.Desc, t.Family, t.Kind)
-		switch t.Align {
-		case transform.AlignStart:
+		switch {
+		case t.Limits != "":
+			fmt.Fprintf(e.stdout, "Limit: %s\n", t.Limits)
+		case t.Align == transform.AlignStart:
 			fmt.Fprintln(e.stdout, "Limit: matches only when the string is the start of (or all of) the encoded data.")
-		case transform.AlignBlock:
+		case t.Align == transform.AlignBlock:
 			fmt.Fprintln(e.stdout, "Limit: matches only when the string starts on a cipher block boundary.")
 		}
 		if t.MinLen > 0 {
