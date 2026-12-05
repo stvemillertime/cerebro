@@ -6,8 +6,13 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/stvemillertime/Cerebro-NG/internal/arch"
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
 )
+
+// SkipError is returned by Apply or Emit when an input can't take the transform, usually
+// because it is too short. The pipeline reports it as a note, not as a failure.
+type SkipError = arch.SkipError
 
 // Kinds of transform.
 const (
@@ -104,7 +109,11 @@ type Transform struct {
 	Params        []ParamSpec
 	MinLen        int
 	Align         string
-	CaseSensitive bool // output must not be combined with nocase
+	CaseSensitive bool                 // output must not be combined with nocase
+	Arch          string               // processor architecture of an emitter's patterns; --arch filters on it
+	StepOnly      bool                 // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
+	NamedIdents   bool                 // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
+	Check         func(p Params) error // optional check across parameters, run when a pipeline is resolved
 	Apply         func(in []byte, p Params) ([]Variant, error)
 	Modifier      func(p Params) ir.Modifier
 	Emit          func(in []byte, p Params) ([]Emitted, error)
@@ -173,6 +182,9 @@ func enum(name, desc, def string, values ...string) ParamSpec {
 }
 
 const (
+	refFrenchStack = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
+	refBobStack    = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+	refFloss       = "https://github.com/mandiant/flare-floss"
 	refWeakSignals = "https://stairwell.com/news/hunting-with-weak-signals/"
 	refYaraX       = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
 )

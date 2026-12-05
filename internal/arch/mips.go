@@ -22,7 +22,7 @@ func mips(id, label string, be, is64 bool) *Arch {
 	}
 }
 
-func init() {
+func mipsArchs() {
 	register(
 		mips("mips", "MIPS32, big-endian", true, false),
 		mips("mipsel", "MIPS32, little-endian", false, false),

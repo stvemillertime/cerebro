@@ -27,6 +27,7 @@ type Pipeline struct {
 	Text   string
 	Ident  string
 	Family string // family of the last non-modifier step, or "modifier"
+	Arch   string // processor architecture of the code-pattern step, if there is one
 }
 
 // ShortHash is the 4-hex-digit FNV-1a tag used to keep identifiers unique.
@@ -167,6 +168,9 @@ func resolveStep(spec StepSpec) (Step, error) {
 			continue
 		}
 		explicit = append(explicit, p.Name+"="+fmtParam(v))
+		if _, text := v.(string); t.NamedIdents && !text {
+			st.Ident += "_" + p.Name
+		}
 		switch x := v.(type) {
 		case transform.Range:
 			st.Ident += fmt.Sprintf("%d_%d", x.Min, x.Max)
@@ -182,6 +186,11 @@ func resolveStep(spec StepSpec) (Step, error) {
 	}
 	if len(explicit) > 0 {
 		st.Text += "(" + strings.Join(explicit, ",") + ")"
+	}
+	if t.Check != nil {
+		if err := t.Check(st.Params); err != nil {
+			return Step{}, fmt.Errorf("%s: %v", t.ID, err)
+		}
 	}
 	return st, nil
 }
@@ -212,7 +221,7 @@ func Resolve(text string) (*Pipeline, error) {
 				return nil, fmt.Errorf("%s must come before modifiers, and only one code-pattern step is allowed", st.Text)
 			}
 			phase = "emitted"
-			pl.Family = st.T.Family
+			pl.Family, pl.Arch = st.T.Family, st.T.Arch
 		case transform.Modifier:
 			phase = "mods"
 			mods = append(mods, namedMod{st.T.Modifier(st.Params), st.T.ID})
@@ -229,6 +238,14 @@ func Resolve(text string) (*Pipeline, error) {
 	pl.Text = strings.Join(texts, " | ")
 	pl.Ident = strings.Join(idents, "_")
 	if !pl.hasEmitter() {
+		for i := len(pl.Steps) - 1; i >= 0; i-- {
+			if st := pl.Steps[i]; st.T.Kind == transform.Bytes {
+				if st.T.StepOnly {
+					return nil, fmt.Errorf("%s as the last step only reproduces YARA-X's xor modifier, which costs one pattern for every key: use xor(k) instead, or follow %s with another step", st.Text, st.T.ID)
+				}
+				break
+			}
+		}
 		for _, d := range checkModifiers(ir.Text, pl.Mods, pl.caseSensitiveStep()) {
 			if d.Severity == "error" {
 				return nil, fmt.Errorf("%s", d.Message)

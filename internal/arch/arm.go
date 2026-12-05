@@ -67,7 +67,7 @@ func thumb(id, label string, be bool) *Arch {
 	}
 }
 
-func init() {
+func armArchs() {
 	register(
 		arm64("arm64", "AArch64", false),
 		arm64("arm64be", "AArch64, big-endian data", true),

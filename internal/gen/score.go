@@ -3,6 +3,7 @@ package gen
 import (
 	"fmt"
 	"math"
+	"math/bits"
 	"strings"
 
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
@@ -23,12 +24,17 @@ func qualityRank(q string) int {
 // Noise is a heuristic hint of how noisy a pattern is likely to be. It is not a measurement.
 type Noise struct {
 	Length      int      `json:"length"`
-	Atom        int      `json:"atom"` // longest run of fixed bytes; YARA-X wants at least 4
+	Atom        int      `json:"atom"`      // longest run of fixed bytes; YARA-X wants at least 4
+	FixedBits   int      `json:"fixedBits"` // bits the pattern pins down, counting partly masked bytes
 	UniqueBytes int      `json:"uniqueBytes"`
 	Entropy     float64  `json:"entropy"` // bits per byte
 	Quality     string   `json:"quality"`
 	Reasons     []string `json:"reasons"`
 }
+
+// minCodeBits is the fewest fixed bits a code pattern without a 4-byte atom may have and
+// not be rated weak: about four characters' worth of load-and-store instructions.
+const minCodeBits = 128
 
 var commonTokens = map[string]bool{}
 
@@ -66,6 +72,7 @@ type hexStats struct {
 	atom        int
 	lead, trail int
 	allFixed    bool
+	bits        int // fixed bits; an alternation counts its weakest option
 }
 
 // stats walks a hex pattern. An alternation whose options are all fixed bytes continues
@@ -86,15 +93,18 @@ func stats(tokens []ir.HexToken) hexStats {
 		case ir.TByte:
 			s.length++
 			s.fixed = append(s.fixed, t.V)
+			s.bits += 8
 			extend(1)
 		case ir.TMasked:
 			s.length++
+			s.bits += bits.OnesCount8(t.Mask)
 			run, s.allFixed = 0, false
 		case ir.TJump:
 			s.length += t.Min
 			run, s.allFixed = 0, false
 		case ir.TAlt:
 			minLen, minLead, minAtom, minTrail, all := math.MaxInt, math.MaxInt, math.MaxInt, math.MaxInt, true
+			minBits := math.MaxInt
 			for i, o := range t.Options {
 				os := stats(o)
 				if i == 0 {
@@ -102,8 +112,10 @@ func stats(tokens []ir.HexToken) hexStats {
 				}
 				minLen, minLead, minAtom, minTrail = min(minLen, os.length), min(minLead, os.lead), min(minAtom, os.atom), min(minTrail, os.trail)
 				all = all && os.allFixed
+				minBits = min(minBits, os.bits)
 			}
 			s.length += minLen
+			s.bits += minBits
 			if all {
 				extend(minLen)
 				continue
@@ -127,17 +139,24 @@ func Score(p ir.Pattern, plain string) Noise {
 	n := Noise{Reasons: []string{}}
 	if p.Kind == ir.Text {
 		fixed = p.Value
-		n.Atom, n.Length = len(p.Value), len(p.Value)
+		n.Atom, n.Length, n.FixedBits = len(p.Value), len(p.Value), 8*len(p.Value)
 	} else {
 		s := stats(p.Tokens)
-		fixed, n.Atom, n.Length = s.fixed, s.atom, s.length
+		fixed, n.Atom, n.Length, n.FixedBits = s.fixed, s.atom, s.length, s.bits
 	}
 	n.Quality = "good"
 	if n.Atom < 8 {
 		n.Quality = "ok"
 	}
 	weak := func(why string) { n.Reasons = append(n.Reasons, why); n.Quality = "weak" }
-	if n.Atom < 4 {
+	switch {
+	case p.Kind == ir.Hex && n.Atom < 4 && n.Atom >= 2 && n.FixedBits >= minCodeBits:
+		// Code patterns on fixed-width instruction sets rarely have four fixed bytes in a
+		// row, because register and offset fields cut into every word. Enough fixed bits
+		// spread over the pattern still make it selective.
+	case n.Atom < 4 && p.Kind == ir.Hex:
+		weak(fmt.Sprintf("only %d fixed byte(s) in a row and %d fixed bits in all", n.Atom, n.FixedBits))
+	case n.Atom < 4:
 		weak(fmt.Sprintf("only %d fixed byte(s) in a row", n.Atom))
 	}
 	n.Entropy = entropy(fixed)

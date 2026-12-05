@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stvemillertime/Cerebro-NG/internal/arch"
 	"github.com/stvemillertime/Cerebro-NG/internal/diag"
 	"github.com/stvemillertime/Cerebro-NG/internal/gen"
 	"github.com/stvemillertime/Cerebro-NG/internal/pipeline"
@@ -55,6 +56,8 @@ What to generate:
   --set NAMES      comma-separated sets (default: default)
   -t PIPELINES     comma-separated pipelines, e.g. -t 'reverse,flipflop|wide,add(1-8)|xor'
                    steps are joined with |; byte steps first, YARA-X modifiers last
+  --arch LIST      keep stack-string patterns only for these architectures, e.g. x64,arm64
+                   (default: all; see: cerebro list)
 
 Rules:
   --group MODE     per-family (default), per-pipeline, per-input, combined
@@ -62,6 +65,8 @@ Rules:
   --name TEXT      rule name, with --group combined
   --condition C    any (default), all, or a number N for "N of them"
   --pe --elf --macho           only match that file format
+  --arch-gate      stack-string rules also require a file header naming their architecture
+                   (off by default: shellcode and firmware images have no header)
   --max-filesize SIZE          e.g. 10MB
   --author TEXT  --description TEXT  --date YYYY-MM-DD  --tag TAG  --meta KEY=VALUE
   --min-quality Q  drop patterns scored below weak|ok|good
@@ -82,6 +87,7 @@ Examples:
   cerebro gen -s VirtualAlloc
   printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
   cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
+  cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
 `
 
 type multi []string
@@ -175,7 +181,7 @@ func isTerminal(r io.Reader) bool {
 
 type genFlags struct {
 	strs, files, lists, hexes, pipes, tags, metas multi
-	set, format, out, validate, yaraX             string
+	set, format, out, validate, yaraX, archs      string
 	strict, quiet                                 bool
 	o                                             gen.Options
 }
@@ -213,6 +219,8 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.IntVar(&g.o.MaxPatterns, "max-patterns", 2000, "")
 	fl.BoolVar(&g.o.NoComments, "no-comments", false, "")
 	fl.BoolVar(&g.o.NoDedupe, "no-dedupe", false, "")
+	fl.StringVar(&g.archs, "arch", "", "")
+	fl.BoolVar(&g.o.ArchGate, "arch-gate", false, "")
 	if err := fl.Parse(args); err != nil {
 		return g, err
 	}
@@ -250,6 +258,13 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		return g, fmt.Errorf("--max-filesize must be a number with an optional KB or MB, got %q", g.o.MaxFilesize)
 	}
 	g.o.Tags = g.tags
+	if g.archs != "" {
+		ids, err := arch.ParseList(g.archs)
+		if err != nil {
+			return g, fmt.Errorf("--arch: %v", err)
+		}
+		g.o.Archs = ids
+	}
 	for _, t := range g.tags {
 		if gen.RuleName(t) != t {
 			return g, fmt.Errorf("--tag %q is not a valid identifier", t)
@@ -664,11 +679,14 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "lists": listNames(), "groupings": gen.Groupings})
+		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
 		return ExitOK
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
 	for _, fam := range transform.Families {
+		if strings.HasPrefix(fam, "stack_") {
+			continue
+		}
 		fmt.Fprintf(e.stdout, "\n  %s\n", fam)
 		for _, t := range transform.All() {
 			if t.Family == fam {
@@ -676,10 +694,17 @@ func (e env) list(args []string) int {
 			}
 		}
 	}
+	fmt.Fprintln(e.stdout, "\nSTACK STRINGS (one per architecture; select with --arch; each makes its own rule family)")
+	for _, t := range transform.All() {
+		if t.Arch != "" {
+			fmt.Fprintf(e.stdout, "    %-48s %s\n", signature(t), t.Label)
+		}
+	}
 	fmt.Fprintln(e.stdout, "\nSETS (use with --set)")
 	for _, s := range sets.All() {
 		fmt.Fprintf(e.stdout, "  %-12s %3d pipelines  %s\n", s.Name, len(s.Pipelines), s.Desc)
 	}
+	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")
 	for _, n := range listNames() {
 		fmt.Fprintf(e.stdout, "  %s\n", n)

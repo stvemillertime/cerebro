@@ -44,3 +44,33 @@ func TestByteTokenIsSmallest(t *testing.T) {
 		}
 	}
 }
+
+// The loose form trades a few opcode bits for patterns YARA-X compiles quickly. It must
+// never reject a byte the mask allows, never drop an immediate bit, and never need more
+// than two options for a nibble that holds no immediate bits.
+func TestLooseTokenExhaustive(t *testing.T) {
+	for mask := 0; mask < 256; mask++ {
+		for _, imm := range []byte{0x00, 0x0f, 0xf0, 0xe0, 0x07, 0xff} {
+			imm &= byte(mask) // immediate bits are always fixed bits
+			for _, v := range []byte{0x00, 0x5a, 0xa5, 0xff, 0x38, 0xe8} {
+				tok := LooseToken(v, byte(mask), imm, false)
+				options := 1
+				if tok.T == ir.TAlt {
+					options = len(tok.Options)
+				}
+				if imm == 0 && options > 2 {
+					t.Fatalf("v=%#02x mask=%#02x: %d options without immediate bits", v, mask, options)
+				}
+				for x := 0; x < 256; x++ {
+					matched := ir.FindHex([]ir.HexToken{tok}, []byte{byte(x)}) == 0
+					if allowed := x&mask == int(v)&mask; allowed && !matched {
+						t.Fatalf("v=%#02x mask=%#02x imm=%#02x: allowed byte %#02x is rejected", v, mask, imm, x)
+					}
+					if matched && byte(x)&imm != v&imm {
+						t.Fatalf("v=%#02x mask=%#02x imm=%#02x: byte %#02x matches with a wrong immediate bit", v, mask, imm, x)
+					}
+				}
+			}
+		}
+	}
+}

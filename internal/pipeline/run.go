@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -36,6 +37,9 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 	var emitted []transform.Emitted
 	var emittedVariants [][]string
 	fail := func(sev string, st Step, err error) ([]Output, []diag.Diagnostic) {
+		if errors.As(err, new(transform.SkipError)) {
+			sev = diag.Info
+		}
 		return nil, []diag.Diagnostic{diag.New(sev, "pipeline/apply", "%s: %v", st.Text, err)}
 	}
 	for _, st := range pl.Steps {
@@ -83,7 +87,7 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 			p := e.Pattern
 			p.Mods = ir.SortMods(append(append([]ir.Modifier(nil), p.Mods...), pl.Mods...))
 			outs = append(outs, Output{Pattern: p, Variant: strings.Join(emittedVariants[i], "_"), Samples: e.Samples,
-				Diagnostics: checkModifiers(p.Kind, p.Mods, "")})
+				Diagnostics: checkModifiers(ir.Hex, p.Mods, "")}) // code patterns take only private, even when one renders as text
 		}
 		return outs, nil
 	}

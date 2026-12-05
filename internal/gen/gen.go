@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/stvemillertime/Cerebro-NG/internal/arch"
 	"github.com/stvemillertime/Cerebro-NG/internal/diag"
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
 	"github.com/stvemillertime/Cerebro-NG/internal/pipeline"
@@ -51,7 +52,9 @@ type Options struct {
 	NoComments  bool
 	NoDedupe    bool
 	MinQuality  string
-	MaxPatterns int // 0 = no budget
+	MaxPatterns int      // 0 = no budget
+	Archs       []string // keep only stack-string pipelines for these architectures; empty keeps all
+	ArchGate    bool     // gate each stack-string rule on a file header naming its architecture
 }
 
 // Source records an input/pipeline pair that produced a pattern.
@@ -69,6 +72,7 @@ type Pattern struct {
 	Family   string     `json:"family"`
 	Variant  string     `json:"variant,omitempty"`
 	Kind     string     `json:"kind"`
+	Arch     string     `json:"arch,omitempty"`
 	Align    string     `json:"align"`
 	Rendered string     `json:"rendered"`
 	Noise    Noise      `json:"noise"`
@@ -151,6 +155,9 @@ func Generate(o Options) *Result {
 	var order []*ruleBuild
 	for _, in := range o.Inputs {
 		for _, pl := range pls {
+			if pl.Arch != "" && len(o.Archs) > 0 && !contains(o.Archs, pl.Arch) {
+				continue
+			}
 			var base string
 			switch o.Grouping {
 			case PerPipeline:
@@ -223,7 +230,7 @@ func Generate(o Options) *Result {
 					continue
 				}
 				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
-					Kind: out.Pattern.Kind, Align: align(pl), Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
+					Kind: out.Pattern.Kind, Arch: pl.Arch, Align: align(pl), Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
 					IR: out.Pattern, Samples: out.Samples}
 				b.seen[key] = p
 				b.rule.Patterns = append(b.rule.Patterns, p)
@@ -243,7 +250,9 @@ func Generate(o Options) *Result {
 		if len(r.Patterns) == 0 {
 			continue
 		}
-		cond, d := condition(o, len(r.Patterns))
+		gate, gd := archGate(o, r)
+		res.Diagnostics = append(res.Diagnostics, gd...)
+		cond, d := condition(o, len(r.Patterns), gate)
 		if d != nil {
 			d.Rule = r.Name
 			res.Diagnostics = append(res.Diagnostics, *d)
@@ -260,7 +269,65 @@ func Generate(o Options) *Result {
 	return res
 }
 
-func condition(o Options, n int) (string, *diag.Diagnostic) {
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// archGate builds the header check for a rule whose patterns are all stack-string
+// patterns: the file must name one of their architectures. It returns "" when no gate
+// applies, with a warning saying why.
+func archGate(o Options, r *Rule) (string, []diag.Diagnostic) {
+	if !o.ArchGate {
+		return "", nil
+	}
+	var archs []string
+	plain := false
+	for _, p := range r.Patterns {
+		if p.Arch == "" {
+			plain = true
+		} else {
+			archs = addUnique(archs, p.Arch)
+		}
+	}
+	if len(archs) == 0 {
+		return "", nil
+	}
+	warn := func(code, format string, args ...any) []diag.Diagnostic {
+		d := diag.New(diag.Warning, code, format, args...)
+		d.Rule = r.Name
+		return []diag.Diagnostic{d}
+	}
+	if plain {
+		return "", warn("gate/mixed", "the rule also holds patterns that are not tied to an architecture, so the architecture gate is not applied to it; --group per-family keeps them apart")
+	}
+	pe, elf, macho := o.PE, o.ELF, o.MachO
+	if !pe && !elf && !macho {
+		pe, elf, macho = true, true, true
+	}
+	var terms, missing []string
+	for _, id := range archs {
+		a, _ := arch.Get(id)
+		if g := a.Gate(pe, elf, macho); g != "" {
+			terms = append(terms, g)
+		} else {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) > 0 {
+		return "", warn("gate/unavailable", "%s has no header form in the selected file format(s), so the architecture gate is not applied", strings.Join(missing, ", "))
+	}
+	if len(terms) == 1 {
+		return terms[0], nil
+	}
+	return "(" + strings.Join(terms, " or ") + ")", nil
+}
+
+func condition(o Options, n int, archGate string) (string, *diag.Diagnostic) {
 	var d *diag.Diagnostic
 	body := "any of them"
 	switch c := strings.TrimSpace(o.Condition); c {
@@ -290,7 +357,9 @@ func condition(o Options, n int) (string, *diag.Diagnostic) {
 	if o.MachO {
 		magics = append(magics, "uint32(0) == 0xfeedface", "uint32(0) == 0xfeedfacf", "uint32(0) == 0xcefaedfe", "uint32(0) == 0xcffaedfe", "uint32(0) == 0xbebafeca")
 	}
-	if len(magics) == 1 {
+	if archGate != "" {
+		gates = append(gates, archGate) // it checks the format's magic itself
+	} else if len(magics) == 1 {
 		gates = append(gates, magics[0])
 	} else if len(magics) > 1 {
 		gates = append(gates, "("+strings.Join(magics, " or ")+")")

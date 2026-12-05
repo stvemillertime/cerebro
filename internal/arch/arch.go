@@ -56,6 +56,13 @@ func register(as ...*Arch) {
 	}
 }
 
+// Registration order is the order rules and listings use.
+func init() {
+	x86Archs()
+	armArchs()
+	mipsArchs()
+}
+
 // Get returns the architecture with the given id.
 func Get(id string) (*Arch, bool) { a, ok := registry[id]; return a, ok }
 

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/stvemillertime/Cerebro-NG/internal/arch"
 )
 
 // Set is a named list of pipelines.
@@ -38,6 +40,91 @@ var script = []string{
 	"split", "split(quote=sq)", "caret", "backtick",
 }
 
+// stackMain is the short list of stack-string forms in the default set: the forms
+// compilers emit most, for the four most common architectures.
+var stackMain = []string{
+	"stack_x86(store)", "stack_x86(store,size=4)", "stack_x86(push)", "stack_x86(mixed)",
+	"stack_x64(store)", "stack_x64(mixed)", "stack_x64(load,size=8)",
+	"stack_arm64(load)", "stack_arm64(load,size=4)",
+	"stack_arm(load)", "stack_arm(load,size=4)", "stack_arm(load,size=4,order=rev)",
+}
+
+func has(list []int, n int) bool {
+	for _, x := range list {
+		if x == n {
+			return true
+		}
+	}
+	return false
+}
+
+// stackForms lists every stack-string form of one architecture.
+func stackForms(a *arch.Arch) []string {
+	id := "stack_" + a.ID
+	var out []string
+	main := "load"
+	for _, form := range a.Forms() {
+		switch form {
+		case "store", "load":
+			if form == "store" {
+				main = "store"
+			}
+			for _, n := range a.Sizes(form) {
+				out = append(out, fmt.Sprintf("%s(%s,size=%d)", id, form, n))
+				if n >= 4 {
+					out = append(out, fmt.Sprintf("%s(%s,size=%d,order=rev)", id, form, n))
+				}
+			}
+		case "push":
+			out = append(out, id+"(push)", id+"(push,nul=1)", id+"(push,nul=2)")
+		case "mixed":
+			out = append(out, id+"(mixed)", id+"(mixed,nul=1)", id+"(mixed,order=rev)")
+		case "windowed":
+			out = append(out, id+"(windowed)")
+		case "callover":
+			out = append(out, id+"(callover)", id+"(callover,nul=1)")
+		}
+	}
+	// UTF-16 strings: the same forms over two bytes per character.
+	wide := "utf16le"
+	if a.DataBE {
+		wide = "utf16be"
+	}
+	for _, n := range []int{2, 4} {
+		if has(a.Sizes(main), n) {
+			out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", wide, id, main, n))
+		}
+	}
+	if main == "store" {
+		out = append(out, fmt.Sprintf("%s | %s(load,size=2)", wide, id), fmt.Sprintf("utf32le | %s(store,size=4)", id)) // a character per register, a character per dword
+	}
+	return out
+}
+
+// tightForms lists the encoded stack strings of one architecture: single-byte XOR and
+// add under every key, over the byte-wise form and the 4-byte form.
+func tightForms(a *arch.Arch) []string {
+	id, main := "stack_"+a.ID, "load"
+	if has(a.Sizes("store"), 1) {
+		main = "store"
+	}
+	var out []string
+	for _, enc := range []string{"xorb(1-255)", "add(1-255)"} {
+		for _, n := range []int{1, 4} {
+			out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", enc, id, main, n))
+		}
+	}
+	return out
+}
+
+func perArch(f func(*arch.Arch) []string) []string {
+	var out []string
+	for _, a := range arch.All() {
+		out = append(out, f(a)...)
+	}
+	return out
+}
+
 func cat(lists ...[]string) []string {
 	var out []string
 	for _, l := range lists {
@@ -47,13 +134,15 @@ func cat(lists ...[]string) []string {
 }
 
 var all = []Set{
-	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions, small byte arithmetic, text encodings and script forms.",
-		cat(modifiers, rearrange, substitute, arith, encodings, script)},
+	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm.",
+		cat(modifiers, rearrange, substitute, arith, encodings, script, stackMain)},
 	{"modifiers", "Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each.", modifiers},
 	{"rearrange", "The same bytes in a different order.", rearrange},
 	{"substitute", "Letter-substitution ciphers.", substitute},
 	{"encodings", "Text encodings: hex, decimal, octal, binary, URL and escape forms, base-N.", encodings},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
+	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
+	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. About 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
 }
 
 // All returns every set.

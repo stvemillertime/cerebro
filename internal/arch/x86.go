@@ -77,7 +77,7 @@ func x86(id, label, notes string, x64 bool) *Arch {
 
 const popRegAsPush = "0101 0???" // push r64
 
-func init() {
+func x86Archs() {
 	register(
 		x86("x86", "x86 (32-bit)",
 			"Stores are matched through ebp or esp with an 8- or 32-bit displacement. A compiler may interleave other code or reorder the stores; gap and order cover the usual cases.", false),

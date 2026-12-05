@@ -3,6 +3,7 @@ package arch
 import (
 	"fmt"
 	"math/bits"
+	"reflect"
 
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
 )
@@ -64,7 +65,7 @@ func bswap(v uint64, width int) uint64 { return bits.ReverseBytes64(v) >> (64 - 
 // encode fills a template. imm is the immediate value and known marks which of its bits
 // are known; sample gives values for free fields. It returns the instruction bytes in
 // memory order, with a mask whose set bits are the ones a pattern must fix.
-func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (val, mask []byte, err error) {
+func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (val, mask, immMask []byte, err error) {
 	var s []byte
 	width := map[byte]int{}
 	for i := 0; i < len(tmpl); i++ {
@@ -74,7 +75,7 @@ func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (v
 		}
 	}
 	if len(s) == 0 || len(s)%(8*a.Unit) != 0 {
-		return nil, nil, fmt.Errorf("%s: template %q is %d bits, not a whole number of %d-byte units", a.ID, tmpl, len(s), a.Unit)
+		return nil, nil, nil, fmt.Errorf("%s: template %q is %d bits, not a whole number of %d-byte units", a.ID, tmpl, len(s), a.Unit)
 	}
 	immW, immAt := 0, map[byte]int{}
 	for c := byte('a'); c <= 'h'; c++ {
@@ -83,11 +84,11 @@ func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (v
 	}
 	if a.ImmLE && immW > 8 {
 		if immW%8 != 0 {
-			return nil, nil, fmt.Errorf("%s: template %q has a %d-bit immediate, not whole bytes", a.ID, tmpl, immW)
+			return nil, nil, nil, fmt.Errorf("%s: template %q has a %d-bit immediate, not whole bytes", a.ID, tmpl, immW)
 		}
 		imm, known = bswap(imm, immW), bswap(known, immW)
 	}
-	val, mask = make([]byte, len(s)/8), make([]byte, len(s)/8)
+	val, mask, immMask = make([]byte, len(s)/8), make([]byte, len(s)/8), make([]byte, len(s)/8)
 	seen := map[byte]int{}
 	for i, c := range s {
 		var bit, fixed uint64
@@ -100,12 +101,13 @@ func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (v
 		case isImm(c):
 			sh := immW - 1 - immAt[c] - seen[c]
 			bit, fixed = imm>>sh&1, known>>sh&1
+			immMask[i/8] |= byte(fixed) << (7 - i%8)
 			seen[c]++
 		case c >= 'i' && c <= 'z':
 			bit = sample[c] >> (width[c] - 1 - seen[c]) & 1
 			seen[c]++
 		default:
-			return nil, nil, fmt.Errorf("%s: template %q has an unknown character %q", a.ID, tmpl, c)
+			return nil, nil, nil, fmt.Errorf("%s: template %q has an unknown character %q", a.ID, tmpl, c)
 		}
 		val[i/8] |= byte(bit) << (7 - i%8)
 		mask[i/8] |= byte(fixed) << (7 - i%8)
@@ -115,10 +117,11 @@ func (a *Arch) encode(tmpl string, imm, known uint64, sample map[byte]uint64) (v
 			for i, j := u, u+a.Unit-1; i < j; i, j = i+1, j-1 {
 				val[i], val[j] = val[j], val[i]
 				mask[i], mask[j] = mask[j], mask[i]
+				immMask[i], immMask[j] = immMask[j], immMask[i]
 			}
 		}
 	}
-	return val, mask, nil
+	return val, mask, immMask, nil
 }
 
 // piece is a run of pattern tokens with two assembled samples: one taking the first
@@ -132,6 +135,83 @@ func (p *piece) add(q piece) {
 	p.tokens = append(p.tokens, q.tokens...)
 	p.asm[0] = append(p.asm[0], q.asm[0]...)
 	p.asm[1] = append(p.asm[1], q.asm[1]...)
+}
+
+// maxOptions caps how many alternatives one instruction part is spelled out into.
+const maxOptions = 12
+
+// flat turns a run of tokens into every alternation-free sequence it stands for, nested
+// alternations included. It returns nil when there are more than limit, or when a jump is
+// in the way. YARA-X compiles a flat list of alternatives far faster than nested ones.
+func flat(tokens []ir.HexToken, limit int) [][]ir.HexToken {
+	out := [][]ir.HexToken{nil}
+	for _, t := range tokens {
+		choices := [][]ir.HexToken{{t}}
+		switch t.T {
+		case ir.TJump:
+			return nil
+		case ir.TAlt:
+			choices = nil
+			for _, o := range t.Options {
+				f := flat(o, limit)
+				if f == nil {
+					return nil
+				}
+				choices = append(choices, f...)
+			}
+		}
+		if len(out)*len(choices) > limit {
+			return nil
+		}
+		var next [][]ir.HexToken
+		for _, o := range out {
+			for _, c := range choices {
+				next = append(next, append(append([]ir.HexToken(nil), o...), c...))
+			}
+		}
+		out = next
+	}
+	return out
+}
+
+// factor writes a set of alternatives as the tokens they all begin with, an alternation
+// of what differs, and the tokens they all end with. No alternative is left empty.
+func factor(options [][]ir.HexToken) []ir.HexToken {
+	seen := map[string]bool{}
+	var uniq [][]ir.HexToken
+	shortest := -1
+	for _, o := range options {
+		if key := fmt.Sprint(o); !seen[key] {
+			seen[key] = true
+			uniq = append(uniq, o)
+			if shortest < 0 || len(o) < shortest {
+				shortest = len(o)
+			}
+		}
+	}
+	if len(uniq) == 1 {
+		return uniq[0]
+	}
+	common := func(at func(o []ir.HexToken, i int) ir.HexToken, max int) int {
+		n := 0
+		for ; n < max; n++ {
+			for _, o := range uniq[1:] {
+				if !reflect.DeepEqual(at(o, n), at(uniq[0], n)) {
+					return n
+				}
+			}
+		}
+		return n
+	}
+	pre := common(func(o []ir.HexToken, i int) ir.HexToken { return o[i] }, shortest-1)
+	post := common(func(o []ir.HexToken, i int) ir.HexToken { return o[len(o)-1-i] }, shortest-1-pre)
+	out := append([]ir.HexToken(nil), uniq[0][:pre]...)
+	alt := ir.HexToken{T: ir.TAlt}
+	for _, o := range uniq {
+		alt.Options = append(alt.Options, o[pre:len(o)-post])
+	}
+	out = append(out, alt)
+	return append(out, uniq[0][len(uniq[0])-post:]...)
 }
 
 func alternation(options [][]ir.HexToken) []ir.HexToken {
@@ -150,8 +230,8 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 	}
 	var out piece
 	for _, part := range s {
-		var options [][]ir.HexToken
-		var first, last []byte
+		type encoded struct{ v, mask, imm []byte }
+		var encs []encoded
 		for _, alt := range part.Alts {
 			if (alt.Base != "" && base != "" && base != "any" && alt.Base != base) || (alt.Max != 0 && val > alt.Max) {
 				continue
@@ -161,24 +241,46 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 			if w < 64 {
 				m = 1<<w - 1
 			}
-			v, mask, err := a.encode(alt.Bits, val>>part.Shift&m, known>>part.Shift&m, sample)
+			v, mask, imm, err := a.encode(alt.Bits, val>>part.Shift&m, known>>part.Shift&m, sample)
 			if err != nil {
 				return out, err
 			}
-			tokens := make([]ir.HexToken, len(v))
-			for i := range v {
-				tokens[i] = ByteToken(v[i], mask[i])
-			}
-			options = append(options, tokens)
-			if first == nil {
-				first = v
-			}
-			last = v
+			encs = append(encs, encoded{v, mask, imm})
 		}
-		if len(options) == 0 {
+		if len(encs) == 0 {
 			return out, fmt.Errorf("%s: no encoding for this value with base=%s", a.ID, base)
 		}
-		out.add(piece{alternation(options), [2][]byte{first, last}})
+		// With several alternatives, a byte that itself needs an alternation would nest.
+		// Spell the combinations out while they stay few; otherwise widen such bytes.
+		build := func(widen bool) [][]ir.HexToken {
+			var options [][]ir.HexToken
+			for _, e := range encs {
+				tokens := make([]ir.HexToken, len(e.v))
+				for i := range e.v {
+					tokens[i] = LooseToken(e.v[i], e.mask[i], e.imm[i], widen)
+				}
+				if len(encs) == 1 {
+					return [][]ir.HexToken{tokens}
+				}
+				flat := flat(tokens, maxOptions)
+				if flat == nil {
+					return nil
+				}
+				options = append(options, flat...)
+			}
+			if len(options) > maxOptions {
+				return nil
+			}
+			return options
+		}
+		options := build(false)
+		if options == nil {
+			options = build(true)
+		}
+		if options == nil {
+			return out, fmt.Errorf("%s: an instruction needs more than %d alternatives", a.ID, maxOptions)
+		}
+		out.add(piece{alternation(options), [2][]byte{encs[0].v, encs[len(encs)-1].v}})
 	}
 	return out, nil
 }

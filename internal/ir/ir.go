@@ -65,6 +65,23 @@ const (
 	TAlt
 )
 
+// MaxAlternatives is the most alternatives YARA-X accepts in one alternation.
+const MaxAlternatives = 255
+
+// alternatives counts an alternation's alternatives the way YARA-X does: an alternative
+// that is nothing but another alternation counts as that one's alternatives.
+func alternatives(t HexToken) int {
+	n := 0
+	for _, o := range t.Options {
+		if len(o) == 1 && o[0].T == TAlt {
+			n += alternatives(o[0])
+		} else {
+			n++
+		}
+	}
+	return n
+}
+
 // HexToken is one element of a hex pattern.
 type HexToken struct {
 	T       int
@@ -172,6 +189,9 @@ func renderTokens(tokens []HexToken) (string, error) {
 				parts = append(parts, fmt.Sprintf("[%d-%d]", lo, hi))
 			}
 		case TAlt:
+			if n := alternatives(t); n > MaxAlternatives {
+				return "", fmt.Errorf("an alternation has %d alternatives; YARA-X allows %d", n, MaxAlternatives)
+			}
 			opts := make([]string, 0, len(t.Options))
 			for _, o := range t.Options {
 				if len(o) == 0 || o[0].T == TJump || o[len(o)-1].T == TJump {

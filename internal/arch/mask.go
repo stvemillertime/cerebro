@@ -54,3 +54,31 @@ func ByteToken(v, mask byte) ir.HexToken {
 	}
 	return alt
 }
+
+// LooseToken is ByteToken with a budget. YARA-X spends compile time on every value a
+// partly fixed byte can take, and runs of such bytes multiply, so a nibble that would need
+// more than two options (or any at all, with widen set) gives up its fixed bits and
+// becomes a wildcard. Nibbles that hold immediate bits (imm) are always kept exact: those
+// bits are the string. The result matches every byte the mask allows, and possibly more.
+func LooseToken(v, mask, imm byte, widen bool) ir.HexToken {
+	for _, nib := range []byte{0xf0, 0x0f} {
+		m := mask & nib
+		if m == 0 || m == nib || imm&nib != 0 {
+			continue
+		}
+		free := 0
+		for b := nib; b != 0; b &= b - 1 {
+			if m&(b&-b) == 0 {
+				free++
+			}
+		}
+		if widen || free > 1 {
+			mask &^= nib
+		}
+	}
+	partial := func(nib byte) bool { return mask&nib != 0 && mask&nib != nib }
+	if partial(0xf0) && partial(0x0f) && imm == 0 {
+		mask &^= 0x0f // two options in each nibble would make four for the byte
+	}
+	return ByteToken(v, mask)
+}

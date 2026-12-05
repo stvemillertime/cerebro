@@ -65,16 +65,32 @@ func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (pie
 	if err != nil {
 		return l, err
 	}
-	s, err := a.seq(save, 0, 0, base, off)
+	// The store is split after its first part (on x86, the opcode) so that an optional
+	// load can be written as one flat alternation in front of what every case shares.
+	head, err := a.seq(save[:1], 0, 0, base, off)
 	if err != nil {
-		return s, err
+		return head, err
 	}
-	both := join([]piece{l, s}, o) // the gap also applies between the load and its store
-	if !reuse {
-		return both, nil
+	tail, err := a.seq(save[1:], 0, 0, base, off)
+	if err != nil {
+		return tail, err
 	}
-	return piece{alternation([][]ir.HexToken{both.tokens, s.tokens}), [2][]byte{both.asm[0], s.asm[1]}}, nil
+	both := join([]piece{l, head}, o) // the gap also applies between the load and its store
+	if reuse {
+		with, without := flat(both.tokens, maxFlat), flat(head.tokens, maxFlat)
+		if with != nil && without != nil {
+			both.tokens = factor(append(with, without...))
+		} else {
+			both.tokens = alternation([][]ir.HexToken{both.tokens, head.tokens})
+		}
+		both.asm[1] = head.asm[1]
+	}
+	both.add(tail)
+	return both, nil
 }
+
+// maxFlat caps how many alternatives an optional load is spelled out into.
+const maxFlat = 48
 
 func zero(c []byte) bool {
 	for _, b := range c {
@@ -298,7 +314,7 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	var smalls [][]ir.HexToken
+	var smalls [][]ir.HexToken // alternatives, each size already written compactly
 	for _, size := range []int{1, 2} {
 		if a.Store[size] == nil && (a.Load[size] == nil || a.Save[size] == nil) {
 			continue
@@ -307,7 +323,12 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		smalls = append(smalls, opts...)
+		c := choice(opts, ir.MaxAlternatives/2)
+		if len(c) == 1 && c[0].T == ir.TAlt {
+			smalls = append(smalls, c[0].Options...) // keep one level: YARA-X counts a nested alternation's alternatives as the outer one's
+		} else {
+			smalls = append(smalls, c)
+		}
 	}
 	if len(smalls) == 0 {
 		return nil, fmt.Errorf("%s has no small stores for the windowed form", a.ID)
@@ -321,8 +342,47 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	head.tokens, tail.tokens = alternation(bigs), alternation(smalls)
+	head.tokens, tail.tokens = choice(bigs, ir.MaxAlternatives), alternation(smalls)
 	return result(join([]piece{head, tail}, o)), nil
+}
+
+// choice writes alternatives as compactly as YARA-X compiles well: shared leading and
+// trailing tokens pulled out, and flat where what differs has alternations of its own.
+// budget is the most alternatives it may use; YARA-X allows 255 in one alternation.
+func choice(options [][]ir.HexToken, budget int) []ir.HexToken {
+	nested := func(tokens []ir.HexToken) bool {
+		for _, t := range tokens {
+			if t.T == ir.TAlt {
+				for _, o := range t.Options {
+					for _, x := range o {
+						if x.T == ir.TAlt {
+							return true
+						}
+					}
+				}
+			}
+		}
+		return false
+	}
+	if len(options) > budget {
+		options = options[:budget] // a very long string: the windows of its first part are enough
+	}
+	out := factor(options)
+	if !nested(out) {
+		return out // what differs between the options has no alternation of its own
+	}
+	var all [][]ir.HexToken
+	for _, o := range options {
+		f := flat(o, maxFlat)
+		if f == nil {
+			return out
+		}
+		if len(all)+len(f) > budget {
+			break
+		}
+		all = append(all, f...)
+	}
+	return factor(all)
 }
 
 // callOver is a call or branch-and-link over the string, which sits inline in the code.

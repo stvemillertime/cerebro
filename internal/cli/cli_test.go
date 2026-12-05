@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/stvemillertime/Cerebro-NG/internal/arch"
 	"github.com/stvemillertime/Cerebro-NG/internal/ir"
 	"github.com/stvemillertime/Cerebro-NG/internal/sets"
 	"github.com/stvemillertime/Cerebro-NG/internal/validate"
@@ -124,7 +126,7 @@ func TestListDescribeEstimate(t *testing.T) {
 		t.Fatalf("list --json: %v, %d transforms, %d sets, %d lists", err, len(l.Transforms), len(l.Sets), len(l.Lists))
 	}
 	for _, s := range l.Sets { // every pipeline in every set must resolve and produce something
-		args := []string{"gen", "-s", "VirtualAlloc", "--validate", "none", "--format", "json", "--max-patterns", "0"}
+		args := []string{"gen", "-s", "VirtualAlloc", "--validate", "none", "--format", "json", "--max-patterns", "0", "-q"}
 		for _, p := range s.Pipelines {
 			args = append(args, "-t", p)
 		}
@@ -170,11 +172,16 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 	needEngine(t)
 	long := strings.Repeat("The quick brown fox jumps over the lazy dog 0123456789 ", 2)
 	stdin := "A\nab\nabc\nkernel32.dll\nna\xc3\xafve caf\xc3\xa9 \"q\\x\" `t\n" + long + "\nCreateRemoteThread\naaaaaaaa\n"
-	var names []string
+	var names, tight []string
 	for _, s := range sets.All() {
-		names = append(names, s.Name)
+		if s.Name != "tight" { // every key for every architecture is too much for one run; a narrow slice of it follows
+			names = append(names, s.Name)
+		}
 	}
-	extra := `xor(0-255),xor(7),wide|xor(3-9),ascii|wide,ascii|wide|nocase,ascii|wide|xor,fullword,wide|fullword,nocase|fullword,base64|wide,ascii|wide|base64,` +
+	for _, id := range arch.IDs() {
+		tight = append(tight, "xorb(1-3)|stack_"+id+"(load,gap=0-8)", "add(254-255)|stack_"+id+"(mixed,nul=1,order=rev)", "not|utf16le|stack_"+id+"(windowed,gap=4)")
+	}
+	extra := strings.Join(tight, ",") + "," + `xor(0-255),xor(7),wide|xor(3-9),ascii|wide,ascii|wide|nocase,ascii|wide|xor,fullword,wide|fullword,nocase|fullword,base64|wide,ascii|wide|base64,` +
 		`base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),wide|base64("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"),` +
 		`add(1-255)|xor,sub(250-255),ror(1-7),not|wide,utf16le|base64x,utf16le|utf16swap,swap4(tail=reverse),swap8(tail=reverse),` +
 		`hex(style=percent),hex(case=upper),xesc,bytearray,bytearray(radix=dec,sep=comma),url(mode=reserved),vbachr(fn=ChrW),pschar(spaces=true),` +
@@ -255,6 +262,108 @@ func TestGolden(t *testing.T) {
 		want, err := os.ReadFile(path)
 		if err != nil || string(want) != out {
 			t.Errorf("%s differs from %s (UPDATE_GOLDEN=1 to regenerate): %v", name, path, err)
+		}
+	}
+}
+
+func ruleNames(r report) string {
+	var names []string
+	for _, x := range r.Rules {
+		names = append(names, x.Name)
+	}
+	return strings.Join(names, " ")
+}
+
+func TestArchFlags(t *testing.T) {
+	code, out, _ := run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "x64, arm64", "--format", "json", "--validate", "none")
+	r := parse(t, out)
+	if code != 0 || ruleNames(r) != "cerebro_stack_x64 cerebro_stack_arm64" || len(r.Patterns) < 25 {
+		t.Fatalf("exit %d, rules %q, %d patterns: %+v", code, ruleNames(r), len(r.Patterns), r.Diagnostics)
+	}
+	// Without --arch the stack set covers every architecture; --arch all says the same.
+	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "all", "--format", "json", "--validate", "none")
+	if n := len(parse(t, out).Rules); n != 12 {
+		t.Errorf("--arch all: %d rules, want 12", n)
+	}
+	// The default set carries the main forms for x86, x64, arm64 and arm, and --arch narrows it.
+	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--format", "json", "--validate", "none")
+	if got := ruleNames(parse(t, out)); !strings.HasSuffix(got, "cerebro_stack_x86 cerebro_stack_x64 cerebro_stack_arm64 cerebro_stack_arm") {
+		t.Errorf("default set rules: %s", got)
+	}
+	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--arch", "arm", "--format", "json", "--validate", "none")
+	if got := ruleNames(parse(t, out)); !strings.HasSuffix(got, "cerebro_script cerebro_stack_arm") {
+		t.Errorf("default set with --arch arm: %s", got)
+	}
+	code, out, _ = run("", "gen", "-s", "x", "--arch", "pdp11", "--format", "json")
+	if r := parse(t, out); code != ExitInvalid || r.Diagnostics[0].Code != "usage/invalid" || !strings.Contains(r.Diagnostics[0].Message, "mips64el") {
+		t.Errorf("bad --arch: exit %d %+v", code, r.Diagnostics)
+	}
+	code, out, _ = run("", "gen", "-s", "kernel32.dll", "-t", "stack_x64(mixed),xorb(1-3)|stack_x64(store)", "--arch-gate", "--elf", "--format", "json", "--validate", "none")
+	if r := parse(t, out); code != 0 || len(r.Patterns) != 4 || r.Rules[0].Condition != "uint32(0) == 0x464c457f and uint8(5) == 1 and uint16(18) == 62 and any of them" {
+		t.Errorf("--arch-gate: exit %d %+v", code, r.Rules)
+	}
+	// tight is big by design: it must trip the default budget until narrowed.
+	code, out, _ = run("", "estimate", "-s", "kernel32.dll", "--set", "tight", "--arch", "x64", "--format", "json")
+	var est struct {
+		Patterns     int
+		WithinBudget bool
+	} // 4 pipelines x 255 keys, less the few keys whose bytes coincide
+	if json.Unmarshal([]byte(out), &est); code != 0 || est.Patterns < 1000 || est.Patterns > 1020 || !est.WithinBudget {
+		t.Errorf("estimate tight x64: %d\n%s", code, out)
+	}
+	if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {
+		t.Errorf("tight for every architecture should exceed the default budget, exit %d", code)
+	}
+	if code, out, _ := run("", "describe", "stack_arm64"); code != 0 || !strings.Contains(out, "literal pool") || !strings.Contains(out, "notareverser") {
+		t.Errorf("describe stack_arm64: %d\n%s", code, out)
+	}
+	if code, out, _ := run("", "list"); code != 0 || !strings.Contains(out, "STACK STRINGS") || !strings.Contains(out, "stack_mipsel(form") {
+		t.Errorf("list: %d\n%s", code, out)
+	}
+}
+
+// Rules for the strings the compiler fixtures build, gated by architecture, scanned over
+// the compiled objects: each architecture's rule finds its own objects and no other's.
+func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
+	needEngine(t)
+	eng, _ := validate.Find("")
+	dir := t.TempDir()
+	rules := filepath.Join(dir, "stack.yar")
+	code, _, e := run("", "gen", "-s", "kernel32.dll", "-s", "VirtualAllocEx", "--set", "stack", "--arch-gate", "-t", "utf16le|stack_mips(load,size=2),utf16be|stack_mips(load,size=2)", "-o", rules, "-q", "--max-patterns", "0")
+	if code != 0 {
+		t.Fatalf("gen: exit %d %s", code, e)
+	}
+	objects := filepath.Join("..", "..", "testdata", "stackstrings", "obj")
+	out, err := exec.Command(eng.Path, "scan", "--recursive", "--disable-console-logs", rules, objects).Output()
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	class := func(arch string) string { // architectures that share a header machine value
+		return strings.NewReplacer("thumb", "arm").Replace(arch)
+	}
+	hit := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			continue
+		}
+		rule := strings.TrimPrefix(f[0], "cerebro_stack_")
+		arch, object := filepath.Base(filepath.Dir(f[1])), filepath.Base(f[1])
+		if class(rule) != class(arch) {
+			t.Errorf("rule for %s matches %s/%s", rule, arch, object)
+		}
+		if rule == arch {
+			hit[arch+"/"+object] = true
+		}
+	}
+	for _, arch := range []string{"x86", "x64", "arm64", "arm64be", "arm", "armeb", "thumb", "thumbeb", "mips", "mipsel", "mips64", "mips64el"} {
+		if !hit[arch+"/chars.O0.o"] {
+			t.Errorf("the %s rule misses %s/chars.O0.o", arch, arch)
+		}
+	}
+	for _, o := range []string{"x86/chars.O2.o", "x86/init.O2.o", "x64/chars.O2.o", "x64/init.O2.o", "arm/chars.O2.o", "thumb/chars.O2.o", "thumbeb/init.O2.o"} {
+		if !hit[o] {
+			t.Errorf("no rule of its architecture matches %s", o)
 		}
 	}
 }
