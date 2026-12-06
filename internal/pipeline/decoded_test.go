@@ -390,6 +390,12 @@ func TestReviewFixes(t *testing.T) {
 			t.Errorf("%s = %q, want %q", step, got, want)
 		}
 	}
+	// The standard alphabet backwards and with its cases swapped (Python: b64encode, then str.translate).
+	for step, want := range map[string]string{"base64x(mode=whole,alphabet=reversed)": "qZaNi4qek76Tk5Cc", "base64x(mode=whole,alphabet=swapcase)": "vMLYDhvHBefSBg9J"} {
+		if got := string(values(t, step, []byte("VirtualAlloc"))[0]); got != want {
+			t.Errorf("%s = %q, want %q", step, got, want)
+		}
+	}
 	for text, hint := range map[string]bool{"base64x | wide": true, "base64x | private": true, "base64x | fullword": false} {
 		if pl, err := Resolve(text); err != nil || (len(pl.Hints) > 0) != hint {
 			t.Errorf("%s: err %v, hints %v", text, err, pl)

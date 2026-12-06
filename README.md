@@ -114,7 +114,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed, halves swapped | 6 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
 | `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
-| `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 115 |
+| `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 120 |
 | `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
 | `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, RC4 under the guess-free keys written as base64 or hex | about 1,100 |
 | `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plus plain single-byte XOR | about 2,400, so raise `--max-patterns`; more for longer inputs |

@@ -38,6 +38,8 @@ var base64Alphabets = []Alphabet{
 	{"y64", upper + lower + digits + "._", "Standard order ending ._ (Yahoo's Y64), padded with -.", refCyberChef, "-", ""},
 	{"z64", digits + lower + upper + "+/", "Digits, lowercase, uppercase.", refCyberChef, "", ""},
 	{"digit64", digits + upper + lower + "+/", "Digits, uppercase, lowercase. CyberChef lists it as Radix-64; the Radix-64 of OpenPGP is the standard alphabet.", refCyberChef, "", ""},
+	{"swapcase", lower + upper + digits + "+/", "Lowercase, uppercase, digits: the standard alphabet with the two cases swapped. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
+	{"reversed", "/+9876543210zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA", "The standard alphabet backwards. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
 	{"crypt", "./" + digits + upper + lower, "The characters of Unix crypt(3) hashes and of itoa64, in base64's bit order (the hashes themselves pack bits differently).", "https://man.openbsd.org/crypt.3", "", ""},
 	{"bcrypt", "./" + upper + lower + digits, "The order of bcrypt hashes.", "https://www.usenix.org/legacy/events/usenix99/provos/provos_html/node7.html", "", ""},
 	{"xx", "+-" + digits + upper + lower, "The xxencode alphabet. The xxencode step adds the line format.", "https://en.wikipedia.org/wiki/Xxencoding", "", ""},
