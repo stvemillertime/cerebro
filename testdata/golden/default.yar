@@ -66,7 +66,7 @@ rule cerebro_substitute {
     reference = "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf"
     reference = "https://en.wikipedia.org/wiki/ROT13#Variants"
     cerebro_version = "0.1.0-dev"
-    cerebro_pipeline = "rot13; rot47; atbash; fallchill; caesar(n=1-25); rot5; rot18"
+    cerebro_pipeline = "rot13; rot47; atbash; fallchill; caesar(n=1-25); reverse | rot13; rot5; rot18"
   strings:
     $VirtualAlloc_rot13 = "IveghnyNyybp" // VirtualAlloc | rot13 (+2 merged) [good]
     $VirtualAlloc_rot47 = "':CEF2=p==@4" // VirtualAlloc | rot47 [good]
@@ -96,6 +96,7 @@ rule cerebro_substitute {
     $VirtualAlloc_caesar1_25_n17 = "SfoqrxiXiilz" // VirtualAlloc | caesar(n=1-25) [good]
     $VirtualAlloc_caesar1_25_n18 = "TgprsyjYjjma" // VirtualAlloc | caesar(n=1-25) [good]
     $VirtualAlloc_caesar1_25_n19 = "UhqstzkZkknb" // VirtualAlloc | caesar(n=1-25) [good]
+    $VirtualAlloc_reverse_rot13 = "pbyyNynhgevI" // VirtualAlloc | reverse | rot13 [good]
     $kernel32_dll_rot13 = "xreary32.qyy" // kernel32.dll | rot13 (+1 merged) [good]
     $kernel32_dll_rot47 = "<6C?6=ba]5==" // kernel32.dll | rot47 [good]
     $kernel32_dll_atbash = "pvimvo32.woo" // kernel32.dll | atbash (+1 merged) [good]
@@ -125,6 +126,7 @@ rule cerebro_substitute {
     $kernel32_dll_caesar1_25_n19 = "jdqmdk32.ckk" // kernel32.dll | caesar(n=1-25) [good]
     $kernel32_dll_rot5 = "kernel87.dll" // kernel32.dll | rot5 [good]
     $kernel32_dll_rot18 = "xreary87.qyy" // kernel32.dll | rot18 [good]
+    $kernel32_dll_reverse_rot13 = "yyq.23yraerx" // kernel32.dll | reverse | rot13 [good]
   condition:
     any of them
 }
@@ -207,7 +209,7 @@ rule cerebro_encoding {
     reference = "https://stairwell.com/news/hunting-with-weak-signals/"
     reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
     cerebro_version = "0.1.0-dev"
-    cerebro_pipeline = "hex | nocase; hex(style=space) | nocase; hex(style=xesc) | nocase; hex(style=0x) | nocase; hex(style=0xs) | nocase; reverse | hex | nocase; decimal; decimal(sep=comma); decimal(sep=commaspace); octal; octal(style=space); binary; and 7 more"
+    cerebro_pipeline = "hex | nocase; hex(style=space) | nocase; hex(style=xesc) | nocase; hex(style=0x) | nocase; hex(style=0xs) | nocase; reverse | hex | nocase; decimal; decimal(sep=comma); decimal(sep=commaspace); octal; octal(style=space); binary; and 9 more"
   strings:
     $VirtualAlloc_hex_nocase = "5669727475616c416c6c6f63" nocase // VirtualAlloc | hex | nocase [good]
     $VirtualAlloc_hex_space_nocase = "56 69 72 74 75 61 6c 41 6c 6c 6f 63" nocase // VirtualAlloc | hex(style=space) | nocase [good]
@@ -228,6 +230,8 @@ rule cerebro_encoding {
     $VirtualAlloc_uesc_nocase = "\\u0056\\u0069\\u0072\\u0074\\u0075\\u0061\\u006c\\u0041\\u006c\\u006c\\u006f\\u0063" nocase // VirtualAlloc | uesc | nocase [good]
     $VirtualAlloc_htmlent = "&#86;&#105;&#114;&#116;&#117;&#97;&#108;&#65;&#108;&#108;&#111;&#99;" // VirtualAlloc | htmlent [good]
     $VirtualAlloc_htmlent_hex_nocase = "&#x56;&#x69;&#x72;&#x74;&#x75;&#x61;&#x6c;&#x41;&#x6c;&#x6c;&#x6f;&#x63;" nocase // VirtualAlloc | htmlent(radix=hex) | nocase [good]
+    $VirtualAlloc_hex_xor = "5669727475616c416c6c6f63" xor(1-255) // VirtualAlloc | hex | xor [good]
+    $VirtualAlloc_hex_upper_xor = "5669727475616C416C6C6F63" xor(1-255) // VirtualAlloc | hex(case=upper) | xor [good]
     $kernel32_dll_hex_nocase = "6b65726e656c33322e646c6c" nocase // kernel32.dll | hex | nocase [good]
     $kernel32_dll_hex_space_nocase = "6b 65 72 6e 65 6c 33 32 2e 64 6c 6c" nocase // kernel32.dll | hex(style=space) | nocase [good]
     $kernel32_dll_hex_xesc_nocase = "\\x6b\\x65\\x72\\x6e\\x65\\x6c\\x33\\x32\\x2e\\x64\\x6c\\x6c" nocase // kernel32.dll | hex(style=xesc) | nocase [good]
@@ -247,6 +251,8 @@ rule cerebro_encoding {
     $kernel32_dll_uesc_nocase = "\\u006b\\u0065\\u0072\\u006e\\u0065\\u006c\\u0033\\u0032\\u002e\\u0064\\u006c\\u006c" nocase // kernel32.dll | uesc | nocase [good]
     $kernel32_dll_htmlent = "&#107;&#101;&#114;&#110;&#101;&#108;&#51;&#50;&#46;&#100;&#108;&#108;" // kernel32.dll | htmlent [good]
     $kernel32_dll_htmlent_hex_nocase = "&#x6b;&#x65;&#x72;&#x6e;&#x65;&#x6c;&#x33;&#x32;&#x2e;&#x64;&#x6c;&#x6c;" nocase // kernel32.dll | htmlent(radix=hex) | nocase [good]
+    $kernel32_dll_hex_xor = "6b65726e656c33322e646c6c" xor(1-255) // kernel32.dll | hex | xor [good]
+    $kernel32_dll_hex_upper_xor = "6B65726E656C33322E646C6C" xor(1-255) // kernel32.dll | hex(case=upper) | xor [good]
   condition:
     any of them
 }
@@ -258,8 +264,10 @@ rule cerebro_basen {
     reference = "https://www.rfc-editor.org/rfc/rfc4648#section-6"
     reference = "https://en.wikipedia.org/wiki/Ascii85"
     reference = "https://datatracker.ietf.org/doc/html/draft-msporny-base58-03"
+    reference = "https://www.rfc-editor.org/rfc/rfc4648#section-4"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
     cerebro_version = "0.1.0-dev"
-    cerebro_pipeline = "base32; ascii85; base58"
+    cerebro_pipeline = "base32; ascii85; base58; base64x | xor"
   strings:
     $VirtualAlloc_base32_o0 = "KZUXE5DVMFWEC3DMN5R" // VirtualAlloc | base32 [good]
     $VirtualAlloc_base32_o1 = "LGS4TUOVQWYQLMNRXW" // VirtualAlloc | base32 [good]
@@ -271,6 +279,9 @@ rule cerebro_basen {
     $VirtualAlloc_ascii85_o2 = "EccG4CdDlR" // VirtualAlloc | ascii85 [good]
     $VirtualAlloc_ascii85_o3 = "Bl\\<<@;J5G" // VirtualAlloc | ascii85 [good]
     $VirtualAlloc_base58 = "2daZhsrzREApVDF3x" // VirtualAlloc | base58 [good] (only at the start of the encoded data)
+    $VirtualAlloc_base64x_xor_o0 = "VmlydHVhbEFsbG9j" xor(1-255) // VirtualAlloc | base64x | xor [good]
+    $VirtualAlloc_base64x_xor_o1 = "ZpcnR1YWxBbGxvY" xor(1-255) // VirtualAlloc | base64x | xor [good]
+    $VirtualAlloc_base64x_xor_o2 = "WaXJ0dWFsQWxsb2" xor(1-255) // VirtualAlloc | base64x | xor [good]
     $kernel32_dll_base32_o0 = "NNSXE3TFNQZTELTENRW" // kernel32.dll | base32 [good]
     $kernel32_dll_base32_o1 = "VWK4TOMVWDGMROMRWG" // kernel32.dll | base32 [good]
     $kernel32_dll_base32_o2 = "WZLSNZSWYMZSFZSGY3" // kernel32.dll | base32 [good]
@@ -281,6 +292,9 @@ rule cerebro_basen {
     $kernel32_dll_ascii85_o2 = "Ec,H)1GURn" // kernel32.dll | ascii85 [good]
     $kernel32_dll_ascii85_o3 = "ATD[\"Cbmh!" // kernel32.dll | ascii85 [good]
     $kernel32_dll_base58 = "32YgjbLY8RFnnd923" // kernel32.dll | base58 [good] (only at the start of the encoded data)
+    $kernel32_dll_base64x_xor_o0 = "a2VybmVsMzIuZGxs" xor(1-255) // kernel32.dll | base64x | xor [good]
+    $kernel32_dll_base64x_xor_o1 = "tlcm5lbDMyLmRsb" xor(1-255) // kernel32.dll | base64x | xor [good]
+    $kernel32_dll_base64x_xor_o2 = "rZXJuZWwzMi5kbG" xor(1-255) // kernel32.dll | base64x | xor [good]
   condition:
     any of them
 }

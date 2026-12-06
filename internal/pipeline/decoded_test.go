@@ -2,6 +2,8 @@ package pipeline
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/hex"
 	"strings"
 	"testing"
 
@@ -379,5 +381,117 @@ func TestReviewFixes(t *testing.T) {
 	}
 	if _, err := Resolve("base64x | base36 | nocase"); err != nil {
 		t.Errorf("base36 rewrites its input: %v", err)
+	}
+}
+
+// The layered set is one encoding inside another. Each case here is built with the
+// standard library, not with Cerebro, and one pattern of the named pipeline must occur in it.
+func TestLayeredSet(t *testing.T) {
+	in := []byte("VirtualAllocEx")
+	var layered, def []string
+	for _, s := range sets.All() {
+		switch s.Name {
+		case "layered":
+			layered = s.Pipelines
+		case "default":
+			def = s.Pipelines
+		}
+	}
+	if len(layered) == 0 {
+		t.Fatal("no layered set")
+	}
+	inSet := func(list []string, text string) bool {
+		for _, p := range list {
+			if p == text {
+				return true
+			}
+		}
+		return false
+	}
+	mapb := func(b []byte, f func(byte) byte) []byte {
+		out := make([]byte, len(b))
+		for i, c := range b {
+			out[i] = f(c)
+		}
+		return out
+	}
+	rev := func(b []byte) []byte {
+		out := make([]byte, len(b))
+		for i, c := range b {
+			out[len(b)-1-i] = c
+		}
+		return out
+	}
+	wide := func(b []byte) []byte {
+		out := make([]byte, 2*len(b))
+		for i, c := range b {
+			out[2*i] = c
+		}
+		return out
+	}
+	xor := func(k byte) func(byte) byte { return func(b byte) byte { return b ^ k } }
+	b64 := func(b []byte) []byte { return []byte(base64.StdEncoding.EncodeToString(b)) }
+	around := func(pre string) []byte { return []byte(pre + string(in) + " and more") }
+	rot13 := func(b byte) byte {
+		switch {
+		case b >= 'a' && b <= 'z':
+			return 'a' + (b-'a'+13)%26
+		case b >= 'A' && b <= 'Z':
+			return 'A' + (b-'A'+13)%26
+		}
+		return b
+	}
+
+	total := 0
+	for _, text := range layered {
+		total += len(values(t, text, in))
+	}
+	if total > 2000 {
+		t.Errorf("layered set gives %d patterns per input, want at most 2000", total)
+	}
+
+	cases := []struct {
+		pipeline string
+		modifier string // the modifier YARA-X applies on top, "" for none
+		data     []byte // what the pattern's own bytes must occur in
+	}{
+		{"xorb(1-255) | base64", "base64", mapb(around("x"), xor(0x5a))},
+		{"utf16le | xorb(1-255) | base64", "base64", mapb(wide(around("xy")), xor(0xc3))},
+		{"add(1-255) | base64", "base64", mapb(around(""), func(b byte) byte { return b + 0x27 })},
+		{"xorb(1-255) | hex | nocase", "nocase", []byte(hex.EncodeToString(mapb(around("x"), xor(0x8f))))},
+		{"base64x | xor(1-255)", "xor", b64(around(""))},
+		{"base64x | xor(1-255)", "xor", b64(around("x"))},
+		{"base64x | xor(1-255)", "xor", b64(around("xy"))},
+		{"hex | xor(1-255)", "xor", []byte(hex.EncodeToString(around("x")))},
+		{"hex(case=upper) | xor(1-255)", "xor", bytes.ToUpper([]byte(hex.EncodeToString(around("x"))))},
+		{"reverse | rot13", "", mapb(rev(around("x")), rot13)},
+		{"reverse | base64x | reverse", "", rev(b64(rev(around("xy"))))},
+		{"base64x(alphabet=rot13) | reverse", "", rev(mapb(b64(around("x")), rot13))},
+	}
+	for _, c := range cases {
+		if !inSet(layered, c.pipeline) {
+			t.Errorf("%s is not in the layered set", c.pipeline)
+			continue
+		}
+		pl, err := Resolve(c.pipeline)
+		if err != nil {
+			t.Errorf("%s: %v", c.pipeline, err)
+			continue
+		}
+		if c.modifier != "" && !pl.has(c.modifier) {
+			t.Errorf("%s: no %s modifier", c.pipeline, c.modifier)
+		}
+		found := false
+		for _, v := range values(t, c.pipeline, in) {
+			found = found || bytes.Contains(c.data, v)
+		}
+		if !found {
+			t.Errorf("%s: no pattern occurs in the independently built data", c.pipeline)
+		}
+	}
+	for _, text := range []string{"base64x | xor(1-255)", "hex | xor(1-255)", "hex(case=upper) | xor(1-255)", "reverse | rot13"} {
+		if !inSet(def, text) {
+			t.Errorf("%s is not in the default set", text)
+		}
 	}
 }

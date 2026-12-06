@@ -34,6 +34,8 @@ var encodings = []string{
 	"decimal", "decimal(sep=comma)", "decimal(sep=commaspace)", "octal", "octal(style=space)", "binary", "binary(sep=none)",
 	"url | nocase", "percentu | nocase", "percentu(unit=pair) | nocase", "uesc | nocase", "htmlent", "htmlent(radix=hex) | nocase",
 	"base32", "ascii85", "base58", "reverse | base64", "base64x | reverse",
+	// Layered, at a pattern or three each: encoded text under any single-byte XOR key.
+	"base64x | xor(1-255)", "hex | xor(1-255)", "hex(case=upper) | xor(1-255)", "reverse | rot13",
 }
 
 // moreEncodings is what the encodings set adds to the short list above.
@@ -44,9 +46,20 @@ var moreEncodings = cat([]string{
 	"utf7", "utf16be | base64", "utf32le", "utf32be", "ebcdic", "ebcdic(cp=500)",
 	"bcd", "nibbles", "nibbles(order=lo)", "nibbles(base=97) | nocase", "nibbles(base=97,order=lo) | nocase",
 	"binary(bits=lsb)", "binary(sep=none,bits=lsb)", "nibswap | hex | nocase",
-	// Layered: one encoding inside another.
-	"base64x | base64", "hex | base64", "base64x | hex | nocase", "utf16le | base64x | base64",
-}, alphabets())
+}, encodedTwice, alphabets())
+
+// encodedTwice is one text encoding inside another.
+var encodedTwice = []string{"base64x | base64", "hex | base64", "base64x | hex | nocase", "utf16le | base64x | base64"}
+
+// layered is one scheme inside another, as loaders stack them: a byte-wise key under
+// base64 or hex, base64 or hex under a byte-wise key, reversal around an encoding, and RC4
+// under the keys that need no guessing with its output written as text.
+var layered = cat(encodedTwice, []string{
+	"xorb(1-255) | base64", "utf16le | xorb(1-255) | base64", "add(1-255) | base64", "xorb(1-255) | hex | nocase",
+	"base64x | xor(1-255)", "hex | xor(1-255)", "hex(case=upper) | xor(1-255)", "hex | reverse | nocase",
+	"reverse | rot13", "reverse | base64x | reverse", "base64x(alphabet=rot13) | reverse",
+	"rc4(keys=all) | base64", "rc4(keys=all) | hex | nocase",
+})
 
 // alphabets lists base64 under every named alphabet: as the YARA-X modifier where it
 // accepts the alphabet (one pattern), written out per alignment where it does not.
@@ -214,6 +227,8 @@ var all = []Set{
 	{"substitute", "Letter-substitution ciphers.", substitute},
 	{"encodings", "Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings.", cat(encodings, moreEncodings)},
 	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
+	{"layered", "One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. " +
+		"About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers.", layered},
 	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 1,700 patterns per input. A known multi-byte key goes in -t as xorkey(key).", decoded},
 	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. " +
 		"Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). " +
