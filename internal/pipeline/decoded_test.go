@@ -390,8 +390,9 @@ func TestReviewFixes(t *testing.T) {
 			t.Errorf("%s = %q, want %q", step, got, want)
 		}
 	}
-	// The standard alphabet backwards and with its cases swapped (Python: b64encode, then str.translate).
-	for step, want := range map[string]string{"base64x(mode=whole,alphabet=reversed)": "qZaNi4qek76Tk5Cc", "base64x(mode=whole,alphabet=swapcase)": "vMLYDhvHBefSBg9J"} {
+	// The standard alphabet backwards, with its cases swapped, and with the digits between the cases (Python: b64encode, then str.translate).
+	for step, want := range map[string]string{"base64x(mode=whole,alphabet=reversed)": "qZaNi4qek76Tk5Cc", "base64x(mode=whole,alphabet=swapcase)": "vMLYDhvHBefSBg9J",
+		"base64x(mode=whole,alphabet=digitmid)": "Vcbo3HV71EFi1Gz9", "base64x(mode=whole,alphabet=digitmidswap)": "vCBO3hv71efI1gZ9"} {
 		if got := string(values(t, step, []byte("VirtualAlloc"))[0]); got != want {
 			t.Errorf("%s = %q, want %q", step, got, want)
 		}
