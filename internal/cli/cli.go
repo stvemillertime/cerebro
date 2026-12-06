@@ -11,8 +11,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stvemillertime/cerebro/internal/arch"
@@ -589,35 +591,56 @@ func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validat
 		res.Diagnostics = append(res.Diagnostics, diag.New(sev, "validate/skipped", "%v", err))
 		return validate.Report{Status: "skipped", Reason: err.Error()}
 	}
-	vr := validate.Report{Status: "ok", Engine: eng.Version, Compiled: true}
+	// Compiling is nearly all of the time, and each file is its own compilation: the files
+	// are validated side by side, a few at a time (a large one takes half a gigabyte to
+	// compile), and reported in order.
+	outcomes := make([]validate.Outcome, len(res.Files))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, max(1, min(runtime.GOMAXPROCS(0), 4)))
 	for i, f := range res.Files {
-		ds, err := eng.CheckSource(files[i].Yar)
-		if err != nil {
-			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", err))
-			return validate.Report{Status: "failed", Engine: eng.Version, Reason: err.Error()}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			var targets []validate.Target
+			plain := true // every condition is `any of them`, as the self-test needs it
+			for _, r := range f.Rules {
+				for _, p := range r.Patterns {
+					targets = append(targets, validate.Target{Rule: p.Rule, ID: p.ID, Pattern: p.IR, Samples: p.Samples})
+				}
+				plain = plain && r.Condition == "any of them"
+			}
+			anySrc := ""
+			if !plain {
+				anySrc = render.Yara(f.Rules, render.Options{NoComments: true, AnyCondition: true})
+			}
+			outcomes[i] = eng.CheckAndSelfTest(files[i].Yar, anySrc, targets)
+		}()
+	}
+	wg.Wait()
+	vr := validate.Report{Status: "ok", Engine: eng.Version, Compiled: true}
+	for i, o := range outcomes {
+		if o.Err != nil {
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", o.Err))
+			return validate.Report{Status: "failed", Engine: eng.Version, Reason: o.Err.Error()}
 		}
-		locate(ds, files[i].Yar)
-		res.Diagnostics = append(res.Diagnostics, ds...)
-		for _, d := range ds {
+		locate(o.Diagnostics, files[i].Yar)
+		res.Diagnostics = append(res.Diagnostics, o.Diagnostics...)
+		for _, d := range o.Diagnostics {
 			if d.Severity == diag.Error {
 				vr.Status, vr.Compiled = "failed", false
 			}
 		}
 		if !vr.Compiled {
-			continue // still compile the remaining files, so every error is reported
+			continue // the remaining files are still compiled, so every error is reported
 		}
-		var targets []validate.Target
-		for _, r := range f.Rules {
-			for _, p := range r.Patterns {
-				targets = append(targets, validate.Target{Rule: p.Rule, ID: p.ID, Pattern: p.IR, Samples: p.Samples})
-			}
-		}
-		st, err := eng.SelfTest(render.Yara(f.Rules, render.Options{NoComments: true, AnyCondition: true}), targets)
-		if err != nil {
-			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", err))
-			vr.Status, vr.Reason = "failed", err.Error()
+		if o.SelfTestErr != nil {
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", o.SelfTestErr))
+			vr.Status, vr.Reason = "failed", o.SelfTestErr.Error()
 			return vr
 		}
+		st := o.SelfTest
 		if vr.SelfTest == nil {
 			vr.SelfTest = &validate.SelfTest{}
 		}

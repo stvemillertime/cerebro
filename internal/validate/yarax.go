@@ -7,6 +7,7 @@ package validate
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -15,6 +16,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/stvemillertime/cerebro/internal/diag"
 )
@@ -33,7 +36,30 @@ type Engine struct {
 
 var versionRe = regexp.MustCompile(`yara-x\S*\s+(\d[\w.\-]*)`)
 
+// probed remembers what a tool said its version was, so that a process that validates many
+// times asks each tool once. A file replaced since then is asked again.
+type probedKey struct {
+	path string
+	size int64
+	mod  time.Time
+}
+
+var (
+	probedMu sync.Mutex
+	probed   = map[probedKey]Engine{}
+)
+
 func probe(path string) (*Engine, error) {
+	var key probedKey
+	if fi, err := os.Stat(path); err == nil {
+		key = probedKey{path, fi.Size(), fi.ModTime()}
+		probedMu.Lock()
+		e, ok := probed[key]
+		probedMu.Unlock()
+		if ok {
+			return &e, nil
+		}
+	}
 	out, err := exec.Command(path, "--version").CombinedOutput()
 	if err != nil {
 		return nil, err
@@ -42,7 +68,13 @@ func probe(path string) (*Engine, error) {
 	if m == nil {
 		return nil, fmt.Errorf("%s is not YARA-X (its --version says %q)", path, strings.TrimSpace(string(out)))
 	}
-	return &Engine{Path: path, Version: "YARA-X " + m[1]}, nil
+	e := Engine{Path: path, Version: "YARA-X " + m[1]}
+	if key.path != "" {
+		probedMu.Lock()
+		probed[key] = e
+		probedMu.Unlock()
+	}
+	return &e, nil
 }
 
 // Find locates YARA-X: an explicit path, then $CEREBRO_YARA_X, then `yr` on PATH, then a
@@ -117,13 +149,14 @@ func (e *Engine) CheckSource(src string) ([]diag.Diagnostic, error) {
 }
 
 // scan runs the rules over every file in dir and returns, per file name, the set of
-// "rule\x00$pattern" pairs that matched.
-func (e *Engine) scan(rulesPath, dir string) (map[string]map[string]bool, error) {
-	cmd := exec.Command(e.Path, "scan", "-s", "-o", "ndjson", "--disable-console-logs", "--max-matches-per-pattern", "1", rulesPath, dir)
+// "rule\x00$pattern" pairs that matched, and what the compiler wrote about the rules: a
+// scan compiles them as a check does, and prints the same warnings.
+func (e *Engine) scan(ctx context.Context, rulesPath, dir string) (map[string]map[string]bool, string, error) {
+	cmd := exec.CommandContext(ctx, e.Path, "scan", "-s", "-o", "ndjson", "--disable-console-logs", "--max-matches-per-pattern", "1", rulesPath, dir)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("YARA-X scan failed: %v: %s", err, strings.TrimSpace(stderr.String()))
+		return nil, stderr.String(), fmt.Errorf("YARA-X scan failed: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	hits := map[string]map[string]bool{}
 	sc := bufio.NewScanner(&stdout)
@@ -151,5 +184,5 @@ func (e *Engine) scan(rulesPath, dir string) (map[string]map[string]bool, error)
 			}
 		}
 	}
-	return hits, sc.Err()
+	return hits, stderr.String(), sc.Err()
 }

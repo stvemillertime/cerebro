@@ -1,13 +1,17 @@
 package validate
 
 import (
+	"context"
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sync"
 
+	"github.com/stvemillertime/cerebro/internal/diag"
 	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
@@ -158,29 +162,17 @@ func forms(t Target, r *rand.Rand) []form {
 	return bases
 }
 
-// SelfTest writes one sample per pattern form and scans them all in one YARA-X run.
-// rulesSrc must be the rule set with every condition replaced by `any of them`.
-func (e *Engine) SelfTest(rulesSrc string, targets []Target) (*SelfTest, error) {
-	dir, err := os.MkdirTemp("", "cerebro-selftest-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-	rulesPath := filepath.Join(dir, "rules.yar")
-	if err := os.WriteFile(rulesPath, []byte(rulesSrc), 0o600); err != nil {
-		return nil, err
-	}
-	samples := filepath.Join(dir, "samples")
-	if err := os.Mkdir(samples, 0o700); err != nil {
-		return nil, err
-	}
-	type planted struct {
-		t    Target
-		form string
-		data []byte
-	}
-	plantedBy := map[string]planted{}
-	n := 0
+// planted is one sample and the pattern that must match it.
+type planted struct {
+	t    Target
+	form string
+	data []byte
+}
+
+// plant builds one sample per pattern form. The bytes depend only on the rule and pattern
+// names, so a run can be repeated.
+func plant(targets []Target) []planted {
+	var out []planted
 	for _, t := range targets {
 		if t.Pattern.Has(ir.Private) {
 			continue // private patterns are never reported, so they can't be checked this way
@@ -200,26 +192,69 @@ func (e *Engine) SelfTest(rulesSrc string, targets []Target) (*SelfTest, error) 
 				data = pad(3)
 			}
 			data = append(append(data, f.bytes...), pad(1+r.Intn(5))...)
-			name := fmt.Sprintf("%07d.bin", n)
-			n++
-			if err := os.WriteFile(filepath.Join(samples, name), data, 0o600); err != nil {
-				return nil, err
-			}
-			plantedBy[name] = planted{t, f.label, data}
+			out = append(out, planted{t, f.label, data})
 		}
 	}
-	st := &SelfTest{Samples: n, Failed: []Miss{}}
-	if n == 0 {
-		return st, nil
+	return out
+}
+
+func sampleName(i int) string { return fmt.Sprintf("%07d.bin", i) }
+
+// workers is how many goroutines write or remove the samples: a large rule set plants a
+// hundred thousand of them, and one file at a time that is seconds of waiting on the kernel.
+func workers(n int) int {
+	return max(1, min(runtime.GOMAXPROCS(0), 8, n/256))
+}
+
+// each calls f(i) for i in [0, n) from several goroutines and returns the first error.
+func each(n int, f func(i int) error) error {
+	w := workers(n)
+	errs := make([]error, w)
+	var wg sync.WaitGroup
+	for k := 0; k < w; k++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := k; i < n; i += w {
+				if err := f(i); err != nil {
+					errs[k] = err
+					return
+				}
+			}
+		}()
 	}
-	hits, err := e.scan(rulesPath, samples)
-	if err != nil {
-		return nil, err
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
 	}
-	for i := 0; i < n; i++ {
-		name := fmt.Sprintf("%07d.bin", i)
-		pl := plantedBy[name]
-		if hits[name][pl.t.Rule+"\x00"+pl.t.ID] {
+	return nil
+}
+
+func writeSamples(dir string, ps []planted) error {
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return err
+	}
+	return each(len(ps), func(i int) error {
+		return os.WriteFile(filepath.Join(dir, sampleName(i)), ps[i].data, 0o600)
+	})
+}
+
+// cleanup removes the working directory and the n samples in it.
+func cleanup(dir string, n int) {
+	each(n, func(i int) error {
+		os.Remove(filepath.Join(dir, "samples", sampleName(i)))
+		return nil
+	})
+	os.RemoveAll(dir)
+}
+
+// judge compares what the scan matched with what was planted.
+func judge(ps []planted, hits map[string]map[string]bool) *SelfTest {
+	st := &SelfTest{Samples: len(ps), Failed: []Miss{}}
+	for i, pl := range ps {
+		if hits[sampleName(i)][pl.t.Rule+"\x00"+pl.t.ID] {
 			st.Passed++
 			continue
 		}
@@ -229,5 +264,121 @@ func (e *Engine) SelfTest(rulesSrc string, targets []Target) (*SelfTest, error) 
 		}
 		st.Failed = append(st.Failed, Miss{pl.t.Rule, pl.t.ID, pl.form, hex.EncodeToString(d)})
 	}
-	return st, nil
+	return st
+}
+
+// SelfTest writes one sample per pattern form and scans them all in one YARA-X run.
+// rulesSrc must be the rule set with every condition replaced by `any of them`.
+func (e *Engine) SelfTest(rulesSrc string, targets []Target) (*SelfTest, error) {
+	ps := plant(targets)
+	if len(ps) == 0 {
+		return judge(ps, nil), nil
+	}
+	dir, err := os.MkdirTemp("", "cerebro-selftest-")
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup(dir, len(ps))
+	rulesPath := filepath.Join(dir, "rules.yar")
+	if err := os.WriteFile(rulesPath, []byte(rulesSrc), 0o600); err != nil {
+		return nil, err
+	}
+	return e.selfTest(context.Background(), rulesPath, filepath.Join(dir, "samples"), ps)
+}
+
+func (e *Engine) selfTest(ctx context.Context, rulesPath, samples string, ps []planted) (*SelfTest, error) {
+	if err := writeSamples(samples, ps); err != nil {
+		return nil, err
+	}
+	hits, _, err := e.scan(ctx, rulesPath, samples)
+	if err != nil {
+		return nil, err
+	}
+	return judge(ps, hits), nil
+}
+
+// Outcome is what compiling one rules file and scanning its planted samples gave.
+type Outcome struct {
+	Diagnostics []diag.Diagnostic // the compiler's errors and warnings
+	Err         error             // the compiler could not be run
+	SelfTest    *SelfTest         // nil when the rules did not compile
+	SelfTestErr error             // the rules compiled and the scan could not be run
+}
+
+func failed(ds []diag.Diagnostic) bool {
+	for _, d := range ds {
+		if d.Severity == diag.Error {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckAndSelfTest does what CheckSource(src) and then, if src compiled, SelfTest(anySrc,
+// targets) do, in less time: compiling is most of the work of either, and here it is done
+// once, or twice side by side.
+//
+// anySrc is src with every condition replaced by `any of them`. Pass "" when the conditions
+// of src are that already: the scan of the planted samples then runs on src itself and its
+// compiler output is the check.
+func (e *Engine) CheckAndSelfTest(src, anySrc string, targets []Target) Outcome {
+	dir, err := os.MkdirTemp("", "cerebro-")
+	if err != nil {
+		return Outcome{Err: err}
+	}
+	ps := plant(targets)
+	defer cleanup(dir, len(ps))
+	rules, samples := filepath.Join(dir, "rules.yar"), filepath.Join(dir, "samples")
+	if err := os.WriteFile(rules, []byte(src), 0o600); err != nil {
+		return Outcome{Err: err}
+	}
+	check := func() Outcome {
+		ds, err := e.Check(rules)
+		return Outcome{Diagnostics: ds, Err: err}
+	}
+	if len(ps) == 0 {
+		o := check()
+		if o.Err == nil && !failed(o.Diagnostics) {
+			o.SelfTest = judge(ps, nil)
+		}
+		return o
+	}
+	if anySrc == "" {
+		err := writeSamples(samples, ps)
+		if err == nil {
+			var hits map[string]map[string]bool
+			var said string
+			if hits, said, err = e.scan(context.Background(), rules, samples); err == nil {
+				return Outcome{Diagnostics: parse(said), SelfTest: judge(ps, hits)}
+			}
+		}
+		// The scan did not run. If that is because the rules do not compile, the check says so
+		// in the form the caller expects; if not, the scan's own failure is the result.
+		o := check()
+		if o.Err == nil && !failed(o.Diagnostics) {
+			o.SelfTestErr = err
+		}
+		return o
+	}
+	anyRules := filepath.Join(dir, "any.yar")
+	var st *SelfTest
+	var stErr error
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if stErr = os.WriteFile(anyRules, []byte(anySrc), 0o600); stErr == nil {
+			st, stErr = e.selfTest(ctx, anyRules, samples, ps)
+		}
+	}()
+	o := check()
+	if o.Err != nil || failed(o.Diagnostics) {
+		cancel() // the samples are not wanted: stop the scan
+		<-done
+		return o
+	}
+	<-done
+	o.SelfTest, o.SelfTestErr = st, stErr
+	return o
 }

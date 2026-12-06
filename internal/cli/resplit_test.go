@@ -24,9 +24,10 @@ func TestRefusedFileIsDividedAgain(t *testing.T) {
 	}
 	dir := t.TempDir()
 	fake := filepath.Join(dir, "yr")
-	script := "#!/bin/sh\n" +
-		"if [ \"$1\" = check ] && [ \"$(grep -c '^    \\$' \"$2\")\" -gt 2 ]; then\n" +
-		"  printf 'error[E049]: too many atoms\\n --> %s:3:6\\n  |\\n3 | rule x {\\n  |      ^ the patterns in this rule raise the total number of atoms above 16777215\\n' \"$2\"\n" +
+	script := "#!/bin/sh\n" + // the rules are the argument that ends in .yar, to check and to scan alike
+		"for a in \"$@\"; do case \"$a\" in *.yar) rules=\"$a\" ;; esac; done\n" +
+		"if [ -n \"$rules\" ] && [ \"$(grep -c '^    \\$' \"$rules\")\" -gt 2 ]; then\n" +
+		"  printf 'error[E049]: too many atoms\\n --> %s:3:6\\n  |\\n3 | rule x {\\n  |      ^ the patterns in this rule raise the total number of atoms above 16777215\\n' \"$rules\" >&2\n" +
 		"  exit 1\nfi\n" +
 		"exec '" + real + "' \"$@\"\n"
 	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
