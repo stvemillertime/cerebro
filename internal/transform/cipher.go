@@ -71,7 +71,7 @@ func init() {
 		sub(&Transform{ID: "rot18", Label: "ROT18 (ROT13 + ROT5)", Desc: "Letters rotated 13 places and digits 5.",
 			Refs:     []string{"https://en.wikipedia.org/wiki/ROT13#Variants"},
 			Examples: []Example{{"rot18", "kernel32.dll", "xreary87.qyy"}},
-			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(mapBytes(shiftLetters(in, 13), rot5)) }}),
+			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(mapBytes(shiftLetters(in, 13, "both"), rot5)) }}),
 		sub(&Transform{ID: "affine", Label: "affine cipher", NamedIdents: true, Refs: []string{"https://en.wikipedia.org/wiki/Affine_cipher"},
 			Desc: "Each letter x (a=0 … z=25) becomes a·x + b mod 26, case kept. a must share no factor with 26: 1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23 or 25. " +
 				"a=1 is the Caesar shift and a=25, b=25 is Atbash. A range of b gives one pattern for each.",
@@ -104,7 +104,7 @@ func init() {
 					if p.Str("advance") == "all" {
 						out := make([]byte, len(in))
 						for i := range in {
-							out[i] = shiftLetters(in[i:i+1], int(key[(i+ph)%len(key)]-'a'))[0]
+							out[i] = shiftLetters(in[i:i+1], int(key[(i+ph)%len(key)]-'a'), "both")[0]
 						}
 						return out
 					}

@@ -15,16 +15,22 @@ const halfRange = "Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by t
 
 var keyRange = ParamSpec{Name: "k", Type: "range", Desc: "Starting key or range of keys, 0-255", Required: true, Bounded: true, Min: 0, Max: 255}
 
-// rolling builds a transform whose key changes with the position of the byte.
-func rolling(id, label, desc string, ex Example, f func(b byte, k, i int) byte) *Transform {
-	return &Transform{ID: id, Family: "decoded", Kind: Bytes, Label: label, Desc: desc, CaseSensitive: true, Refs: []string{refFloss},
-		Params: []ParamSpec{keyRange}, Examples: []Example{ex},
+var stepParam = ParamSpec{Name: "step", Type: "int", Desc: "How far the key moves from one byte to the next, 1-255", Default: 1, Bounded: true, Min: 1, Max: 255, Named: true}
+
+const stepNote = " step=n moves the key by n for each byte in place of 1; the same holds for it."
+
+// rolling builds a transform whose key changes with the position of the byte: f gets the
+// key and how far it has moved, which is the position times the step.
+func rolling(id, label, desc string, exs []Example, f func(b byte, k, i int) byte) *Transform {
+	return &Transform{ID: id, Family: "decoded", Kind: Bytes, Label: label, Desc: desc + stepNote, CaseSensitive: true, Refs: []string{refFloss, refKeyStep},
+		Params: []ParamSpec{keyRange, stepParam}, Examples: exs,
 		Apply: func(in []byte, p Params) ([]Variant, error) {
 			var out []Variant
+			step := p.Int("step")
 			for _, k := range p.Expand("k") {
 				b := make([]byte, len(in))
 				for i, c := range in {
-					b[i] = f(c, k.V, i)
+					b[i] = f(c, k.V, i*step)
 				}
 				out = append(out, Variant{Bytes: b, Name: k.Name})
 			}
@@ -84,13 +90,13 @@ func init() {
 			Example{"bitrev", "\x01k", "\x80\xd6"}, bits.Reverse8),
 
 		rolling("xorinc", "XOR with a rising key", "Byte i XORed with k+i (mod 256): the key goes up by one for each byte. A string further into the buffer just has a different k, so the full range matches at any offset. "+halfRange,
-			Example{"xorinc(1)", "AAAA", "@CBE"}, func(b byte, k, i int) byte { return b ^ byte(k+i) }),
+			[]Example{{"xorinc(1)", "AAAA", "@CBE"}, {"xorinc(k=1,step=3)", "AAAA", "@EFK"}}, func(b byte, k, i int) byte { return b ^ byte(k+i) }),
 		rolling("xordec", "XOR with a falling key", "Byte i XORed with k-i (mod 256): the key goes down by one for each byte. The full range matches at any offset. "+halfRange,
-			Example{"xordec(4)", "AAAA", "EBC@"}, func(b byte, k, i int) byte { return b ^ byte(k-i) }),
+			[]Example{{"xordec(4)", "AAAA", "EBC@"}, {"xordec(k=9,step=3)", "AAAA", "HGBA"}}, func(b byte, k, i int) byte { return b ^ byte(k-i) }),
 		rolling("addinc", "add a rising key", "k+i added to byte i (mod 256). The full range matches at any offset. "+halfRange,
-			Example{"addinc(0)", "AAAA", "ABCD"}, func(b byte, k, i int) byte { return b + byte(k+i) }),
+			[]Example{{"addinc(0)", "AAAA", "ABCD"}, {"addinc(k=0,step=2)", "AAAA", "ACEG"}}, func(b byte, k, i int) byte { return b + byte(k+i) }),
 		rolling("subinc", "subtract a rising key", "k+i subtracted from byte i (mod 256); with the full range this also covers adding a falling key. Matches at any offset. "+halfRange,
-			Example{"subinc(0)", "DDDD", "DCBA"}, func(b byte, k, i int) byte { return b - byte(k+i) }),
+			[]Example{{"subinc(0)", "DDDD", "DCBA"}, {"subinc(k=0,step=2)", "HHHH", "HFDB"}}, func(b byte, k, i int) byte { return b - byte(k+i) }),
 
 		&Transform{ID: "xorprev", Family: "decoded", Kind: Bytes, Label: "XOR with the previous plain byte", MinLen: 2, CaseSensitive: true, Refs: []string{refFloss},
 			Desc:     "Each byte XORed with the plain byte before it (or after it: the bytes are the same). The first byte depends on a seed or on the neighbouring data, so it is left out; the rest needs no key and matches at any offset.",

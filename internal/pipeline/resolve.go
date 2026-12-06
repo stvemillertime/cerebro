@@ -170,7 +170,7 @@ func resolveStep(spec StepSpec) (Step, error) {
 			continue
 		}
 		explicit = append(explicit, p.Name+"="+fmtParam(v))
-		if _, text := v.(string); t.NamedIdents && !text {
+		if _, text := v.(string); (t.NamedIdents || p.Named) && !text {
 			st.Ident += "_" + p.Name
 		}
 		switch x := v.(type) {

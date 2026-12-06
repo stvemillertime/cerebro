@@ -73,6 +73,7 @@ type ParamSpec struct {
 	Required bool     `json:"required,omitempty"`
 	Default  any      `json:"default,omitempty"`
 	Bounded  bool     `json:"-"`
+	Named    bool     `json:"-"` // the identifier fragment carries the parameter's name (step3), to keep it apart from the value before it
 	Min      int      `json:"min,omitempty"`
 	Max      int      `json:"max,omitempty"`
 	Values   []string `json:"values,omitempty"`

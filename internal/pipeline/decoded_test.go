@@ -290,8 +290,8 @@ func TestDecodedSetCoversEveryKey(t *testing.T) {
 			}
 		}
 	}
-	if len(pats) == 0 || len(pats) > 2000 {
-		t.Errorf("decoded set gives %d patterns per input, want 1-2000", len(pats))
+	if len(pats) == 0 || len(pats) > 4000 { // before patterns that match the same bytes are merged
+		t.Errorf("decoded set gives %d patterns per input, want 1-4000", len(pats))
 	}
 	covered := func(target []byte) bool {
 		for _, p := range pats {
@@ -318,17 +318,33 @@ func TestDecodedSetCoversEveryKey(t *testing.T) {
 	for k := 0; k < 256; k++ {
 		k := byte(k)
 		chain := byte(k)
+		sum, run, run2, seed := k, k, k, [3]byte{k, k, k}
 		for name, target := range map[string][]byte{
-			"xorinc":       enc(func(b byte, i int) byte { return b ^ (k + byte(i)) }),
-			"xordec":       enc(func(b byte, i int) byte { return b ^ (k - byte(i)) }),
-			"addinc":       enc(func(b byte, i int) byte { return b + k + byte(i) }),
-			"adddec":       enc(func(b byte, i int) byte { return b + k - byte(i) }),
-			"subinc":       enc(func(b byte, i int) byte { return b - k - byte(i) }),
-			"add then xor": enc(func(b byte, i int) byte { return (b + k) ^ 0x37 }),
-			"xor then add": enc(func(b byte, i int) byte { return (b ^ k) + 3 }),
-			"xor then sub": enc(func(b byte, i int) byte { return (b ^ k) - 4 }),
-			"xor by index": enc(func(b byte, i int) byte { return b ^ byte(i) ^ k }),
-			"xorchain":     enc(func(b byte, i int) byte { chain ^= b; return chain }),
+			"xorinc":                  enc(func(b byte, i int) byte { return b ^ (k + byte(i)) }),
+			"xordec":                  enc(func(b byte, i int) byte { return b ^ (k - byte(i)) }),
+			"addinc":                  enc(func(b byte, i int) byte { return b + k + byte(i) }),
+			"adddec":                  enc(func(b byte, i int) byte { return b + k - byte(i) }),
+			"subinc":                  enc(func(b byte, i int) byte { return b - k - byte(i) }),
+			"add then xor":            enc(func(b byte, i int) byte { return (b + k) ^ 0x37 }),
+			"xor then add":            enc(func(b byte, i int) byte { return (b ^ k) + 3 }),
+			"xor then sub":            enc(func(b byte, i int) byte { return (b ^ k) - 4 }),
+			"xor by index":            enc(func(b byte, i int) byte { return b ^ byte(i) ^ k }),
+			"xorchain":                enc(func(b byte, i int) byte { chain ^= b; return chain }),
+			"two-byte key":            enc(func(b byte, i int) byte { return b ^ [2]byte{0x5a, k}[i%2] }),
+			"two-byte key, odd start": enc(func(b byte, i int) byte { return b ^ [2]byte{k, 0x5a}[i%2] }),
+			"xor skipping zero and key": enc(func(b byte, i int) byte {
+				if b == k {
+					return b
+				}
+				return b ^ k
+			}),
+			"xor with summed plaintext":    enc(func(b byte, i int) byte { sum += b; return b ^ (sum - b) }),
+			"seed xor, plus encoded":       enc(func(b byte, i int) byte { c := b ^ seed[0]; seed[0] += c; return c }),
+			"seed add, plus encoded":       enc(func(b byte, i int) byte { c := b + seed[1]; seed[1] += c; return c }),
+			"seed sub, plus encoded":       enc(func(b byte, i int) byte { c := b - seed[2]; seed[2] += c; return c }),
+			"running sum":                  enc(func(b byte, i int) byte { run += b; return run }),
+			"running sum then xor":         enc(func(b byte, i int) byte { run2 += b; return run2 ^ 0x37 }),
+			"add key and index, xor index": enc(func(b byte, i int) byte { return (b + k + byte(i)) ^ byte(i) }),
 		} {
 			if k == 0 && (name == "add then xor" || name == "xor then add" || name == "xor then sub") {
 				continue // plain xor or plain add: other sets

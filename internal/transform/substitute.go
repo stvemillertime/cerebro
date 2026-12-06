@@ -1,23 +1,27 @@
 package transform
 
-func shiftLetters(in []byte, k int) []byte {
+// shiftLetters rotates letters k places: all of them, or only one case.
+func shiftLetters(in []byte, k int, which string) []byte {
 	return mapBytes(in, func(b byte) byte {
 		switch {
-		case b >= 'a' && b <= 'z':
+		case b >= 'a' && b <= 'z' && which != "upper":
 			return 'a' + byte((int(b-'a')+k)%26)
-		case b >= 'A' && b <= 'Z':
+		case b >= 'A' && b <= 'Z' && which != "lower":
 			return 'A' + byte((int(b-'A')+k)%26)
 		}
 		return b
 	})
 }
 
+var lettersParam = enum("case", "Which letters are rotated. lower or upper leaves the other case as it is, as a decoder that tests for one range of letters does", "both", "both", "lower", "upper")
+
 func init() {
 	sub := func(t *Transform) *Transform { t.Family, t.Kind = "substitute", Bytes; return t }
 	register(
-		sub(&Transform{ID: "rot13", Label: "ROT13", Desc: "Letters rotated 13 places; everything else unchanged.",
-			Examples: []Example{{"rot13", "kernel32.dll", "xreary32.qyy"}},
-			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(shiftLetters(in, 13)) }}),
+		sub(&Transform{ID: "rot13", Label: "ROT13", ValueRefs: map[string]string{"lower": refMachete}, Desc: "Letters rotated 13 places; everything else unchanged. case=lower or case=upper rotates one case only (Machete names the files it steals with ROT13 of the lowercase letters).",
+			Params:   []ParamSpec{lettersParam},
+			Examples: []Example{{"rot13", "kernel32.dll", "xreary32.qyy"}, {"rot13", "Kernel32.DLL", "Xreary32.QYY"}, {"rot13(case=lower)", "Kernel32.DLL", "Kreary32.DLL"}, {"rot13(case=upper)", "Kernel32.DLL", "Xernel32.QYY"}},
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return one(shiftLetters(in, 13, p.Str("case"))) }}),
 		sub(&Transform{ID: "rot47", Label: "ROT47", Desc: "Printable ASCII (! to ~) rotated 47 places.",
 			Examples: []Example{{"rot47", "kernel32.dll", "<6C?6=ba]5=="}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {
@@ -52,13 +56,13 @@ func init() {
 					return b
 				}))
 			}}),
-		sub(&Transform{ID: "caesar", Label: "Caesar shift", Desc: "Letters rotated n places, case kept. A range gives one pattern per shift.",
-			Params:   []ParamSpec{{Name: "n", Type: "range", Desc: "Shift or range of shifts, 1-25", Required: true, Bounded: true, Min: 1, Max: 25}},
-			Examples: []Example{{"caesar(3)", "kernel32.dll", "nhuqho32.goo"}},
+		sub(&Transform{ID: "caesar", Label: "Caesar shift", ValueRefs: map[string]string{"lower": refMachete}, Desc: "Letters rotated n places, case kept. A range gives one pattern per shift. case=lower or case=upper rotates one case only.",
+			Params:   []ParamSpec{{Name: "n", Type: "range", Desc: "Shift or range of shifts, 1-25", Required: true, Bounded: true, Min: 1, Max: 25}, lettersParam},
+			Examples: []Example{{"caesar(3)", "kernel32.dll", "nhuqho32.goo"}, {"caesar(n=3,case=lower)", "Kernel32.DLL", "Khuqho32.DLL"}, {"caesar(n=3,case=upper)", "Kernel32.DLL", "Nernel32.GOO"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
 				var out []Variant
 				for _, k := range p.Expand("n") {
-					out = append(out, Variant{Bytes: shiftLetters(in, k.V), Name: k.Name})
+					out = append(out, Variant{Bytes: shiftLetters(in, k.V, p.Str("case")), Name: k.Name})
 				}
 				return out, nil
 			}}),

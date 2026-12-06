@@ -213,6 +213,8 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		`xorb(1-3)|wide,xorb(1-3)|base64,xorb(250-255)|hex|nocase,xorinc(0)|wide|xor,xorchain|base64(urlsafe),` +
 		`base64x(alphabet=binhex,mode=whole),base64x(alphabet=uu),z85(mode=whole),base85(mode=whole),base45(mode=whole),base91(mode=whole),base32(mode=whole,alphabet=zbase32),` +
 		`uuencode(mode=whole),xxencode,xxencode(mode=whole),qp,utf7(mode=std),nibbles(base=65),nibbles(base=240),ebcdic|hex,wide|base64(alphabet=bcrypt),base64(alphabet=xx)|wide,` +
+		`xorinc(k=1-3,step=3)|xor,subinc(k=0,step=17),rot13(case=lower),caesar(1-3,case=upper),xorskip(1-255,skip=zero)|hex|nocase,xoralt(5),seedadd(1,op=sub)|base64,subprev|hex,addchain|add(1-3),addxorinc(0x27),` +
+		`deflatefixed(bit=3),utf16le|deflatefixed,utf16le|lenprefix(form=u32le),lenprefix(form=bstr)|base64,` +
 		`aes(pad=all,keys=default),aes(offset=0-15,bits=128),des(offset=0-7,pad=all),des3(keys=seq,mode=cbc,pad=all),blowfish(key=hex:00ff,pad=nul),tea(mode=cbc,endian=big,pad=zero),xtea(keys=ascii,pad=pkcs7),` +
 		`rc4(key=Secret,offset=0-9),rc4(keys=common,drop=768),chacha20(counter=1,offset=3-5),salsa20(counter=2),xxtea(length=true,endian=big),aes|base64,rc4(keys=seq)|xor,des(pad=pkcs7)|hex|nocase`
 	code, out, _ := run(stdin, "gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0", "--hex", "00ff10203040", "--hex", "0000000041424344")
@@ -325,9 +327,12 @@ func TestNamedAlphabets(t *testing.T) {
 	if strings.Contains(out, "CyberChef") {
 		t.Error("a rule cites alphabets it does not use")
 	}
-	// The decoded set fits the default budget for one input, and is refused, not cut short, under a smaller one.
-	if code, _, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--validate", "none", "--format", "json"); code != ExitOK {
-		t.Errorf("decoded over the default budget: exit %d", code)
+	// The decoded set is larger than the default budget for one input: it is refused, not cut short, and runs under a raised one.
+	if code, out, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--validate", "none", "--format", "json"); code != ExitInvalid || !strings.Contains(out, "budget/exceeded") {
+		t.Errorf("decoded within the default budget? exit %d", code)
+	}
+	if code, _, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--max-patterns", "3000", "--validate", "none", "--format", "json"); code != ExitOK {
+		t.Errorf("decoded over a budget of 3000: exit %d", code)
 	}
 	if code, out, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--max-patterns", "100", "--validate", "none", "--format", "json"); code != ExitInvalid || !strings.Contains(out, "budget/exceeded") {
 		t.Errorf("decoded within a budget of 100? exit %d", code)

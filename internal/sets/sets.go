@@ -95,6 +95,36 @@ var decoded = []string{
 	"xorprev", "xorchain | xor(0-255)",
 	"xor(1-255)", // plain single-byte XOR, which no pipeline above may match (it would match the plain string too)
 	"neg | xor(0-255)", "bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
+	// XOR that leaves zero and the key alone: plain text gives a pattern only for the keys
+	// that occur in it, wide text one for every key.
+	"xorskip(1-255)", "utf16le | xorskip(1-255)",
+	// Every two-byte repeating key, at an even or an odd position, plain and wide.
+	"xoralt(1-255) | xor(0-255)", "utf16le | xoralt(1-255) | xor(0-255)",
+	// Keys that add up what they decode or what they read.
+	"xorsum(0-127) | xor(0-255)", "seedadd(0-255)", "seedadd(0-255,op=add)", "seedadd(0-255,op=sub)",
+	// Delta encoding and its inverse; the seed of a running sum is a constant added to every
+	// byte, and adding 128 is XOR 0x80, so half the seeds under the xor modifier cover them all.
+	"subprev", "utf16le | subprev", "addchain | xor(0-255)", "addchain | add(1-127) | xor(0-255)",
+	"addxorinc(0-127) | xor(0-255)",
+}
+
+// compressed is a string as literals inside compressed data, for the formats that do not
+// copy literals as they are. Wide text is left out: every second byte of it is zero, so
+// all but the first wide string of a file is written as copies of earlier data.
+var compressed = []string{"deflatefixed"}
+
+// layout is every length-prefixed form.
+func layout() []string {
+	t, _ := transform.Get("lenprefix")
+	var out []string
+	for _, form := range t.Params[0].Values {
+		if form == t.Params[0].Default {
+			out = append(out, "lenprefix")
+		} else {
+			out = append(out, "lenprefix(form="+form+")")
+		}
+	}
+	return out
 }
 
 // crypto is every cipher under the default keys and the common ones. Block ciphers in ECB
@@ -236,7 +266,11 @@ var all = []Set{
 	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
 	{"layered", "One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. " +
 		"About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers.", layered},
-	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 500 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. A known multi-byte key goes in -t as xorkey(key).", decoded},
+	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, and add-and-XOR by position. " +
+		"About 2,400 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key).", decoded},
+	{"compress", "Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. " +
+		"LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input.", compressed},
+	{"layout", "Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes.", layout()},
 	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. " +
 		"Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). " +
 		"A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. " +

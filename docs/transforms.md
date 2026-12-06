@@ -20,7 +20,9 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `encodings` | 75 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
 | `ciphers` | 21 | Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet). |
 | `layered` | 17 | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers. |
-| `decoded` | 13 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 500 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. A known multi-byte key goes in -t as xorkey(key). |
+| `decoded` | 26 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, and add-and-XOR by position. About 2,400 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key). |
+| `compress` | 1 | Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input. |
+| `layout` | 9 | Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes. |
 | `crypto` | 24 | Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. About 450 to 650 patterns per input, so three inputs fit the default --max-patterns. Your own keys go in --keys-file or -t 'aes(key=…)'. |
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 298 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
@@ -38,10 +40,12 @@ Stack-string mutations exist once per architecture, as `stack_ARCH`: `x86`, `x64
 - **basen**: [`base64x`](#base64x) [`base32`](#base32) [`ascii85`](#ascii85) [`z85`](#z85) [`base85`](#base85) [`base58`](#base58) [`base62`](#base62) [`base36`](#base36) [`base45`](#base45) [`base91`](#base91) [`uuencode`](#uuencode) [`xxencode`](#xxencode)
 - **substitute**: [`rot5`](#rot5) [`rot18`](#rot18) [`affine`](#affine) [`vigenere`](#vigenere) [`subst`](#subst) [`kbshift`](#kbshift) [`rot13`](#rot13) [`rot47`](#rot47) [`atbash`](#atbash) [`fallchill`](#fallchill) [`caesar`](#caesar)
 - **rearrange**: [`railfence`](#railfence) [`utf32be`](#utf32be) [`reverse`](#reverse) [`flipflop`](#flipflop) [`swap4`](#swap4) [`swap8`](#swap8) [`halves`](#halves) [`utf16be`](#utf16be) [`utf16le`](#utf16le) [`utf16swap`](#utf16swap) [`utf32le`](#utf32le)
+- **compress**: [`deflatefixed`](#deflatefixed)
 - **crypto**: [`rc4`](#rc4) [`chacha20`](#chacha20) [`salsa20`](#salsa20) [`aes`](#aes) [`des`](#des) [`des3`](#des3) [`blowfish`](#blowfish) [`tea`](#tea) [`xtea`](#xtea) [`xxtea`](#xxtea)
-- **decoded**: [`xorinc`](#xorinc) [`xordec`](#xordec) [`addinc`](#addinc) [`subinc`](#subinc) [`xorprev`](#xorprev) [`xorchain`](#xorchain) [`xorkey`](#xorkey)
+- **decoded**: [`xorinc`](#xorinc) [`xordec`](#xordec) [`addinc`](#addinc) [`subinc`](#subinc) [`xorprev`](#xorprev) [`xorchain`](#xorchain) [`xorkey`](#xorkey) [`xorskip`](#xorskip) [`xoralt`](#xoralt) [`xorsum`](#xorsum) [`seedadd`](#seedadd) [`subprev`](#subprev) [`addchain`](#addchain) [`addxorinc`](#addxorinc)
 - **encoding**: [`hex`](#hex) [`xesc`](#xesc) [`decimal`](#decimal) [`octal`](#octal) [`binary`](#binary) [`bytearray`](#bytearray) [`url`](#url) [`percentu`](#percentu) [`htmlent`](#htmlent) [`uesc`](#uesc) [`qp`](#qp) [`utf7`](#utf7) [`ebcdic`](#ebcdic) [`bcd`](#bcd) [`nibbles`](#nibbles)
 - **script**: [`fromcharcode`](#fromcharcode) [`vbachr`](#vbachr) [`pschar`](#pschar) [`split`](#split) [`caret`](#caret) [`backtick`](#backtick)
+- **layout**: [`lenprefix`](#lenprefix)
 - **modifier**: [`ascii`](#ascii) [`wide`](#wide) [`nocase`](#nocase) [`fullword`](#fullword) [`private`](#private) [`xor`](#xor) [`base64`](#base64) [`base64wide`](#base64wide)
 - **stack_x86**: [`stack_x86`](#stack_x86)
 - **stack_x64**: [`stack_x64`](#stack_x64)
@@ -607,15 +611,26 @@ References:
 
 ### rot13
 
-`rot13` — ROT13
+`rot13(case?)` — ROT13
 
-Letters rotated 13 places; everything else unchanged.
+Letters rotated 13 places; everything else unchanged. case=lower or case=upper rotates one case only (Machete names the files it steals with ROT13 of the lowercase letters).
 
 - Kind: `bytes` · Align: `any`
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `case` | enum | `both` | Which letters are rotated. lower or upper leaves the other case as it is, as a decoder that tests for one range of letters does One of: `both`, `lower`, `upper`. |
 
 Examples:
 
 - `rot13`: `"kernel32.dll"` → `"xreary32.qyy"`
+- `rot13`: `"Kernel32.DLL"` → `"Xreary32.QYY"`
+- `rot13(case=lower)`: `"Kernel32.DLL"` → `"Kreary32.DLL"`
+- `rot13(case=upper)`: `"Kernel32.DLL"` → `"Xernel32.QYY"`
+
+References:
+
+- <https://www.welivesecurity.com/wp-content/uploads/2019/08/ESET_Machete.pdf>
 
 ### rot47
 
@@ -662,19 +677,26 @@ References:
 
 ### caesar
 
-`caesar(n)` — Caesar shift
+`caesar(n,case?)` — Caesar shift
 
-Letters rotated n places, case kept. A range gives one pattern per shift.
+Letters rotated n places, case kept. A range gives one pattern per shift. case=lower or case=upper rotates one case only.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `n` | range | required | Shift or range of shifts, 1-25 |
+| `case` | enum | `both` | Which letters are rotated. lower or upper leaves the other case as it is, as a decoder that tests for one range of letters does One of: `both`, `lower`, `upper`. |
 
 Examples:
 
 - `caesar(3)`: `"kernel32.dll"` → `"nhuqho32.goo"`
+- `caesar(n=3,case=lower)`: `"Kernel32.DLL"` → `"Khuqho32.DLL"`
+- `caesar(n=3,case=upper)`: `"Kernel32.DLL"` → `"Nernel32.GOO"`
+
+References:
+
+- <https://www.welivesecurity.com/wp-content/uploads/2019/08/ESET_Machete.pdf>
 
 ## Family: rearrange
 
@@ -843,6 +865,30 @@ Each byte followed by three 00 bytes, as a pipeline step: a string held as an ar
 Examples:
 
 - `utf32le`: `"Hi"` → `"H\x00\x00\x00i\x00\x00\x00"`
+
+## Family: compress
+
+### deflatefixed
+
+`deflatefixed(bit?)` — DEFLATE literals, fixed Huffman codes
+
+The string as literal codes of a DEFLATE block with fixed Huffman codes (zlib, gzip, zip, PNG): 8 bits for a byte below 144, 9 bits above, packed into bytes. A literal can start at any bit of a byte, so there is one pattern for each of the 8 bit positions, each holding only the bytes the string fully determines. Compressors that copy literals unchanged (LZ4, Snappy, LZO, stored DEFLATE blocks) need no pattern: the plain string matches inside their output.
+
+- Kind: `bytes` · Align: `any` · Needs at least 3 bytes of input
+- Limit: Matches only in a block with fixed Huffman codes, which is what a compressor writes for short data; longer data usually gets codes built for it, and those give no fixed pattern. A compressor writes a string as literals only where it found nothing to copy: the pattern is lost when three or more bytes of the string occurred earlier in the data, as they have for all but the first of a group of similar strings, and for most UTF-16 text, where every second byte is zero.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `bit` | range | `0-7` | Bit of a byte the first code starts at, 0-7, or a range (one pattern each) |
+
+Examples:
+
+- `deflatefixed(bit=3)`: `"kernel32.dll"` → `"N-\xcaK\xcd16\xd2K\xc9\xc9"`
+- `deflatefixed(bit=3)`: `"caf\xe9 \xff!"` → `"NL{\xa9\xf0_"`
+
+References:
+
+- <https://www.rfc-editor.org/rfc/rfc1951>
 
 ## Family: crypto
 
@@ -1107,83 +1153,95 @@ References:
 
 ### xorinc
 
-`xorinc(k)` — XOR with a rising key
+`xorinc(k,step?)` — XOR with a rising key
 
-Byte i XORed with k+i (mod 256): the key goes up by one for each byte. A string further into the buffer just has a different k, so the full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns.
+Byte i XORed with k+i (mod 256): the key goes up by one for each byte. A string further into the buffer just has a different k, so the full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
+| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
 
 Examples:
 
 - `xorinc(1)`: `"AAAA"` → `"@CBE"`
+- `xorinc(k=1,step=3)`: `"AAAA"` → `"@EFK"`
 
 References:
 
 - <https://github.com/mandiant/flare-floss>
+- <https://intezer.com/blog/unraveling-malware-encryption-secrets>
 
 ### xordec
 
-`xordec(k)` — XOR with a falling key
+`xordec(k,step?)` — XOR with a falling key
 
-Byte i XORed with k-i (mod 256): the key goes down by one for each byte. The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns.
+Byte i XORed with k-i (mod 256): the key goes down by one for each byte. The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
+| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
 
 Examples:
 
 - `xordec(4)`: `"AAAA"` → `"EBC@"`
+- `xordec(k=9,step=3)`: `"AAAA"` → `"HGBA"`
 
 References:
 
 - <https://github.com/mandiant/flare-floss>
+- <https://intezer.com/blog/unraveling-malware-encryption-secrets>
 
 ### addinc
 
-`addinc(k)` — add a rising key
+`addinc(k,step?)` — add a rising key
 
-k+i added to byte i (mod 256). The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns.
+k+i added to byte i (mod 256). The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
+| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
 
 Examples:
 
 - `addinc(0)`: `"AAAA"` → `"ABCD"`
+- `addinc(k=0,step=2)`: `"AAAA"` → `"ACEG"`
 
 References:
 
 - <https://github.com/mandiant/flare-floss>
+- <https://intezer.com/blog/unraveling-malware-encryption-secrets>
 
 ### subinc
 
-`subinc(k)` — subtract a rising key
+`subinc(k,step?)` — subtract a rising key
 
-k+i subtracted from byte i (mod 256); with the full range this also covers adding a falling key. Matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns.
+k+i subtracted from byte i (mod 256); with the full range this also covers adding a falling key. Matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
+| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
 
 Examples:
 
 - `subinc(0)`: `"DDDD"` → `"DCBA"`
+- `subinc(k=0,step=2)`: `"HHHH"` → `"HFDB"`
 
 References:
 
 - <https://github.com/mandiant/flare-floss>
+- <https://intezer.com/blog/unraveling-malware-encryption-secrets>
 
 ### xorprev
 
@@ -1238,6 +1296,150 @@ Examples:
 References:
 
 - <https://github.com/mandiant/flare-floss>
+
+### xorskip
+
+`xorskip(k,skip?)` — XOR that skips zero and the key
+
+Every byte XORed with k, except a zero byte and a byte equal to k, which stay as they are: the loop that keeps the terminator of a string and never writes a new one. skip=zero leaves only zero bytes alone. A key for which nothing in the input is skipped is plain XOR, which the xor modifier covers in one pattern, so it gets none here: text with no zero byte gives one pattern for each distinct byte in it. After utf16le every key gives one, with the zero half of each character kept.
+
+- Kind: `bytes` · Align: `any`
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `k` | range | required | Key or range of keys, 1-255 |
+| `skip` | enum | `both` | Which bytes are left alone: zero bytes and bytes equal to the key, or zero bytes only One of: `both`, `zero`. |
+
+Examples:
+
+- `xorskip(0x41)`: `"AB\x00C"` → `"A\x03\x00\x02"`
+- `xorskip(k=0x41,skip=zero)`: `"AB\x00C"` → `"\x00\x03\x00\x02"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+- <https://pabdj.github.io/posts/malwarefunctionality_dataencoding/data-encoding>
+
+### xoralt
+
+`xoralt(d)` — every second byte XORed
+
+The bytes at odd positions XORed with d, the others unchanged. On its own that is the two-byte key 00, d. Followed by the modifier xor(0-255) it is every two-byte repeating key: the key k0, k1 is this step with d = k0 XOR k1, XORed with k0, and a string that starts on the second byte of the key is the same with k1. So xoralt(1-255) | xor(0-255) covers all 65,280 two-byte keys at any offset in 255 patterns.
+
+- Kind: `bytes` · Align: `any`
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `d` | range | required | XOR of the two key bytes, or a range, 1-255 |
+
+Examples:
+
+- `xoralt(1)`: `"AAAA"` → `"A@A@"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+- <https://hiddenillusion.github.io/2014/03/12/bruteforcing-xor-with-yara>
+
+### xorsum
+
+`xorsum(k)` — XOR with a key that adds up the plain bytes
+
+Byte i XORed with k plus the sum of the plain bytes before it (mod 256): the decoder adds each byte it has decoded to its key. Whatever comes before the string only changes k, so the full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns.
+
+- Kind: `bytes` · Align: `any`
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `k` | range | required | Starting key or range of keys, 0-255 |
+
+Examples:
+
+- `xorsum(1)`: `"ABC"` → `"@\x00\xc7"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+
+### seedadd
+
+`seedadd(k,op?)` — key that adds up the encoded bytes
+
+Each byte combined with a seed s (XOR by default; op=add or op=sub adds or subtracts it), after which the encoded byte is added to s: the decoder feeds every byte it reads back into its key. The cited Poison Ivy loop is of this kind with a four-byte key; this is the one-byte form. Whatever comes before the string only changes the seed it starts with, so the full range matches at any offset. Keys k and k+128 do not share a pattern here, so the range cannot be halved.
+
+- Kind: `bytes` · Align: `any`
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `k` | range | required | Starting key or range of keys, 0-255 |
+| `op` | enum | `xor` | How the seed is applied to a byte One of: `xor`, `add`, `sub`. |
+
+Examples:
+
+- `seedadd(1)`: `"ABC"` → `"@\x03\a"`
+- `seedadd(k=1,op=add)`: `"ABC"` → `"B\x85\v"`
+- `seedadd(k=1,op=sub)`: `"ABC"` → `"@\x01\x01"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+- <https://www.nccgroup.com/research/poison-ivy-string-decryption/>
+
+### subprev
+
+`subprev` — difference from the previous plain byte
+
+Each byte minus the plain byte before it (mod 256): delta encoding, undone by a running sum. The first byte depends on a seed or on the neighbouring data, so it is left out; the rest needs no key and matches at any offset. After utf16le it is the byte-wise delta of wide text.
+
+- Kind: `bytes` · Align: `any` · Needs at least 2 bytes of input
+
+Examples:
+
+- `subprev`: `"ABCA"` → `"\x01\x01\xfe"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+- <https://en.wikipedia.org/wiki/Delta_encoding>
+
+### addchain
+
+`addchain` — running sum
+
+Each byte replaced by the sum of the plain bytes up to and including it (mod 256), here from a seed of zero: undone by subtracting the encoded byte before. Any other seed, and inside a longer buffer the sum of what comes before the string, is the same value added to every byte: follow with add(1-255) to match under any seed and at any offset, or with add(1-127) | xor(0-255), which covers the same in half the patterns.
+
+- Kind: `bytes` · Align: `any`
+
+Examples:
+
+- `addchain`: `"\x01\x02\x03A"` → `"\x01\x03\x06G"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+- <https://en.wikipedia.org/wiki/Delta_encoding>
+
+### addxorinc
+
+`addxorinc(k)` — add key and position, XOR position
+
+Byte i has k and i added to it (mod 256) and is then XORed with i: how the BS2005 and Ketrican backdoors of the Ke3chang group encode what they send, with a constant that differs from sample to sample (0x27, 0x7c; a sample that subtracts 0x10 is the key 0xf0). Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns.
+
+- Kind: `bytes` · Align: `start`
+- Limit: Matches only when the string starts where the decoding loop starts counting: the position goes into every byte twice, by addition and by XOR, and no single key makes up for a different starting position.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `k` | range | required | Starting key or range of keys, 0-255 |
+
+Examples:
+
+- `addxorinc(1)`: `"AAAA"` → `"BBFF"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+- <https://www.welivesecurity.com/wp-content/uploads/2019/07/ESET_Okrum_and_Ketrican.pdf>
 
 ## Family: encoding
 
@@ -1631,6 +1833,41 @@ Examples:
 
 - `backtick`: `"iex"` → `` "i`e`x" ``
 - `backtick`: `"net"` → `` "n`et" ``
+
+## Family: layout
+
+### lenprefix
+
+`lenprefix(form?)` — length-prefixed string
+
+The string with its length in front, as a format stores it. pascal: one length byte. u16le, u16be, u32le, u32be: the byte count as a 2- or 4-byte integer. varint: the byte count in base 128 (Protocol Buffers, .NET BinaryWriter); for fewer than 128 bytes it is the pascal form. bstr: a COM BSTR, the byte count as 4 bytes, the string as UTF-16LE, and 00 00. dotnetus: a string of the #US heap of .NET metadata, the compressed length 2n+1, UTF-16LE, and the final flag byte. javautf8: a CONSTANT_Utf8 entry of a Java class file, 01, the length as 2 bytes big-endian, and the bytes. The integer forms count the bytes they are given: put utf16le first for a byte count of wide text.
+
+- Kind: `bytes` · Align: `start` · Needs at least 1 bytes of input
+- Limit: Matches only when the input is the whole stored string: the length in front is the length of the input, so a longer string that contains it has another length and does not match. The pattern does not check what follows, so text that merely starts with the input matches when the right length byte happens to stand before it.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `form` | enum | `pascal` | How the length is written One of: `pascal`, `u16le`, `u16be`, `u32le`, `u32be`, `varint`, `bstr`, `dotnetus`, `javautf8`. |
+
+Examples:
+
+- `lenprefix`: `"Hi!"` → `"\x03Hi!"`
+- `lenprefix(form=u16le)`: `"Hi!"` → `"\x03\x00Hi!"`
+- `lenprefix(form=u16be)`: `"Hi!"` → `"\x00\x03Hi!"`
+- `lenprefix(form=u32le)`: `"Hi!"` → `"\x03\x00\x00\x00Hi!"`
+- `lenprefix(form=u32be)`: `"Hi!"` → `"\x00\x00\x00\x03Hi!"`
+- `lenprefix(form=varint)`: `"Hi!"` → `"\x03Hi!"`
+- `lenprefix(form=bstr)`: `"Hi!"` → `"\x06\x00\x00\x00H\x00i\x00!\x00\x00\x00"`
+- `lenprefix(form=dotnetus)`: `"Hi!"` → `"\aH\x00i\x00!\x00\x00"`
+- `lenprefix(form=javautf8)`: `"Hi!"` → `"\x01\x00\x03Hi!"`
+
+References:
+
+- <https://en.wikipedia.org/wiki/String_(computer_science)#Length-prefixed>
+- <https://protobuf.dev/programming-guides/encoding/>
+- <https://learn.microsoft.com/en-us/previous-versions/windows/desktop/automat/bstr>
+- <https://www.ecma-international.org/wp-content/uploads/ECMA-335_6th_edition_june_2012.pdf>
+- <https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-4.html#jvms-4.4.7>
 
 ## Family: modifier
 
