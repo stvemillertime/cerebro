@@ -314,7 +314,7 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 			for _, e := range encs {
 				tokens := make([]ir.HexToken, len(e.v))
 				for i := range e.v {
-					tokens[i] = LooseToken(e.v[i], e.mask[i], e.imm[i], widen)
+					tokens[i] = LooseToken(e.v[i], e.mask[i], e.imm[i], widen, a.ascii)
 				}
 				if len(encs) == 1 {
 					return [][]ir.HexToken{tokens}

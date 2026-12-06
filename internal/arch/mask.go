@@ -60,7 +60,15 @@ func ByteToken(v, mask byte) ir.HexToken {
 // more than two options (or any at all, with widen set) gives up its fixed bits and
 // becomes a wildcard. Nibbles that hold immediate bits (imm) are always kept exact: those
 // bits are the string. The result matches every byte the mask allows, and possibly more.
-func LooseToken(v, mask, imm byte, widen bool) ir.HexToken {
+//
+// A nibble with one free bit is two options, and YARA-X folds a choice between two bytes
+// into one masked byte only when one of them is 0x80 or more. A choice between two ASCII
+// bytes stays a choice, and a pattern that holds one can cost 16,384 atoms, the most
+// YARA-X takes from one pattern, where the masked byte costs 16 (testdata/yarax has the
+// measurements). With ascii set, such a nibble below 0x80 becomes a wildcard too. That is
+// not always a gain: elsewhere the fixed bits it gives up are what kept the atoms few
+// (MIPS, ARM64), so Emit asks for it only for a pattern it makes cheaper.
+func LooseToken(v, mask, imm byte, widen, ascii bool) ir.HexToken {
 	for _, nib := range []byte{0xf0, 0x0f} {
 		m := mask & nib
 		if m == 0 || m == nib || imm&nib != 0 {
@@ -79,6 +87,13 @@ func LooseToken(v, mask, imm byte, widen bool) ir.HexToken {
 	partial := func(nib byte) bool { return mask&nib != 0 && mask&nib != nib }
 	if partial(0xf0) && partial(0x0f) && imm == 0 {
 		mask &^= 0x0f // two options in each nibble would make four for the byte
+	}
+	if ascii && mask&0x80 != 0 && v&0x80 == 0 { // every byte the mask allows is ASCII
+		for _, nib := range []byte{0xf0, 0x0f} {
+			if partial(nib) && imm&nib == 0 {
+				mask &^= nib
+			}
+		}
 	}
 	return ByteToken(v, mask)
 }

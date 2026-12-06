@@ -209,8 +209,26 @@ func (a *Arch) Emit(in []byte, o Options) (*Result, error) {
 	if errors.Is(err, errTooWide) {
 		return nil, a.tooWide()
 	}
-	return r, err
+	if err != nil {
+		return r, err
+	}
+	// A pattern that costs YARA-X this many atoms is tried again without the choices
+	// between ASCII bytes, and the cheaper of the two is kept (see LooseToken). SPARC's
+	// stores through %sp or %fp are the case: 16,384 atoms a pattern, and about 100 without.
+	if n := atoms(r); n > costly {
+		b := *a
+		b.ascii = true
+		if r2, err := b.emit(in, o); err == nil && atoms(r2) < n {
+			r = r2
+		}
+	}
+	return r, nil
 }
+
+// costly is the atom count above which a pattern is worth a second try.
+const costly = 4096
+
+func atoms(r *Result) int { return ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}.Atoms() }
 
 func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 	if o.Base != "" && o.Base != "any" && !a.Bases {

@@ -33,6 +33,8 @@ type Arch struct {
 	Lead, Mid *Filler
 
 	gate gate
+
+	ascii bool // set on the copy Emit makes for a second try: see LooseToken
 }
 
 // Filler is a stretch of code the patterns skip: its length range, and real code of the
