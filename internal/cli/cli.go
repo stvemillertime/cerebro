@@ -204,7 +204,6 @@ type genFlags struct {
 
 func (e env) parseGen(args []string) (*genFlags, error) {
 	g := &genFlags{}
-	transform.SetFileKeys(nil) // the keys of an earlier run in this process
 	fl := flag.NewFlagSet("cerebro gen", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	fl.Var(&g.strs, "s", "")
@@ -298,7 +297,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		if err != nil {
 			return g, fmt.Errorf("--keys-file %s: %v", g.keysFile, err)
 		}
-		transform.SetFileKeys(keys)
+		g.o.FileKeys = keys
 	}
 	for _, t := range g.tags {
 		if gen.RuleName(t) != t {

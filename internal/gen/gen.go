@@ -50,10 +50,11 @@ type Options struct {
 	NoComments  bool
 	NoDedupe    bool
 	MinQuality  string
-	MaxPatterns int      // 0 = no budget
-	Archs       []string // keep only stack-string pipelines for these architectures; empty keeps all
-	ArchGate    bool     // gate each stack-string rule on a file header naming its architecture
-	MaxAtoms    int      // estimated YARA-X atoms per output file; 0 = one file whatever its size
+	MaxPatterns int             // 0 = no budget
+	Archs       []string        // keep only stack-string pipelines for these architectures; empty keeps all
+	ArchGate    bool            // gate each stack-string rule on a file header naming its architecture
+	MaxAtoms    int             // estimated YARA-X atoms per output file; 0 = one file whatever its size
+	FileKeys    []transform.Key // the keys of --keys-file, for the cipher steps that take a key set
 }
 
 // Source records an input/pipeline pair that produced a pattern.
@@ -201,7 +202,7 @@ func Generate(o Options) *Result {
 	var pls []*pipeline.Pipeline
 	seenPl := map[string]bool{}
 	for _, text := range o.Pipelines {
-		pl, err := pipeline.Resolve(text)
+		pl, err := pipeline.ResolveWithKeys(text, o.FileKeys)
 		if err != nil {
 			d := diag.New(diag.Error, "pipeline/invalid", "%v", err)
 			d.Pipeline = text

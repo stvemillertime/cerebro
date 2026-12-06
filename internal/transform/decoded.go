@@ -165,7 +165,7 @@ func xorkeyKeys(p Params) ([]Key, error) {
 	case !given && set == "":
 		return nil, fmt.Errorf("give a key (xorkey(s3cr3t), xorkey(key=hex:deadbeef)) or a key set (keys=families, keys=file)")
 	case !given:
-		return xorKeys(set)
+		return xorKeys(set, p.fileKeys())
 	}
 	key, err := ParseKey(p.Str("key"))
 	if err != nil {

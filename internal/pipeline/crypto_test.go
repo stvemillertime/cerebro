@@ -26,10 +26,13 @@ func unhex(t *testing.T, s string) []byte {
 	return b
 }
 
+// testFileKeys stands for the keys of --keys-file in the tests that have one.
+var testFileKeys []transform.Key
+
 // byVariant runs one pipeline and returns its patterns by variant name.
 func byVariant(t *testing.T, step string, in []byte) map[string][]byte {
 	t.Helper()
-	pl, err := Resolve(step)
+	pl, err := ResolveWithKeys(step, testFileKeys)
 	if err != nil {
 		t.Fatalf("%s: %v", step, err)
 	}
@@ -361,7 +364,7 @@ func TestCipherKeySets(t *testing.T) {
 }
 
 func TestKeysFile(t *testing.T) {
-	defer transform.SetFileKeys(nil)
+	defer func() { testFileKeys = nil }()
 	keys, err := transform.ReadKeys(strings.NewReader("# comment\n\nhunter2\r\nhex:00112233445566778899aabbccddeeff\nhex: de ad be ef\n" + strings.Repeat("x", 40) + "\n"))
 	if err != nil || len(keys) != 4 || string(keys[0].Bytes) != "hunter2" || keys[0].Tag != "f3" || len(keys[1].Bytes) != 16 || keys[2].Tag != "f5" {
 		t.Fatalf("ReadKeys: %v %+v", err, keys)
@@ -371,7 +374,7 @@ func TestKeysFile(t *testing.T) {
 			t.Errorf("ReadKeys(%q) gave no error", bad)
 		}
 	}
-	transform.SetFileKeys(keys)
+	testFileKeys = keys
 	in := []byte("0123456789abcdef")
 	// keys=file: only the file's keys that fit. AES takes the first three (hunter2 and deadbeef padded); the 40-byte key fits nothing fixed.
 	if m := byVariant(t, "aes(keys=file,pad=none)", in); len(m) != 3 || m["f3"] == nil || m["f4"] == nil || m["f5"] == nil {

@@ -131,12 +131,20 @@ type FamilyKey struct {
 	Only   string `json:"only"`   // the transform the key is for: rc4 or xorkey
 }
 
-// fileKeys are the keys read from --keys-file.
-var fileKeys []Key
+// fileKeysParam is where a step's parameters carry the keys read from --keys-file. No
+// parameter that can be written in a pipeline has this name.
+const fileKeysParam = "\x00keys-file"
 
-// SetFileKeys installs the keys of --keys-file (nil removes them). They are tried by every
-// cipher step that uses a key set, and alone by keys=file.
-func SetFileKeys(keys []Key) { fileKeys = keys }
+// SetFileKeys gives a step the keys of --keys-file. They are tried by every cipher step
+// that uses a key set, and alone by keys=file. The keys belong to the run that read them,
+// not to the process: two runs side by side each see their own.
+func (p Params) SetFileKeys(keys []Key) {
+	if len(keys) > 0 {
+		p[fileKeysParam] = keys
+	}
+}
+
+func (p Params) fileKeys() []Key { k, _ := p[fileKeysParam].([]Key); return k }
 
 // ReadKeys reads a keys file: one key per line, as text or as hex digits after hex:.
 // Blank lines and lines that start with # are skipped; spaces inside or at the end of a
@@ -238,7 +246,7 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 	case "all":
 		names = []string{"null", "ff", "seq", "ascii", "common"}
 	case "file":
-		if len(fileKeys) == 0 {
+		if len(p.fileKeys()) == 0 {
 			return nil, fmt.Errorf("keys=file needs a keys file: pass --keys-file FILE")
 		}
 	default:
@@ -295,7 +303,7 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 			}
 		}
 	}
-	for _, k := range fileKeys { // a key of the wrong length for this cipher is left out
+	for _, k := range p.fileKeys() { // a key of the wrong length for this cipher is left out
 		if b, ok := ks.fit(k.Bytes); ok {
 			add(k.Tag, b)
 		}
@@ -309,7 +317,7 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 // xorKeys lists the keys an xorkey step tries under a key set: the family keys for
 // families, and the keys of --keys-file under either set. A key of one byte, or of one
 // byte repeated, is left out: that is the xor modifier.
-func xorKeys(set string) ([]Key, error) {
+func xorKeys(set string, fileKeys []Key) ([]Key, error) {
 	var out []Key
 	seen := map[string]bool{}
 	add := func(tag string, b []byte) {

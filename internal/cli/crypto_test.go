@@ -12,6 +12,7 @@ import (
 )
 
 func TestCryptoListDescribe(t *testing.T) {
+	t.Parallel()
 	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY SETS") || !strings.Contains(out, "yellowsub   YELLOW SUBMARINE") || !strings.Contains(out, "seq0: 00 01 02") || !strings.Contains(out, "crypto") {
 		t.Errorf("list does not show the key sets, the common keys and the crypto set")
 	}
@@ -39,6 +40,7 @@ func TestCryptoListDescribe(t *testing.T) {
 }
 
 func TestKeysFileFlag(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	keys := filepath.Join(dir, "keys.txt")
 	os.WriteFile(keys, []byte("# keys seen in the samples\nhunter2\nhex:000102030405060708090a0b0c0d0e0f\n"), 0o644)
@@ -72,6 +74,7 @@ func TestKeysFileFlag(t *testing.T) {
 // Files encrypted by OpenSSL, scanned with YARA-X: the rules match where describe says
 // they do and nowhere else.
 func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	if _, err := exec.LookPath("openssl"); err != nil {
 		t.Skip("openssl is not installed")
@@ -154,6 +157,7 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 // Family data is listed apart from the generic alphabets and keys, with family and report,
 // and --keys-file feeds xorkey(keys=file).
 func TestFamilyListAndXorKeysFile(t *testing.T) {
+	t.Parallel()
 	_, out, _ := run("", "list")
 	generic, family, ok := strings.Cut(out, "FAMILY BASE64 ALPHABETS")
 	if !ok || strings.Contains(generic, "lowzero") || !strings.Contains(family, "lowzero    LOWZERO (TA413)") || !strings.Contains(family, "recordedfuture.com") {

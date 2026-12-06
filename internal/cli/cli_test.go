@@ -73,6 +73,7 @@ func fullTests(t *testing.T) bool {
 }
 
 func TestGenYarIsDeterministic(t *testing.T) {
+	t.Parallel()
 	args := []string{"gen", "-s", "VirtualAlloc", "-s", "kernel32.dll", "--date", "2026-01-01", "--validate", "none", "-q"}
 	c1, a, _ := run("", args...)
 	c2, b, _ := run("", args...)
@@ -85,6 +86,7 @@ func TestGenYarIsDeterministic(t *testing.T) {
 }
 
 func TestStdinAndJSON(t *testing.T) {
+	t.Parallel()
 	code, out, _ := run("# comment\n\nVirtualAlloc\n  kernel32.dll  \n", "gen", "-t", "reverse,flipflop|wide", "--format", "json", "--validate", "none", "--group", "combined", "--name", "x", "--condition", "2", "--pe", "--meta", "tlp=clear", "--tag", "methodology")
 	r := parse(t, out)
 	if code != 0 || r.ExitCode != 0 || len(r.Patterns) != 4 || len(r.Rules) != 1 || r.Rules[0].Condition != "uint16(0) == 0x5a4d and 2 of them" {
@@ -101,6 +103,7 @@ func TestStdinAndJSON(t *testing.T) {
 }
 
 func TestErrorsAreStructured(t *testing.T) {
+	t.Parallel()
 	for _, args := range [][]string{
 		{"gen", "--format", "json"},                                // no input
 		{"gen", "-s", "x", "--set", "nosuch", "--format", "json"},  // bad set
@@ -134,6 +137,7 @@ func TestErrorsAreStructured(t *testing.T) {
 }
 
 func TestListDescribeEstimate(t *testing.T) {
+	t.Parallel()
 	code, out, _ := run("", "list", "--json")
 	var l struct {
 		Transforms []struct {
@@ -152,7 +156,7 @@ func TestListDescribeEstimate(t *testing.T) {
 		n := 0
 		for _, p := range s.Pipelines {
 			if !full && s.Name == "tight" && !strings.Contains(p, "stack_x64(") {
-				continue // every key for every architecture takes a quarter of a minute; internal/pipeline resolves them all
+				continue // every key for every architecture takes seconds; internal/pipeline resolves them all
 			}
 			args = append(args, "-t", p)
 			n++
@@ -186,6 +190,7 @@ func TestListDescribeEstimate(t *testing.T) {
 }
 
 func TestListsAndFilesAndOutput(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	in := filepath.Join(dir, "in.txt")
 	os.WriteFile(in, []byte("CreatePipe\n#x\nPeekNamedPipe\n"), 0o600)
@@ -202,6 +207,7 @@ const fastMinPatterns, fastMinSamples = 6000, 11000
 
 // Everything the tool can generate must compile under YARA-X and match its own planted samples.
 func TestKitchenSinkAgainstYaraX(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	long := strings.Repeat("The quick brown fox jumps over the lazy dog 0123456789 ", 2)
 	stdin := "A\nab\nabc\nkernel32.dll\nna\xc3\xafve caf\xc3\xa9 \"q\\x\" `t\n" + long + "\nCreateRemoteThread\naaaaaaaa\n"
@@ -288,6 +294,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 }
 
 func TestCheckCommand(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	dir := t.TempDir()
 	good, bad := filepath.Join(dir, "good.yar"), filepath.Join(dir, "bad.yar")
@@ -308,6 +315,7 @@ func TestCheckCommand(t *testing.T) {
 
 // The self-test must be able to fail: a sample that its pattern can't match is reported.
 func TestSelfTestCatchesAMiss(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	eng, _ := validate.Find("")
 	src := "rule r { strings: $a = \"collAlautriV\" $b = \"something else\" condition: any of them }\n"
@@ -322,6 +330,7 @@ func TestSelfTestCatchesAMiss(t *testing.T) {
 
 // Golden files pin the exact rule text. Regenerate with UPDATE_GOLDEN=1 go test ./internal/cli/
 func TestGolden(t *testing.T) {
+	t.Parallel()
 	for name, args := range map[string][]string{
 		"default":  {"-s", "VirtualAlloc", "-s", "kernel32.dll"},
 		"combined": {"--list", "windows_pipe_functions", "-t", "flipflop,reverse|wide,fallchill,wide|base64,add(1-3)|xor", "--group", "combined", "--name", "Methodology_Mutation_Pipes", "--pe", "--max-filesize", "10MB", "--condition", "2", "--author", "Cerebro", "--tag", "methodology"},
@@ -352,6 +361,7 @@ func ruleNames(r report) string {
 
 // A named base64 alphabet is listed with its source, and a rule that uses one cites it.
 func TestNamedAlphabets(t *testing.T) {
+	t.Parallel()
 	_, out, _ := run("", "list")
 	_, js, _ := run("", "list", "--json")
 	for _, a := range transform.Base64Alphabets() {
@@ -381,6 +391,7 @@ func TestNamedAlphabets(t *testing.T) {
 }
 
 func TestArchFlags(t *testing.T) {
+	t.Parallel()
 	code, out, _ := run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "x64, arm64", "--format", "json", "--validate", "none")
 	r := parse(t, out)
 	if code != 0 || ruleNames(r) != "cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64" || len(r.Patterns) < 25 {
@@ -417,7 +428,7 @@ func TestArchFlags(t *testing.T) {
 	if json.Unmarshal([]byte(out), &est); code != 0 || est.Patterns < 1000 || est.Patterns > 1020 || !est.WithinBudget {
 		t.Errorf("estimate tight x64: %d\n%s", code, out)
 	}
-	if fullTests(t) { // the budget is checked after everything is generated, which takes a quarter of a minute
+	if fullTests(t) { // every pattern is counted before the budget is checked, which takes a second or two
 		if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {
 			t.Errorf("tight for every architecture should exceed the default budget, exit %d", code)
 		}
@@ -433,6 +444,7 @@ func TestArchFlags(t *testing.T) {
 // Rules for the strings the compiler fixtures build, gated by architecture, scanned over
 // the compiled objects: each architecture's rule finds its own objects and no other's.
 func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	eng, _ := validate.Find("")
 	dir := t.TempDir()

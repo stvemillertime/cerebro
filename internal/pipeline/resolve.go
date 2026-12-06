@@ -126,7 +126,7 @@ func fmtParam(v any) string {
 	return fmt.Sprint(v)
 }
 
-func resolveStep(spec StepSpec) (Step, error) {
+func resolveStep(spec StepSpec, fileKeys []transform.Key) (Step, error) {
 	t, ok := transform.Get(spec.ID)
 	if !ok {
 		return Step{}, fmt.Errorf("unknown transform %q (see `cerebro list`)", spec.ID)
@@ -189,6 +189,7 @@ func resolveStep(spec StepSpec) (Step, error) {
 	if len(explicit) > 0 {
 		st.Text += "(" + strings.Join(explicit, ",") + ")"
 	}
+	st.Params.SetFileKeys(fileKeys)
 	if t.Check != nil {
 		if err := t.Check(st.Params); err != nil {
 			return Step{}, fmt.Errorf("%s: %v", t.ID, err)
@@ -198,7 +199,10 @@ func resolveStep(spec StepSpec) (Step, error) {
 }
 
 // Resolve parses and validates a pipeline. An error means it can never produce a pattern.
-func Resolve(text string) (*Pipeline, error) {
+func Resolve(text string) (*Pipeline, error) { return ResolveWithKeys(text, nil) }
+
+// ResolveWithKeys is Resolve for a run that has the keys of --keys-file.
+func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
 	specs, err := Parse(text)
 	if err != nil {
 		return nil, err
@@ -208,7 +212,7 @@ func Resolve(text string) (*Pipeline, error) {
 	var mods []namedMod
 	var texts, idents []string
 	for _, spec := range specs {
-		st, err := resolveStep(spec)
+		st, err := resolveStep(spec, fileKeys)
 		if err != nil {
 			return nil, err
 		}

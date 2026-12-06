@@ -14,6 +14,7 @@ var splitArgs = []string{"gen", "-s", "kernel32.dll", "-s", "VirtualAlloc", "-s"
 	"--group", "combined", "--name", "big", "--max-atoms", "300", "--date", "2026-01-01", "-q"}
 
 func TestSplitOutput(t *testing.T) {
+	t.Parallel()
 	// To standard output there is nowhere to put several files: exit 2 and no rules.
 	code, out, errOut := run("", append(splitArgs, "--validate", "none")...)
 	if code != ExitInvalid || out != "" || !strings.Contains(errOut, "output/split") || !strings.Contains(errOut, "-o FILE") {
@@ -73,6 +74,7 @@ func TestSplitOutput(t *testing.T) {
 }
 
 func TestSplitFilesValidate(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	path := filepath.Join(t.TempDir(), "rules.yar")
 	code, _, errOut := run("", append(splitArgs[:len(splitArgs)-1], "--validate", "yara-x", "-o", path)...)
@@ -82,6 +84,7 @@ func TestSplitFilesValidate(t *testing.T) {
 }
 
 func TestReferenceIsCurrent(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "transforms.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -91,6 +94,8 @@ func TestReferenceIsCurrent(t *testing.T) {
 	}
 }
 
+// Not parallel: it sets the build's version, which every other test reads. The parallel
+// tests wait until the tests that are not have finished.
 func TestVersionShowsBuild(t *testing.T) {
 	v, c, d := gen.Version, gen.Commit, gen.Date
 	defer func() { gen.Version, gen.Commit, gen.Date = v, c, d }()
@@ -107,6 +112,7 @@ func TestVersionShowsBuild(t *testing.T) {
 }
 
 func TestJSONEverywhere(t *testing.T) {
+	t.Parallel()
 	// estimate takes --json like list and describe, and reports the atom estimate.
 	code, out, _ := run("", "estimate", "-s", "kernel32.dll", "-t", "xor,reverse", "--json")
 	var est struct{ Patterns, Atoms, Files int }
@@ -125,6 +131,7 @@ func TestJSONEverywhere(t *testing.T) {
 }
 
 func TestCheckJSON(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	dir := t.TempDir()
 	good, bad := filepath.Join(dir, "good.yar"), filepath.Join(dir, "bad.yar")

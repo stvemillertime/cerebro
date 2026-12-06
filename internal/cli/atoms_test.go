@@ -20,6 +20,7 @@ import (
 // minutes, so the test runs only when CEREBRO_ATOMS_TEST is set. Run it when YARA-X is
 // upgraded; testdata/yarax/README.md has the last results.
 func TestAtomsAgainstYaraX(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("CEREBRO_ATOMS_TEST") == "" {
 		t.Skip("slow; set CEREBRO_ATOMS_TEST=1 to run")
 	}

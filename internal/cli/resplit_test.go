@@ -14,6 +14,7 @@ import (
 // too many atoms, and passes everything else through. gen must halve the limit until the
 // files are accepted, and say that it did.
 func TestRefusedFileIsDividedAgain(t *testing.T) {
+	t.Parallel()
 	needEngine(t)
 	if runtime.GOOS == "windows" {
 		t.Skip("the stand-in is a shell script")

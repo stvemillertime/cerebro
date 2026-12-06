@@ -168,7 +168,7 @@ func TestFamilyExamples(t *testing.T) {
 
 // xorkey takes a key set in place of a key: the family keys, or the keys of --keys-file.
 func TestXorkeyKeySets(t *testing.T) {
-	defer transform.SetFileKeys(nil)
+	defer func() { testFileKeys = nil }()
 	in := []byte("kernel32.dll")
 	for _, bad := range []string{"xorkey", "xorkey(key=AB,keys=families)", "xorkey(keys=file)", "xorkey(keys=all)", "xorkey(keys=nope)"} {
 		if _, err := Resolve(bad); err == nil {
@@ -189,7 +189,7 @@ func TestXorkeyKeySets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	transform.SetFileKeys(keys)
+	testFileKeys = keys
 	// The single-byte keys AAAA and Z are the xor modifier's work and are left out.
 	m := byVariant(t, "xorkey(keys=file,phase=first)", in)
 	if len(m) != 2 || !bytes.Equal(m["f1"], values(t, "xorkey(key=s3cr3t,phase=first)", in)[0]) || !bytes.Equal(m["f2"], values(t, "xorkey(key=hex:0102,phase=first)", in)[0]) {
@@ -211,8 +211,7 @@ func TestXorkeyKeySets(t *testing.T) {
 	if !found {
 		t.Error("no xorkey(keys=file) pattern matches inside a longer buffer")
 	}
-	transform.SetFileKeys(keys[2:])
-	if _, err := Resolve("xorkey(keys=file)"); err == nil {
+	if _, err := ResolveWithKeys("xorkey(keys=file)", keys[2:]); err == nil {
 		t.Error("xorkey(keys=file) with only single-byte keys resolved, want an error")
 	}
 }
