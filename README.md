@@ -351,7 +351,7 @@ byte for byte. The Go packages are all under `internal/` and are not an API.
 ```sh
 go vet ./...
 go test ./...                                   # quick: with yr on PATH, compiles and self-tests every mutation once
-CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # full: every set, architecture and awkward input; takes minutes
+CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # full: every set, architecture and awkward input; about a minute
 ```
 
 Tests that need YARA-X or `openssl` are skipped when those are missing; set

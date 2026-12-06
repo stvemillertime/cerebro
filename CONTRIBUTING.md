@@ -35,7 +35,7 @@ go build -o cerebro ./cmd/cerebro
 gofmt -l cmd internal lists          # must print nothing
 go vet ./...
 go test ./...                                   # the quick run: seconds
-CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # the full run, before you open a pull request: minutes
+CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # the full run, before you open a pull request: about a minute
 ```
 
 The quick run compiles and self-tests every mutation once, over one input. The full run,
