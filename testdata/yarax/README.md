@@ -74,9 +74,15 @@ atom for each key. For the tight strings of `kernel32.dll`:
 | `--set stack` (all architectures) | 255 | under 131,000 | 239,222 |
 | `--set decoded` | 1,666 | 393,000 to 524,000 | 426,241 |
 
-SPARC stands out because a SPARC store has a wildcard byte or nibble in every four-byte
-window (`6a ?? (2b | 2f) (a? | b?)` is 256 × 2 × 32 atoms), so nearly every pattern costs
-the full 16,384, and one architecture's tight strings fill a compilation.
+SPARC stood out because a SPARC store had a wildcard byte or nibble in every four-byte
+window (`6a ?? (2b | 2f) (a? | b?)` is 256 × 2 × 32 atoms), so nearly every pattern cost
+the full 16,384, and one architecture's tight strings filled a compilation. The choice
+`(2b | 2f)` is the cause: YARA-X folds a choice between two bytes into one masked byte only
+when one of them is 0x80 or more, so `(9c | 9d)` costs nothing and a choice between two
+ASCII bytes costs the expansion. Cerebro no longer writes that row's patterns: a pattern
+over 4,096 atoms is built again with such nibbles as wildcards (`2?`) and the cheaper one
+is kept (`arch.Emit`). Its estimate for `--set tight --arch sparc` is now about 130,000
+atoms, and `--set all` for one input, estimated at 2.6 million, compiles as one file.
 
 YARA-X does not report the number. It is measured from the limit: a text pattern with the
 `xor` modifier is exactly 256 atoms (65,535 of them compile, 65,536 do not), so the largest

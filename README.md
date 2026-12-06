@@ -123,9 +123,9 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys | 434; about 430 to 620 for other lengths |
 | `families` | Opt-in family data, each entry checked against the public report it cites: base64 under the alphabets of Siesta, Seinup, ROADSWEEP/CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the `families` key set; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries; Lazarus SQCSVC traffic; API hashes with the constants of SUNBURST, the Amatera Stealer loader and six djb2 variants from OALabs HashDB | about 1,000 |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries | about 60; use `--condition N` |
-| `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 255 for all 27 architectures, 21 for x64 |
-| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 24,800 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. Raise `--max-patterns` (0 = no limit), narrow with `--arch`, and write with `-o`: the rules are divided over several files | about 30,000 for all 27 architectures |
+| `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 205 for all 27 architectures, 21 for x64 |
+| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 19,800 for all 27, so use `--arch` |
+| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. Raise `--max-patterns` (0 = no limit), narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 25,500 for all 27 architectures |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -139,7 +139,8 @@ Over it, Cerebro stops with exit code 2 and the estimate. It never truncates sil
 **Very large outputs are divided into files.** YARA-X finds patterns by searching for short
 literal pieces of them, called atoms, and one compilation holds at most 16,777,215 atoms
 across all its rules; past that it stops with "too many atoms". A masked stack-string
-pattern can be thousands of atoms, so `--set tight` for every architecture goes over.
+pattern can be thousands of atoms, so `--set tight` for every architecture and several
+inputs goes over.
 Cerebro estimates the atoms and, above `--max-atoms` per file (default 4,000,000), divides
 the output: `-o rules.yar` writes `rules_001.yar`, `rules_002.yar` and so on, and a single
 rule too big for one file becomes `name_001`, `name_002`. Each file is compiled and
@@ -272,6 +273,12 @@ mutation's limit, and rule comments repeat it per pattern.
   prefix, so an x64 pattern also matches what the x86 pattern matches and one stack string
   is usually reported by both rules. `--arch` keeps one of them; `--arch-gate` ties each
   rule to files of its own architecture.
+- **Five architectures share a twin's rule.** MIPS64 code is MIPS32 code as far as a stack
+  string goes, and the same holds for `mips64el`/`mipsel`, `ppc64`/`ppc`, `ppc64le`/`ppcle`
+  and `sparc64`/`sparc`: the patterns are identical and only the file header tells the two
+  apart. So without `--arch-gate` the 64-bit one has no rule of its own; the twin's rule
+  stands for both and says so in `cerebro_arch`. `--arch-gate` gives each its rule, and so
+  does naming it in `--arch`.
 - **Patterns that match the same bytes are merged.** Under the full `xor` modifier many
   keys of the `decoded` set give one pattern (a rising key from 0 and from 16 differ by a
   constant on a short string), and base64 alphabets that differ only in characters the
@@ -319,9 +326,11 @@ mutation's limit, and rule comments repeat it per pattern.
 - **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys, and plain
   single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`
   modifiers).
-- **SPARC tight strings are expensive.** Every four-byte window of a SPARC store holds a
-  wildcard, so YARA-X expands each pattern into about 16,000 atoms: `--set tight --arch
-  sparc` for one input fills a whole compilation and is written as several files.
+- **SPARC patterns leave the base register open.** A SPARC store through `%sp` or `%fp`
+  differs in one bit of an ASCII byte, and written as a choice, `(23 | 27)`, it makes
+  YARA-X expand the pattern into 16,384 atoms. Such a pattern is written with that nibble
+  as a wildcard (`2?`), which also matches a store through another register and costs
+  about 100 atoms.
 - **Scan cost.** Thousands of patterns scan slowly. Prefer narrow sets, `--arch`, and file
   format gates (`--pe`, `--elf`, `--macho`, `--max-filesize`).
 
