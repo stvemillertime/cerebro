@@ -189,3 +189,33 @@ func TestDedupeEquivalent(t *testing.T) {
 		}
 	}
 }
+
+func TestSingleInputRuleNames(t *testing.T) {
+	names := func(o Options) string {
+		var s []string
+		for _, r := range Generate(o).Rules {
+			s = append(s, r.Name)
+		}
+		return strings.Join(s, " ")
+	}
+	pls := []string{"reverse", "stack_arm(load)"}
+	one := inputs("VirtualAlloc")
+	for _, c := range []struct {
+		o    Options
+		want string
+	}{
+		{Options{Inputs: one, Pipelines: pls}, "cerebro_str_virtualalloc_rearrange cerebro_str_virtualalloc_stack_arm"},
+		{Options{Inputs: one, Pipelines: pls, Prefix: "apt"}, "apt_str_virtualalloc_rearrange apt_str_virtualalloc_stack_arm"},
+		{Options{Inputs: one, Pipelines: pls, Grouping: PerPipeline}, "cerebro_str_virtualalloc_reverse cerebro_str_virtualalloc_stack_arm_load"},
+		{Options{Inputs: one, Pipelines: pls, Grouping: Combined}, "cerebro_str_virtualalloc"},
+		{Options{Inputs: one, Pipelines: pls, Grouping: Combined, Name: "mine"}, "mine"},
+		{Options{Inputs: one, Pipelines: pls, Grouping: PerInput}, "cerebro_VirtualAlloc"},
+		{Options{Inputs: inputs("kernel32.dll"), Pipelines: pls[:1]}, "cerebro_str_kernel32_dll_rearrange"},
+		{Options{Inputs: []Input{{Value: []byte("AB"), Name: "hex_4142", Hex: true}}, Pipelines: pls[:1]}, "cerebro_hex_4142_rearrange"},
+		{Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: pls}, "cerebro_rearrange cerebro_stack_arm"},
+	} {
+		if got := names(c.o); got != c.want {
+			t.Errorf("%+v: got %q, want %q", c.o.Grouping, got, c.want)
+		}
+	}
+}

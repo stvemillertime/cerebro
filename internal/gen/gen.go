@@ -16,6 +16,7 @@ import (
 type Input struct {
 	Value []byte
 	Name  string // used in identifiers and comments
+	Hex   bool   // raw bytes given as hex; Name already says so
 }
 
 // Grouping modes: how patterns are divided into rules.
@@ -213,6 +214,16 @@ func Generate(o Options) *Result {
 			pls = append(pls, pl)
 		}
 	}
+	// A lone input is named in every rule: cerebro_str_virtualalloc_stack_arm.
+	prefix := o.Prefix
+	if len(o.Inputs) == 1 && o.Grouping != PerInput {
+		in := o.Inputs[0]
+		kind := "_str_"
+		if in.Hex {
+			kind = "_"
+		}
+		prefix += kind + strings.ToLower(Sanitize(in.Name))
+	}
 	names := allocator{}
 	builds := map[string]*ruleBuild{}
 	var order []*ruleBuild
@@ -224,16 +235,16 @@ func Generate(o Options) *Result {
 			var base string
 			switch o.Grouping {
 			case PerPipeline:
-				base = o.Prefix + "_" + pl.Ident
+				base = prefix + "_" + pl.Ident
 			case PerInput:
 				base = o.Prefix + "_" + Sanitize(in.Name)
 			case Combined:
 				base = o.Name
 				if base == "" {
-					base = o.Prefix
+					base = prefix
 				}
 			default:
-				base = o.Prefix + "_" + pl.Family
+				base = prefix + "_" + pl.Family
 			}
 			outs, ds := pl.Run(in.Value)
 			for _, d := range ds {

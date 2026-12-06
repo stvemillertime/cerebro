@@ -16,7 +16,7 @@ func diagCodes(r *Result) string {
 func TestArchFilter(t *testing.T) {
 	o := Options{Inputs: inputs("kernel32.dll"), Pipelines: []string{"reverse", "stack_x86(push)", "stack_arm64(load)", "xorb(1-2) | stack_mips(load)"}}
 	all := Generate(o)
-	if len(all.Patterns) != 5 || len(all.Rules) != 4 || all.Rules[1].Name != "cerebro_stack_x86" || all.Patterns[1].Arch != "x86" || all.Patterns[0].Arch != "" {
+	if len(all.Patterns) != 5 || len(all.Rules) != 4 || all.Rules[1].Name != "cerebro_str_kernel32_dll_stack_x86" || all.Patterns[1].Arch != "x86" || all.Patterns[0].Arch != "" {
 		t.Fatalf("unfiltered: %d patterns, %d rules: %s", len(all.Patterns), len(all.Rules), diagCodes(all))
 	}
 	o.Archs = []string{"arm64", "mips"}

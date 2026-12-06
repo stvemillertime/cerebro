@@ -66,7 +66,7 @@ What to generate:
 
 Rules:
   --group MODE     per-family (default), per-pipeline, per-input, combined
-  --prefix TEXT    rule name prefix (default: cerebro)
+  --prefix TEXT    rule name prefix (default: cerebro); a lone input is named too: cerebro_str_virtualalloc_stack_arm
   --name TEXT      rule name, with --group combined
   --condition C    any (default), all, or a number N for "N of them"
   --pe --elf --macho           only match that file format
@@ -363,7 +363,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		if len(name) > 16 {
 			name = name[:16]
 		}
-		g.o.Inputs = append(g.o.Inputs, gen.Input{Value: b, Name: "hex_" + name})
+		g.o.Inputs = append(g.o.Inputs, gen.Input{Value: b, Name: "hex_" + name, Hex: true})
 	}
 	if len(g.o.Inputs) == 0 && !stdinUsed && !isTerminal(e.stdin) {
 		lines, err := readLines(e.stdin)
