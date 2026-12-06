@@ -67,12 +67,16 @@ var layered = cat(encodedTwice, []string{
 	"rc4(keys=all) | base64", "rc4(keys=all) | hex | nocase",
 })
 
-// alphabets lists base64 under every named alphabet: as the YARA-X modifier where it
-// accepts the alphabet (one pattern), written out per alignment where it does not.
-func alphabets() []string {
+// alphabets lists base64 under every named alphabet that belongs to no malware family:
+// as the YARA-X modifier where it accepts the alphabet (one pattern), written out per
+// alignment where it does not.
+func alphabets() []string { return alphabetsOf(false) }
+
+func alphabetsOf(family bool) []string {
 	var out []string
 	for _, a := range transform.Base64Alphabets() {
 		switch {
+		case (a.Family != "") != family:
 		case a.Name == "uu": // the uuencode step above
 		case transform.ModifierAlphabet(a.Chars):
 			out = append(out, "base64(alphabet="+a.Name+")")
@@ -126,6 +130,33 @@ func layout() []string {
 	}
 	return out
 }
+
+// familyChains are the fixed chains of steps that reports give for a family. The source
+// of each is in CREDITS.md and in the README.
+var familyChains = []string{
+	"add(0x7a) | xorb(0x25) | base64",           // LCPDot (Lazarus, Operation Dream Job): the C2 server information
+	"base64x(alphabet=lowzero) | xor(0xff)",     // LOWZERO (TA413): the C2 field of the configuration, base64 and then NOT
+	"rc4(key=CreateThread) | xor(0x77)",         // LOWKEY (APT41): backdoor traffic after its 16-byte header
+	"addxorinc(0x27) | base64(alphabet=bs2005)", // BS2005 (Ke3chang): data sent to the C2 server, in the sample whose constant ESET gives
+}
+
+// families is the opt-in family data: base64 under each family alphabet, RC4 and
+// repeating XOR under the family keys, bare and as base64 text, the fixed chains, and the
+// family transforms.
+func families() []string {
+	out := alphabetsOf(true)
+	out = append(out, "rc4(keys=families)", "rc4(keys=families) | base64", "xorkey(keys=families)", "xorkey(keys=families) | base64", "xorkey(keys=families) | hex | nocase", "utf16le | xorkey(keys=families)")
+	out = append(out, familyChains...)
+	for _, t := range transform.All() {
+		if t.Family == "family" {
+			out = append(out, familyPipelines[t.ID]...)
+		}
+	}
+	return out
+}
+
+// familyPipelines is how the families set uses each family transform.
+var familyPipelines = map[string][]string{"bloodalchemy": {"bloodalchemy(1-255)"}, "sqcsvc": {"sqcsvc"}}
 
 // crypto is every cipher under the default keys and the common ones. Block ciphers in ECB
 // and in CBC with a zero IV; the padding form is chosen by the length of the string.
@@ -275,6 +306,9 @@ var all = []Set{
 		"Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). " +
 		"A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. " +
 		"About 450 to 650 patterns per input, so three inputs fit the default --max-patterns. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
+	{"families", "Opt-in family data: what public reports give for named malware families, each entry checked against its report. Base64 under the alphabets of Siesta, Seinup, ROADSWEEP and CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; " +
+		"RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; and the Lazarus SQCSVC traffic encoding. " +
+		"No other set and no other key set holds any of this. Narrow by nature: a pattern says a known family's scheme was used on your string, and the RC4 patterns match only at the start of the encrypted data. About 1,000 patterns for a 12-character input.", families()},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
 	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
 	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},

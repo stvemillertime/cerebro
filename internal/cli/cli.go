@@ -889,7 +889,7 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
+		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "familyKeys": transform.FamilyKeys, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
 		return ExitOK
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
@@ -916,7 +916,15 @@ func (e env) list(args []string) int {
 	}
 	fmt.Fprintln(e.stdout, "\nBASE64 ALPHABETS (use by name: base64(urlsafe), base64x(alphabet=binhex))")
 	for _, a := range transform.Base64Alphabets() {
-		fmt.Fprintf(e.stdout, "  %-10s %s\n             %s\n             %s\n", a.Name, a.Desc, a.Chars, a.Ref)
+		if a.Family == "" {
+			fmt.Fprintf(e.stdout, "  %-10s %s\n             %s\n             %s\n", a.Name, a.Desc, a.Chars, a.Ref)
+		}
+	}
+	fmt.Fprintln(e.stdout, "\nFAMILY BASE64 ALPHABETS (from public reports on malware families; opt-in: used by name and by --set families only)")
+	for _, a := range transform.Base64Alphabets() {
+		if a.Family != "" {
+			fmt.Fprintf(e.stdout, "  %-10s %s: %s\n             %s\n             %s\n", a.Name, a.Family, a.Desc, a.Chars, a.Ref)
+		}
 	}
 	fmt.Fprintln(e.stdout, "\nKEY SETS (for the cipher mutations: aes(keys=default), rc4(keys=common); one pattern per key)")
 	for _, k := range transform.KeySets {
@@ -926,6 +934,10 @@ func (e env) list(args []string) int {
 	fmt.Fprintln(e.stdout, "  The common set, by tag:")
 	for _, k := range transform.CommonKeys {
 		fmt.Fprintf(e.stdout, "    %-11s %-34s %s\n", k.Tag, k.Key, k.Source)
+	}
+	fmt.Fprintln(e.stdout, "  The families set, by tag (keys that public reports give for malware families; opt-in: rc4(keys=families), xorkey(keys=families)):")
+	for _, k := range transform.FamilyKeys {
+		fmt.Fprintf(e.stdout, "    %-11s %-7s %-36s %s\n                %s\n", k.Tag, k.Only, k.Key, k.Family, k.Source)
 	}
 	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")

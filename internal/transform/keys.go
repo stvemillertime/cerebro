@@ -34,6 +34,7 @@ var KeySets = []KeySet{
 	{"common", "A short list of very common passwords, placeholder words, and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size."},
 	{"default", "null, ff, seq and ascii together."},
 	{"all", "default and common together."},
+	{"families", "Keys that public reports give for malware families (see `cerebro list`): RC4 keys for rc4, repeating XOR keys for xorkey. Opt-in: part of no other key set."},
 	{"file", "Only the keys read from --keys-file."},
 }
 
@@ -95,8 +96,10 @@ const (
 	ownChoice          = "placeholder word, our own choice"
 )
 
-// CommonKeys is the common set. Every entry names where it is published; nothing here is
-// taken from a malware family.
+// CommonKeys is the common set. Every entry names where it is published. The rule for
+// this set and for every generated one: nothing in them is taken from a malware family.
+// Keys that reports give for a family live only in FamilyKeys (familydata.go), which is
+// the key set families and part of no other set.
 var CommonKeys = []CommonKey{
 	{"password", "password", refCommonPasswords, ""},
 	{"p123456", "123456", refCommonPasswords, ""},
@@ -116,6 +119,16 @@ var CommonKeys = []CommonKey{
 	{"sp800a128", "hex:2b7e151628aed2a6abf7158809cf4f3c", refSP80038A, "aes"},
 	{"sp800a192", "hex:8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", refSP80038A, "aes"},
 	{"sp800a256", "hex:603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", refSP80038A, "aes"},
+}
+
+// FamilyKey is one entry of the families set: a key that a public report gives for a
+// malware family.
+type FamilyKey struct {
+	Tag    string `json:"tag"`
+	Key    string `json:"key"`    // text, or hex digits after hex:
+	Family string `json:"family"` // the family, and what the key protects there
+	Source string `json:"source"` // the report that publishes the key
+	Only   string `json:"only"`   // the transform the key is for: rc4 or xorkey
 }
 
 // fileKeys are the keys read from --keys-file.
@@ -194,7 +207,7 @@ func (ks keySizes) fit(b []byte) (key []byte, ok bool) {
 var keyParams = []ParamSpec{
 	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does"},
 	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several",
-		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "file"}},
+		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "families", "file"}},
 }
 
 // resolveKeys lists the keys a cipher step tries, each fitted to the cipher.
@@ -248,6 +261,18 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		}
 	}
 	for _, name := range names {
+		if name == "families" {
+			for _, c := range FamilyKeys {
+				if c.Only != cipherID {
+					continue
+				}
+				b, _ := ParseKey(c.Key)
+				if k, ok := ks.fit(b); ok {
+					add(c.Tag, k)
+				}
+			}
+			continue
+		}
 		if name == "common" {
 			for _, c := range CommonKeys {
 				if c.Only != "" && c.Only != cipherID {
@@ -277,6 +302,40 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("no key of the set %s fits: %s takes keys of %s", set, cipherID, ks)
+	}
+	return out, nil
+}
+
+// xorKeys lists the keys an xorkey step tries under a key set: the family keys for
+// families, and the keys of --keys-file under either set. A key of one byte, or of one
+// byte repeated, is left out: that is the xor modifier.
+func xorKeys(set string) ([]Key, error) {
+	var out []Key
+	seen := map[string]bool{}
+	add := func(tag string, b []byte) {
+		if len(b) > 1 && bytes.Count(b, b[:1]) != len(b) && !seen[string(b)] {
+			seen[string(b)] = true
+			out = append(out, Key{tag, b})
+		}
+	}
+	switch set {
+	case "families":
+		for _, c := range FamilyKeys {
+			if c.Only == "xorkey" {
+				b, _ := ParseKey(c.Key)
+				add(c.Tag, b)
+			}
+		}
+	case "file":
+		if len(fileKeys) == 0 {
+			return nil, fmt.Errorf("keys=file needs a keys file: pass --keys-file FILE")
+		}
+	}
+	for _, k := range fileKeys {
+		add(k.Tag, k.Bytes)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no key of the set %s has two different bytes: a key of one byte is the xor modifier", set)
 	}
 	return out, nil
 }

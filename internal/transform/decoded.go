@@ -122,31 +122,57 @@ func init() {
 			}},
 		&Transform{ID: "xorkey", Family: "decoded", Kind: Bytes, Label: "XOR with a repeating key", CaseSensitive: true, Refs: []string{refFloss},
 			Desc: "XOR with a known key of several bytes, repeated. The string can start at any position of the key, so there is one pattern for each. " +
-				"A key of one byte, or of one byte repeated, is refused: that is what the xor modifier does.",
-			Params: []ParamSpec{{Name: "key", Type: "string", Desc: "The key: text, or hex digits after hex: (hex:deadbeef)", Required: true}, phaseParam},
+				"A key of one byte, or of one byte repeated, is refused: that is what the xor modifier does. " +
+				"keys= takes a set of keys in place of one: families, the repeating XOR keys that public reports give for malware families (see `cerebro list`), or file, the keys of --keys-file. Keys from --keys-file are added to families as well.",
+			Params: []ParamSpec{{Name: "key", Type: "string", Desc: "The key: text, or hex digits after hex: (hex:deadbeef)"}, phaseParam,
+				{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one group of patterns for each. In a pattern identifier each key has a tag (the family key's tag, or f3 for line 3 of the keys file)", Values: []string{"families", "file"}}},
 			Check: func(p Params) error {
-				key, err := ParseKey(p.Str("key"))
-				if err != nil {
-					return err
-				}
-				if strings.Count(string(key), string(key[:1])) == len(key) {
-					return fmt.Errorf("a key of the single byte 0x%02x is plain single-byte XOR, which YARA-X does itself in one pattern: use the modifier xor(0x%02x)", key[0], key[0])
-				}
-				return nil
+				_, err := xorkeyKeys(p)
+				return err
 			},
 			Examples: []Example{{"xorkey(AB)", "AAAA", "\x00\x03\x00\x03"}, {"xorkey(key=hex:0102,phase=first)", "AAAA", "@C@C"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
-				key, err := ParseKey(p.Str("key"))
+				keys, err := xorkeyKeys(p)
 				if err != nil {
 					return nil, err
 				}
-				return phases(len(key), p.Str("phase") == "all", func(ph int) []byte {
-					out := make([]byte, len(in))
-					for i, c := range in {
-						out[i] = c ^ key[(i+ph)%len(key)]
+				var out []Variant
+				for _, k := range keys {
+					key := k.Bytes
+					for _, v := range phases(len(key), p.Str("phase") == "all", func(ph int) []byte {
+						b := make([]byte, len(in))
+						for i, c := range in {
+							b[i] = c ^ key[(i+ph)%len(key)]
+						}
+						return b
+					}) {
+						v.Name = tags(k.Tag, v.Name)
+						out = append(out, v)
 					}
-					return out
-				}), nil
+				}
+				return out, nil
 			}},
 	)
+}
+
+// xorkeyKeys lists the keys of an xorkey step: the one given, or those of a key set.
+func xorkeyKeys(p Params) ([]Key, error) {
+	_, given := p["key"]
+	set := p.Str("keys")
+	switch {
+	case given && set != "":
+		return nil, fmt.Errorf("give either key or keys, not both")
+	case !given && set == "":
+		return nil, fmt.Errorf("give a key (xorkey(s3cr3t), xorkey(key=hex:deadbeef)) or a key set (keys=families, keys=file)")
+	case !given:
+		return xorKeys(set)
+	}
+	key, err := ParseKey(p.Str("key"))
+	if err != nil {
+		return nil, err
+	}
+	if strings.Count(string(key), string(key[:1])) == len(key) {
+		return nil, fmt.Errorf("a key of the single byte 0x%02x is plain single-byte XOR, which YARA-X does itself in one pattern: use the modifier xor(0x%02x)", key[0], key[0])
+	}
+	return []Key{{"", key}}, nil
 }

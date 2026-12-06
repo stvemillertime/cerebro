@@ -121,6 +121,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys | 434; about 430 to 620 for other lengths |
+| `families` | Opt-in family data, each entry checked against the public report it cites: base64 under the alphabets of Siesta, Seinup, ROADSWEEP/CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the `families` key set; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries; Lazarus SQCSVC traffic | about 1,000 |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 255 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 24,800 for all 27, so use `--arch` |
 
@@ -292,6 +293,14 @@ mutation's limit, and rule comments repeat it per pattern.
   DEFLATE with codes built for the data, and range-coded formats (LZMA), give no fixed
   pattern.
 - **Length prefixes** (`layout`) match only when the input is the whole stored string.
+- **Family data is opt-in.** The generic sets and the generic key sets (`null`, `ff`, `seq`,
+  `ascii`, `common`, `default`, `all`) hold nothing taken from a malware family. Alphabets,
+  keys and fixed chains that public reports give for a family live only in the `families`
+  set and the `families` key set (`rc4(keys=families)`, `xorkey(keys=families)`), and the
+  family alphabets are used by name (`base64(alphabet=lowzero)`). `cerebro list` shows each
+  with its family and report. An entry is there only if its report prints it in full and
+  applies it to the plain data; [CREDITS.md](CREDITS.md) lists the sources. `xorkey` also
+  takes `keys=file`, so `--keys-file` works for repeating XOR keys as it does for ciphers.
 - **Not included:** API hashing, the flag-byte formats LZNT1, LZSS and aPLib, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys, and plain
   single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`
   modifiers).

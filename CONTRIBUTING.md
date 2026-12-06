@@ -13,6 +13,12 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 - **Every source is credited.** A mutation carries `Refs` (the write-up, specification or
   test-vector source), and [CREDITS.md](CREDITS.md) gets a row. Alphabets, keys and test
   vectors need a source someone else can check; nothing from memory.
+- **Family data is opt-in.** Nothing taken from a malware family goes into a generic set
+  or key set. An alphabet, key or chain that a public report gives for a family goes in
+  `internal/transform/familydata.go` (or `familyChains` in `internal/sets/sets.go`), with
+  the family and the report, only after it is checked character for character against the
+  report itself, and only if the report applies it to the plain data. It needs a known
+  answer in `familyVectors` (`internal/pipeline/family_test.go`).
 - **Say what a pattern cannot do.** If it matches only at the start of the data or on a
   block boundary, set `Align` and write `Limits`.
 - **No dependencies** beyond the standard library and `golang.org/x/crypto` without

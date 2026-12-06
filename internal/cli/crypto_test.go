@@ -150,3 +150,41 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 		t.Errorf("aes(key=…): %v", hit)
 	}
 }
+
+// Family data is listed apart from the generic alphabets and keys, with family and report,
+// and --keys-file feeds xorkey(keys=file).
+func TestFamilyListAndXorKeysFile(t *testing.T) {
+	_, out, _ := run("", "list")
+	generic, family, ok := strings.Cut(out, "FAMILY BASE64 ALPHABETS")
+	if !ok || strings.Contains(generic, "lowzero") || !strings.Contains(family, "lowzero    LOWZERO (TA413)") || !strings.Contains(family, "recordedfuture.com") {
+		t.Errorf("list does not show the family alphabets under their own heading")
+	}
+	for _, want := range []string{"The families set, by tag", "quarterrig  rc4     kusfhuh7874358768HGBJBHeyg3787ycbh", "grunt       xorkey  EIZ4EG2K8R", "families     "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("list lacks %q", want)
+		}
+	}
+	if _, js, _ := run("", "list", "--json"); !strings.Contains(js, `"familyKeys"`) || !strings.Contains(js, `"family": "LOWZERO (TA413)"`) {
+		t.Error("list --json has no familyKeys or no family on the alphabets")
+	}
+	for _, id := range []string{"bloodalchemy", "sqcsvc"} {
+		if code, out, _ := run("", "describe", id); code != 0 || !strings.Contains(out, "Limit: ") || !strings.Contains(out, "Reference: https://") {
+			t.Errorf("describe %s does not state its limit and source:\n%s", id, out)
+		}
+	}
+	// A rule that uses a family alphabet cites its report.
+	if _, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "base64(alphabet=lowzero)", "--validate", "none"); !strings.Contains(out, "recordedfuture.com") {
+		t.Errorf("a rule under the lowzero alphabet does not cite its report:\n%s", out)
+	}
+	keys := filepath.Join(t.TempDir(), "keys.txt")
+	if err := os.WriteFile(keys, []byte("s3cr3t\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "xorkey(keys=file)", "--keys-file", keys, "--validate", "none", "--format", "json")
+	if code != 0 || len(parse(t, out).Patterns) != 6 {
+		t.Errorf("xorkey(keys=file) with a 6-byte key: exit %d, want 6 patterns:\n%.300s", code, out)
+	}
+	if code, _, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "xorkey(keys=file)", "--validate", "none"); code == 0 {
+		t.Error("xorkey(keys=file) without --keys-file succeeded")
+	}
+}
