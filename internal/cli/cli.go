@@ -548,17 +548,27 @@ func (e env) build(g *genFlags) (*gen.Result, []render.File, string, validate.Re
 		yar = files[0].Yar
 	}
 	nowhere := len(files) > 1 && g.format == "yar" && g.out == ""
-	if len(files) > 1 {
+	vr := validate.Report{Status: "skipped", Reason: "--validate none"}
+	over := false
+	for i, d := range res.Diagnostics {
+		if d.Code != "budget/exceeded" {
+			continue
+		}
+		over = true
+		if nowhere {
+			// One error for both, with the flags to add: a run that is over the budget and
+			// would need -o as well must not fail a second time once the budget is raised.
+			res.Diagnostics[i] = diag.New(diag.Error, "budget/exceeded",
+				"%d patterns exceed the budget of %d, and at about %d atoms, over the limit of %d for one file (--max-atoms), the rules need %d files: add --max-patterns %d (or 0 for no limit) and -o FILE, or narrow the sets or pipelines",
+				len(res.Patterns), g.o.MaxPatterns, totalAtoms(res), g.o.MaxAtoms, len(files), len(res.Patterns))
+		}
+	}
+	if len(files) > 1 && !over {
 		d := diag.New(diag.Warning, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), so they are divided into %d files; compile and scan with each file on its own", totalAtoms(res), g.o.MaxAtoms, len(files))
 		if nowhere {
 			d = diag.New(diag.Error, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), and need %d files: give -o FILE to have them written as numbered files, use --format json, or narrow the sets", totalAtoms(res), g.o.MaxAtoms, len(files))
 		}
 		res.Diagnostics = append(res.Diagnostics, d)
-	}
-	vr := validate.Report{Status: "skipped", Reason: "--validate none"}
-	over := false
-	for _, d := range res.Diagnostics {
-		over = over || d.Code == "budget/exceeded"
 	}
 	switch {
 	case over:

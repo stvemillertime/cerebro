@@ -324,9 +324,9 @@ func Generate(o Options) *Result {
 			}
 		}
 	}
-	// Over the budget nothing is written, so the rules are not sized or divided either:
-	// estimating atoms is most of the work of a large run. Every pattern is still counted,
-	// because the count is what the user needs to choose a budget.
+	// Over the budget nothing is written, but the rules are still sized and divided: the
+	// error then says in one go that the output needs -o as well, and sizing costs a
+	// fraction of a second where generating the patterns took several.
 	total := 0
 	for _, b := range order {
 		total += len(b.rule.Patterns)
@@ -337,11 +337,7 @@ func Generate(o Options) *Result {
 			continue
 		}
 		m := meta(o, b, folded)
-		rules := []*Rule{b.rule}
-		if !over {
-			rules = splitRule(b.rule, o.MaxAtoms, names, res)
-		}
-		for _, r := range rules {
+		for _, r := range splitRule(b.rule, o.MaxAtoms, names, res) {
 			gate, gd := archGate(o, r)
 			res.Diagnostics = append(res.Diagnostics, gd...)
 			cond, d := condition(o, len(r.Patterns), gate)
@@ -355,11 +351,10 @@ func Generate(o Options) *Result {
 			res.Patterns = append(res.Patterns, r.Patterns...)
 		}
 	}
-	if !over {
-		res.Files = pack(res.Rules, o.MaxAtoms)
-	} else {
+	res.Files = pack(res.Rules, o.MaxAtoms)
+	if over {
 		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "budget/exceeded",
-			"%d patterns exceed the budget of %d; narrow the sets or pipelines, or raise --max-patterns", len(res.Patterns), o.MaxPatterns))
+			"%d patterns exceed the budget of %d: add --max-patterns %d (or 0 for no limit), or narrow the sets or pipelines", len(res.Patterns), o.MaxPatterns, len(res.Patterns)))
 	}
 	return res
 }

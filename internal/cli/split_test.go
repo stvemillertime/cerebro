@@ -21,6 +21,21 @@ func TestSplitOutput(t *testing.T) {
 		t.Errorf("stdout: exit %d, out %q, stderr %q", code, out, errOut)
 	}
 
+	// Over the pattern budget as well, one error names both flags to add: the run must not
+	// fail on the budget now and on the missing -o once that is raised.
+	code, out, errOut = run("", append(splitArgs, "--validate", "none", "--max-patterns", "2")...)
+	if code != ExitInvalid || out != "" || strings.Count(errOut, "error[") != 1 || strings.Contains(errOut, "output/split") ||
+		!strings.Contains(errOut, "error[budget/exceeded]") || !strings.Contains(errOut, "add --max-patterns 6 (or 0 for no limit) and -o FILE") || !strings.Contains(errOut, "need 3 files") {
+		t.Errorf("over the budget and no -o: exit %d, out %q, stderr %q", code, out, errOut)
+	}
+	// With somewhere to write, or a format that is one document, only the budget is in the way.
+	for _, more := range [][]string{{"-o", filepath.Join(t.TempDir(), "rules.yar")}, {"--format", "json"}} {
+		code, out, errOut = run("", append(append(splitArgs, "--validate", "none", "--max-patterns", "2"), more...)...)
+		if code != ExitInvalid || !strings.Contains(out+errOut, "add --max-patterns 6 (or 0 for no limit), or narrow") || strings.Contains(out+errOut, "-o FILE") {
+			t.Errorf("over the budget with %v: exit %d, out %q, stderr %q", more, code, out, errOut)
+		}
+	}
+
 	// With -o the files are numbered after the path, and the path itself is not written.
 	dir := t.TempDir()
 	path := filepath.Join(dir, "rules.yar")
