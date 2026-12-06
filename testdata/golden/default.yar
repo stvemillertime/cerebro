@@ -30,15 +30,13 @@ rule cerebro_rearrange {
     reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
     reference = "https://www.rfc-editor.org/rfc/rfc4648#section-4"
     cerebro_version = "0.1.0-dev"
-    cerebro_pipeline = "reverse; reverse | wide; flipflop; swap4; swap8; halves; utf16be; reverse | base64; base64x | reverse"
+    cerebro_pipeline = "reverse; reverse | wide; flipflop; swap4; swap8; reverse | base64; base64x | reverse"
   strings:
     $VirtualAlloc_reverse = "collAlautriV" // VirtualAlloc | reverse [good]
     $VirtualAlloc_reverse_wide = "collAlautriV" wide // VirtualAlloc | reverse | wide [good]
     $VirtualAlloc_flipflop = "iVtrauAlllco" // VirtualAlloc | flipflop [good]
     $VirtualAlloc_swap4 = "triVAlaucoll" // VirtualAlloc | swap4 [good]
     $VirtualAlloc_swap8 = "AlautriVlloc" // VirtualAlloc | swap8 [good]
-    $VirtualAlloc_halves = "lAllocVirtua" // VirtualAlloc | halves [good]
-    $VirtualAlloc_utf16be = "\x00V\x00i\x00r\x00t\x00u\x00a\x00l\x00A\x00l\x00l\x00o\x00c" // VirtualAlloc | utf16be [good]
     $VirtualAlloc_reverse_base64 = "collAlautriV" base64 // VirtualAlloc | reverse | base64 [good]
     $VirtualAlloc_base64x_reverse_o0 = "j9GbsFEbhVHdylmV" // VirtualAlloc | base64x | reverse [good]
     $VirtualAlloc_base64x_reverse_o1 = "YvxGbBxWY1RncpZ" // VirtualAlloc | base64x | reverse [good]
@@ -48,8 +46,6 @@ rule cerebro_rearrange {
     $kernel32_dll_flipflop = "eknrle23d.ll" // kernel32.dll | flipflop [good]
     $kernel32_dll_swap4 = "nrek23lelld." // kernel32.dll | swap4 [good]
     $kernel32_dll_swap8 = "23lenrek.dll" // kernel32.dll | swap8 [good]
-    $kernel32_dll_halves = "32.dllkernel" // kernel32.dll | halves [good]
-    $kernel32_dll_utf16be = "\x00k\x00e\x00r\x00n\x00e\x00l\x003\x002\x00.\x00d\x00l\x00l" // kernel32.dll | utf16be [good]
     $kernel32_dll_reverse_base64 = "lld.23lenrek" base64 // kernel32.dll | reverse | base64 [good]
     $kernel32_dll_base64x_reverse_o0 = "sxGZuIzMsVmbyV2a" // kernel32.dll | base64x | reverse [good]
     $kernel32_dll_base64x_reverse_o1 = "bsRmLyMDbl5mclt" // kernel32.dll | base64x | reverse [good]

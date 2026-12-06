@@ -145,3 +145,47 @@ func TestScore(t *testing.T) {
 		t.Errorf("scores: %s %s %s %s %s", q("VirtualAlloc"), q("cmdexe"), q("abc"), q("aaaaaaaaaaaa"), q("windows"))
 	}
 }
+
+// Patterns that match the same bytes merge even when their source text differs.
+func TestDedupeEquivalent(t *testing.T) {
+	count := func(o Options) (patterns, sources int) {
+		res := Generate(o)
+		for _, d := range res.Diagnostics {
+			if d.Severity == diag.Error {
+				t.Errorf("%v: %s", o.Pipelines, d.Message)
+			}
+		}
+		for _, p := range res.Patterns {
+			sources += len(p.Sources)
+		}
+		return len(res.Patterns), sources
+	}
+	cases := []struct {
+		input     string
+		pipelines []string
+		want      int
+	}{
+		// Under the full xor modifier a value and the value XORed with a constant match alike.
+		{"kernel32.dll", []string{"xorinc(0) | xor(0-255)", "xorinc(16) | xor(0-255)", "xordec(15) | xor(0-255)"}, 1},
+		{"kernel32.dll", []string{"add(3) | xor(0-255)", "add(99) | xor(0-255)"}, 1},
+		{"kernel32.dll", []string{"add(3) | xor(0-255)", "add(4) | xor(0-255)"}, 2},
+		{"kernel32.dll", []string{"add(3) | xor(1-255)", "add(99) | xor(1-255)"}, 2},               // a partial range leaves out a different value in each
+		{"kernel32.dll", []string{"add(3) | wide | xor(0-255)", "add(99) | wide | xor(0-255)"}, 2}, // xor follows wide
+		// Alphabets that differ only in characters the encoded string does not use.
+		{"kernel32.dll", []string{"base64(alphabet=urlsafe)", "base64(alphabet=filesafe)", "base64(alphabet=xml)", "base64(alphabet=y64)"}, 1},
+		{"kernel32.dll", []string{"base64(alphabet=urlsafe)", "base64(alphabet=z64)"}, 2},
+		{"~~~~~~", []string{"base64(alphabet=urlsafe)", "base64(alphabet=xml)"}, 2}, // 0x7e7e7e encodes to character 62
+		{"kernel32.dll", []string{"wide | base64(alphabet=urlsafe)", "wide | base64(alphabet=xml)"}, 1},
+		{"kernel32.dll", []string{"base64(alphabet=urlsafe)", "wide | base64(alphabet=urlsafe)", "base64wide(alphabet=urlsafe)"}, 3},
+	}
+	for _, c := range cases {
+		o := Options{Inputs: inputs(c.input), Pipelines: c.pipelines, Grouping: Combined}
+		if n, src := count(o); n != c.want || src != len(c.pipelines) {
+			t.Errorf("%s %v: %d pattern(s) from %d source(s), want %d from %d", c.input, c.pipelines, n, src, c.want, len(c.pipelines))
+		}
+		o.NoDedupe = true
+		if n, _ := count(o); n != len(c.pipelines) {
+			t.Errorf("%s %v with NoDedupe: %d pattern(s), want %d", c.input, c.pipelines, n, len(c.pipelines))
+		}
+	}
+}

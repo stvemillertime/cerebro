@@ -13,14 +13,14 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 
 | Set | Pipelines | What it holds |
 |---|---|---|
-| `default` | 72 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm. |
+| `default` | 70 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm. |
 | `modifiers` | 5 | Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each. |
-| `rearrange` | 7 | The same bytes in a different order. |
+| `rearrange` | 6 | The same bytes in a different order. |
 | `substitute` | 5 | Letter-substitution ciphers. |
 | `encodings` | 75 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
 | `ciphers` | 21 | Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet). |
 | `layered` | 17 | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers. |
-| `decoded` | 12 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 1,700 patterns per input. A known multi-byte key goes in -t as xorkey(key). |
+| `decoded` | 13 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 500 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. A known multi-byte key goes in -t as xorkey(key). |
 | `crypto` | 24 | Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. About 450 to 650 patterns per input, so three inputs fit the default --max-patterns. Your own keys go in --keys-file or -t 'aes(key=…)'. |
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 298 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
@@ -787,7 +787,7 @@ Examples:
 
 `halves` — halves swapped
 
-The second half followed by the first half.
+The second half followed by the first half. It also matches where a string that ends like the input sits directly before it: secur32.dllshell32.dll holds 32.dllshell, the halves of shell32.dll.
 
 - Kind: `bytes` · Align: `any`
 
@@ -800,7 +800,7 @@ Examples:
 
 `utf16be` — UTF-16BE
 
-Each byte preceded by 00 (big-endian wide text). Use the wide modifier for little-endian.
+Each byte preceded by 00 (big-endian wide text). Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64.
 
 - Kind: `bytes` · Align: `any`
 

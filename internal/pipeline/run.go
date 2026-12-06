@@ -32,6 +32,24 @@ func join(vs []string, v string) []string {
 	return append(append([]string(nil), vs...), v)
 }
 
+// xorOfInput reports whether a text pattern with an xor modifier matches the input
+// itself: its value is the input XORed with one key k, and k is in the modifier's range.
+// Not with wide: YARA-X applies xor after widening, to the zero bytes too, so only key 0
+// gives back plain wide text.
+func xorOfInput(p ir.Pattern, input []byte) (byte, bool) {
+	m, ok := p.Mod(ir.Xor)
+	if !ok || p.Has(ir.Wide) || p.Has(ir.Base64) || p.Has(ir.Base64Wide) || len(input) == 0 || len(p.Value) != len(input) {
+		return 0, false
+	}
+	k := p.Value[0] ^ input[0]
+	for i, b := range p.Value {
+		if b^input[i] != k {
+			return 0, false
+		}
+	}
+	return k, int(k) >= m.Min && int(k) <= m.Max
+}
+
 // Run applies the pipeline to one input. A step that can't handle the input gives no
 // outputs and one diagnostic.
 func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
@@ -105,6 +123,12 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 			continue
 		}
 		p := ir.Pattern{Kind: ir.Text, Value: c.bytes, Mods: pl.Mods}
+		if k, ok := xorOfInput(p, input); ok && pl.Family != "modifier" {
+			// e.g. add(96) | xor on lowercase text: adding 0x60 is XOR with 0xa0 there.
+			ds = append(ds, diag.New(diag.Info, "pipeline/unchanged",
+				"%s is this input XORed with %#02x, which the xor modifier undoes: the pattern would match the plain string, skipped (xor(1-255) covers single-byte XOR)", pl.Text, k))
+			continue
+		}
 		outs = append(outs, Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Limit: c.limit, Diagnostics: checkValue(p)})
 	}
 	return outs, ds

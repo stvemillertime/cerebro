@@ -39,6 +39,17 @@ func bitOffsets(in []byte, bits, groupBytes int, alphabet string) []Variant {
 	return out
 }
 
+// Base64Offsets returns the value encoded in base64 at each of the three alignments it
+// can have inside a longer buffer, keeping only the characters the value fully determines:
+// the strings the YARA-X base64 modifier searches for.
+func Base64Offsets(in []byte, alphabet string) [][]byte {
+	var out [][]byte
+	for _, v := range bitOffsets(in, 6, 3, alphabet) {
+		out = append(out, v.Bytes)
+	}
+	return out
+}
+
 func bitWhole(in []byte, bits, groupChars int, alphabet string, pad byte) []byte {
 	s := bitChars(in, bits, alphabet, 0, (8*len(in)+bits-1)/bits)
 	for len(s)%groupChars != 0 {

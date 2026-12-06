@@ -133,6 +133,61 @@ func align(pl *pipeline.Pipeline) string {
 	return a
 }
 
+// dedupeKey is equal for two patterns that match the same bytes. That is more than equal
+// source text: under the full xor modifier a value and the same value XORed with a constant
+// match alike, and two base64 alphabets match alike when the encoded string uses none of
+// the characters they differ in.
+func dedupeKey(p ir.Pattern, rendered string) string {
+	if p.Kind != ir.Text || len(p.Value) == 0 {
+		return rendered
+	}
+	if p.Has(ir.Nocase) {
+		rendered = strings.ToLower(rendered)
+	}
+	if m, ok := p.Mod(ir.Xor); ok && m.Min == 0 && m.Max == 255 && !p.Has(ir.Wide) { // xor follows wide, so a wide value does not shift by a constant
+		q := p
+		q.Value = make([]byte, len(p.Value))
+		for i, b := range p.Value {
+			q.Value[i] = b ^ p.Value[0]
+		}
+		if r, err := q.Render(); err == nil {
+			return "xor\x00" + r
+		}
+		return rendered
+	}
+	for _, kind := range []string{ir.Base64, ir.Base64Wide} {
+		m, ok := p.Mod(kind)
+		if !ok || p.Has(ir.Base64) && p.Has(ir.Base64Wide) || p.Has(ir.Nocase) {
+			continue
+		}
+		data := p.Value
+		if p.Has(ir.Wide) {
+			if p.Has(ir.Ascii) {
+				return rendered // two plaintext forms: keep the source text as the key
+			}
+			data = make([]byte, 0, 2*len(p.Value))
+			for _, b := range p.Value {
+				data = append(data, b, 0)
+			}
+		}
+		alphabet := m.Alphabet
+		if alphabet == "" {
+			alphabet = ir.StdBase64
+		}
+		key := kind
+		for _, enc := range transform.Base64Offsets(data, alphabet) {
+			key += "\x00" + string(enc)
+		}
+		for _, o := range ir.SortMods(p.Mods) {
+			if o.Kind != kind && o.Kind != ir.Wide {
+				key += "\x00" + o.String()
+			}
+		}
+		return key
+	}
+	return rendered
+}
+
 // Generate runs every pipeline over every input and groups the patterns into rules.
 func Generate(o Options) *Result {
 	res := &Result{}
@@ -226,10 +281,7 @@ func Generate(o Options) *Result {
 					res.Diagnostics = append(res.Diagnostics, d)
 					continue
 				}
-				key := rendered
-				if out.Pattern.Kind == ir.Text && out.Pattern.Has(ir.Nocase) {
-					key = strings.ToLower(key)
-				}
+				key := dedupeKey(out.Pattern, rendered)
 				if first := b.seen[key]; first != nil && !o.NoDedupe {
 					first.Sources = append(first.Sources, Source{in.Name, pl.Text})
 					d := diag.New(diag.Info, "pattern/duplicate", "same pattern as %s, merged", first.ID)

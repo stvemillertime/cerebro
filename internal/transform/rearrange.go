@@ -37,13 +37,13 @@ func init() {
 		rearr(&Transform{ID: "swap8", Label: "each 8 bytes reversed", Desc: "Each 8-byte chunk reversed (a qword byte swap).", Params: []ParamSpec{tail},
 			Examples: []Example{{"swap8", "kernel32.dll", "23lenrek.dll"}},
 			Apply:    func(in []byte, p Params) ([]Variant, error) { return one(chunkSwap(in, 8, p.Str("tail") == "reverse")) }}),
-		rearr(&Transform{ID: "halves", Label: "halves swapped", Desc: "The second half followed by the first half.",
+		rearr(&Transform{ID: "halves", Label: "halves swapped", Desc: "The second half followed by the first half. It also matches where a string that ends like the input sits directly before it: secur32.dllshell32.dll holds 32.dllshell, the halves of shell32.dll.",
 			Examples: []Example{{"halves", "abcdef", "defabc"}, {"halves", "abcde", "cdeab"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {
 				h := len(in) / 2
 				return one(append(append([]byte(nil), in[h:]...), in[:h]...))
 			}}),
-		rearr(&Transform{ID: "utf16be", Label: "UTF-16BE", Desc: "Each byte preceded by 00 (big-endian wide text). Use the wide modifier for little-endian.",
+		rearr(&Transform{ID: "utf16be", Label: "UTF-16BE", Desc: "Each byte preceded by 00 (big-endian wide text). Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64.",
 			Examples: []Example{{"utf16be", "Hi", "\x00H\x00i"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {
 				out := make([]byte, 0, len(in)*2)

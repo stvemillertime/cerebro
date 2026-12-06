@@ -126,3 +126,34 @@ func TestOffsetsInsideRealEncoding(t *testing.T) {
 		}
 	}
 }
+
+// A pattern that the xor modifier turns back into the input would match the plain string:
+// it is skipped. add(96) is XOR with 0xa0 on bytes outside 0x40-0x5f.
+func TestXorModifierUndoesStep(t *testing.T) {
+	cases := []struct {
+		pipeline, input string
+		kept            bool
+	}{
+		{"add(96) | xor", "kernel32.dll", false},
+		{"add(96) | xor", "ws2_32.dll", true}, // _ is 0x5f: adding 0x60 is not one XOR key for the whole string
+		{"add(3) | xor", "kernel32.dll", true},
+		{"add(96) | xor(0-255)", "kernel32.dll", false},
+		{"add(96) | xor(1-100)", "kernel32.dll", true}, // 0xa0 is outside the range
+		{"add(96) | wide | xor", "kernel32.dll", true}, // xor follows wide: only key 0 would give plain wide text
+		{"xor(1-255)", "kernel32.dll", true},
+	}
+	for _, c := range cases {
+		pl, err := Resolve(c.pipeline)
+		if err != nil {
+			t.Errorf("%s: %v", c.pipeline, err)
+			continue
+		}
+		outs, ds := pl.Run([]byte(c.input))
+		if c.kept != (len(outs) == 1) {
+			t.Errorf("%s on %q: %d pattern(s), kept should be %v (%v)", c.pipeline, c.input, len(outs), c.kept, ds)
+		}
+		if !c.kept && (len(ds) != 1 || ds[0].Code != "pipeline/unchanged") {
+			t.Errorf("%s on %q: diagnostics %v", c.pipeline, c.input, ds)
+		}
+	}
+}

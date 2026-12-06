@@ -22,7 +22,13 @@ var modifiers = []string{
 	"xor(1-255)", "wide | xor(1-255)",
 }
 
-var rearrange = []string{"reverse", "reverse | wide", "flipflop", "swap4", "swap8", "halves", "utf16be"}
+// rearrangeMain is the part of the rearrange set that goes into the default set.
+var rearrangeMain = []string{"reverse", "reverse | wide", "flipflop", "swap4", "swap8"}
+
+// rearrange adds halves, which also matches where a string ending like the input sits
+// directly before it (secur32.dllshell32.dll holds the halves of shell32.dll). utf16be is
+// in no set: it matches ordinary UTF-16LE text that follows a zero byte.
+var rearrange = cat(rearrangeMain, []string{"halves"})
 
 var substitute = []string{"rot13", "rot47", "atbash", "fallchill", "caesar(1-25)"}
 
@@ -87,6 +93,7 @@ var decoded = []string{
 	"add(1-127) | xor(0-255)", "xorb(1-127) | add(1-4) | xor(0-255)", "xorb(1-127) | sub(1-4) | xor(0-255)",
 	"xorinc(0-127) | xor(0-255)", "xordec(0-127) | xor(0-255)", "addinc(0-127) | xor(0-255)", "subinc(0-127) | xor(0-255)",
 	"xorprev", "xorchain | xor(0-255)",
+	"xor(1-255)", // plain single-byte XOR, which no pipeline above may match (it would match the plain string too)
 	"neg | xor(0-255)", "bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
 }
 
@@ -221,7 +228,7 @@ func cat(lists ...[]string) []string {
 
 var all = []Set{
 	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm.",
-		cat(modifiers, rearrange, substitute, unkeyed, arith, encodings, script, stackMain)},
+		cat(modifiers, rearrangeMain, substitute, unkeyed, arith, encodings, script, stackMain)},
 	{"modifiers", "Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each.", modifiers},
 	{"rearrange", "The same bytes in a different order.", rearrange},
 	{"substitute", "Letter-substitution ciphers.", substitute},
@@ -229,7 +236,7 @@ var all = []Set{
 	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
 	{"layered", "One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. " +
 		"About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers.", layered},
-	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 1,700 patterns per input. A known multi-byte key goes in -t as xorkey(key).", decoded},
+	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation. About 500 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. A known multi-byte key goes in -t as xorkey(key).", decoded},
 	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. " +
 		"Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). " +
 		"A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. " +

@@ -71,7 +71,7 @@ cerebro: 2 rule(s), 3 pattern(s) · YARA-X 1.25.0: compiled · self-test 3/3 · 
 The rules go to standard output and the summary line to standard error. More:
 
 ```sh
-cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 12 rules, about 125 patterns
+cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 12 rules, about 120 patterns
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
@@ -109,15 +109,15 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 
 | Set | What it covers | Patterns per input |
 |---|---|---|
-| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 125 |
+| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 120 |
 | `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
-| `rearrange` | The same bytes in another order: reversed, pairs swapped, halves swapped, UTF-16 variants | 7 |
+| `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed, halves swapped | 6 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
 | `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
-| `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 120 |
+| `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 115 |
 | `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
 | `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, RC4 under the guess-free keys written as base64 or hex | about 1,100 |
-| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation) | about 1,700 |
+| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation), plus plain single-byte XOR | about 500; more for longer inputs |
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys | 434; about 430 to 620 for other lengths |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 255 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 24,800 for all 27, so use `--arch` |
@@ -263,6 +263,21 @@ mutation's limit, and rule comments repeat it per pattern.
   finds. On RISC processors a pattern for a 1 to 3 character string has few fixed bits and is
   scored `weak`. Not every instruction form is confirmed against compiler output; see
   [CREDITS.md](CREDITS.md) and `testdata/stackstrings/`.
+- **x86 and x64 stack rules overlap.** x64 code uses the x86 encodings with an optional
+  prefix, so an x64 pattern also matches what the x86 pattern matches and one stack string
+  is usually reported by both rules. `--arch` keeps one of them; `--arch-gate` ties each
+  rule to files of its own architecture.
+- **Patterns that match the same bytes are merged.** Under the full `xor` modifier many
+  keys of the `decoded` set give one pattern (a rising key from 0 and from 16 differ by a
+  constant on a short string), and base64 alphabets that differ only in characters the
+  encoded string does not use give one pattern. The first is kept and lists the others
+  as its sources; `--no-dedupe` keeps them all. A pipeline whose result the `xor` modifier
+  turns back into the input (`add(96) | xor` on lowercase text) is skipped, because it
+  would match the plain string.
+- **`utf16be` and `halves`.** `utf16be` on its own matches ordinary UTF-16LE text that
+  follows a zero byte, so it is in no set. `halves` also matches where a string ending
+  like the input sits directly before it (`secur32.dllshell32.dll`), so it is in
+  `rearrange` and not in `default`.
 - **Short strings** give weak patterns everywhere. Each pattern is scored `weak`, `ok` or
   `good`; `--min-quality` drops the low ones.
 - **YARA-X itself** has matching limits Cerebro works around (alternations next to long
