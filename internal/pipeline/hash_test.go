@@ -37,6 +37,8 @@ func TestHashStep(t *testing.T) {
 		{"hash(murmur3,seed=0xdeadc0de)", hashDBText, le32(0x628cbc19)},
 		{"hash(adler32,seed=666)", hashDBText, le32(0x2bf817a5)},
 		{"hash(fnv64a)", hashDBText, le64(0xc35365f271d8c80e)},
+		{"hash(fnv64a,endian=big)", hashDBText, []byte{0xc3, 0x53, 0x65, 0xf2, 0x71, 0xd8, 0xc8, 0x0e}},
+		{"hash(djb2,seed=0)", hashDBText, le32(0x2ca6478b)}, // HashDB mult21_add
 		// Metasploit, block_api: the constants of its own source.
 		{"hash(blockapi,module=kernel32.dll)", "LoadLibraryA", le32(0x0726774c)},
 		{"hash(blockapi,module=ws2_32.dll)", "WSAStartup", le32(0x006b8029)},
@@ -150,17 +152,22 @@ func TestHashSetsAreOptIn(t *testing.T) {
 
 func TestHashStepErrors(t *testing.T) {
 	for step, want := range map[string]string{
-		"hash":                              "requires parameter alg",
-		"hash(md5)":                         "alg must be one of",
-		"hash(crc32,seed=1)":                "no starting value",
-		"hash(ror13,seed=banana)":           "seed must be a number",
-		"hash(ror13,seed=0x1ffffffff)":      "32 bits",
-		"hash(ror13,xor=0x1ffffffff)":       "32 bits",
-		"hash(ror13,module=kernel32.dll)":   "only with alg=blockapi",
-		"hash(blockapi)":                    "needs module",
-		"hash(blockapi,module=a,seed=1)":    "does not apply to alg=blockapi",
-		"hash(blockapi,module=a,wide=true)": "does not apply to alg=blockapi",
-		"hash(ror13) | nocase":              "nocase",
+		"hash":                                  "requires parameter alg",
+		"hash(md5)":                             "alg must be one of",
+		"hash(crc32,seed=1)":                    "no starting value",
+		"hash(ror13,seed=010)":                  "seed must be a number", // not octal 8, and not a guess at decimal 10
+		"hash(ror13,xor=1_0)":                   "xor must be a number",
+		"hash(fnv64a,seed=0x10000000000000000)": "64 bits",
+		"hash(blockapi,module=é.dll)":           "plain ASCII",
+		"hash(blockapi,module=a,nul=true)":      "does not apply to alg=blockapi",
+		"hash(ror13,seed=banana)":               "seed must be a number",
+		"hash(ror13,seed=0x1ffffffff)":          "32 bits",
+		"hash(ror13,xor=0x1ffffffff)":           "32 bits",
+		"hash(ror13,module=kernel32.dll)":       "only with alg=blockapi",
+		"hash(blockapi)":                        "needs module",
+		"hash(blockapi,module=a,seed=1)":        "does not apply to alg=blockapi",
+		"hash(blockapi,module=a,wide=true)":     "does not apply to alg=blockapi",
+		"hash(ror13) | nocase":                  "nocase",
 	} {
 		if _, err := Resolve(step); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want an error with %q", step, err, want)

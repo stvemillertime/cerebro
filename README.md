@@ -122,7 +122,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys | 434; about 430 to 620 for other lengths |
 | `families` | Opt-in family data, each entry checked against the public report it cites: base64 under the alphabets of Siesta, Seinup, ROADSWEEP/CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the `families` key set; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries; Lazarus SQCSVC traffic; API hashes with the constants of SUNBURST, the Amatera Stealer loader and six djb2 variants from OALabs HashDB | about 1,000 |
-| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries | about 60; use `--condition N` |
+| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries | about 60; use `--condition N` |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 255 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 24,800 for all 27, so use `--arch` |
 
@@ -312,7 +312,7 @@ mutation's limit, and rule comments repeat it per pattern.
   The patterns are bare values, which also match inside an instruction; no set holds the
   same value twice, so `N of them` means N different hashes. `hash(ror13) | imm_x86` asks
   for the value as the constant of an x86 or x64 `push`, `mov` or `cmp`. A known seed or
-  final XOR goes in `-t`: `hash(djb2,seed=0x1505,case=upper)`, `hash(fnv1a,xor=0x67f)`. The
+  final XOR goes in `-t`: `hash(djb2,seed=0,case=upper)`, `hash(fnv1a,xor=0x67f)`. The
   seeds that public sources give are in the `families` set, not in `hash`. A hash routine
   that is none of the listed algorithms (many families have their own) gives no pattern.
 - **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys, and plain

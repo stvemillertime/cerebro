@@ -1903,7 +1903,7 @@ The hash of the input, as the 4 or 8 bytes of the value: what a program holds wh
 | `seed` | string |  | Value the hash starts from, in place of the algorithm's own, e.g. 0x1505 |
 | `xor` | string |  | Value XORed into the result |
 | `endian` | enum | `little` | Byte order of the value in the pattern One of: `little`, `big`. |
-| `module` | string |  | For blockapi: the library the function is in (kernel32.dll), or common for one pattern for each of kernel32.dll, ntdll.dll, kernelbase.dll, advapi32.dll, user32.dll, shell32.dll, ole32.dll, ws2_32.dll, wininet.dll, winhttp.dll, crypt32.dll, msvcrt.dll |
+| `module` | string |  | For blockapi: the library the function is in, with its extension (kernel32.dll; the case does not matter), or common for one pattern for each of kernel32.dll, ntdll.dll, kernelbase.dll, advapi32.dll, user32.dll, shell32.dll, ole32.dll, ws2_32.dll, wininet.dll, winhttp.dll, crypt32.dll, msvcrt.dll |
 
 Examples:
 
@@ -1921,7 +1921,7 @@ References:
 - <https://github.com/mandiant/flare-floss>
 - <https://github.com/OALabs/hashdb/blob/main/algorithms/ror13_add.py>
 - <https://github.com/OALabs/hashdb/blob/main/algorithms/rol7_xor.py>
-- <https://github.com/OALabs/hashdb/blob/main/algorithms/mult21_add.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/djb2_nokoyawa.py>
 - <https://github.com/OALabs/hashdb/blob/main/algorithms/sdbm_65599_x64.py>
 - <https://github.com/OALabs/hashdb/blob/main/algorithms/fnv1.py>
 - <https://github.com/OALabs/hashdb/blob/main/algorithms/fnv1a.py>

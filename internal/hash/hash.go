@@ -109,7 +109,7 @@ var algs = []Alg{
 		Sum: loop32(func(h uint32, c byte) uint32 { return bits.RotateLeft32(h, -13) + uint32(c) })},
 	{ID: "rol7xor", Bits: 32, Label: "rotate left 7, XOR the byte", Ref: hashDB + "rol7_xor.py",
 		Sum: loop32(func(h uint32, c byte) uint32 { return bits.RotateLeft32(h, 7) ^ uint32(c) })},
-	{ID: "djb2", Bits: 32, Label: "times 33, add the byte; starts at 5381", Seed: 5381, Ref: hashDB + "mult21_add.py",
+	{ID: "djb2", Bits: 32, Label: "times 33, add the byte; starts at 5381", Seed: 5381, Ref: hashDB + "djb2_nokoyawa.py",
 		Sum: loop32(func(h uint32, c byte) uint32 { return h*33 + uint32(c) })},
 	{ID: "djb2xor", Bits: 32, Label: "times 33, XOR the byte; starts at 5381", Seed: 5381,
 		Sum: loop32(func(h uint32, c byte) uint32 { return h*33 ^ uint32(c) })},
@@ -154,7 +154,7 @@ var Modules = []string{"kernel32.dll", "ntdll.dll", "kernelbase.dll", "advapi32.
 
 // BlockAPI is the hash of the block_api stub of Metasploit, which Cobalt Strike uses too:
 // ROR13 over the module name in upper case as UTF-16LE with its terminator, plus ROR13
-// over the function name with its terminator.
+// over the function name with its terminator. The module name must be ASCII.
 func BlockAPI(module string, function []byte) uint32 {
 	ror13, _ := Get("ror13")
 	var wide []byte

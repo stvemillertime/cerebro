@@ -3,6 +3,7 @@ package transform
 import (
 	"encoding/binary"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -20,14 +21,17 @@ const (
 	refDynamicAPI = "https://attack.mitre.org/techniques/T1027/007/"
 )
 
-// hashNumber reads a seed or XOR value, which may need all 64 bits.
+var hashNumberRe = regexp.MustCompile(`^(0[xX][0-9a-fA-F]+|0|[1-9][0-9]*)$`)
+
+// hashNumber reads a seed or XOR value, which may need all 64 bits. Decimal or 0x… only:
+// a leading zero is refused, not read as octal.
 func hashNumber(name, s string, bits int) (uint64, error) {
-	v, err := strconv.ParseUint(strings.TrimSpace(s), 0, 64)
-	if err != nil {
+	if !hashNumberRe.MatchString(s) {
 		return 0, fmt.Errorf("%s must be a number, decimal or 0x…, not %q", name, s)
 	}
-	if bits == 32 && v>>32 != 0 {
-		return 0, fmt.Errorf("%s=%s does not fit the 32 bits of this hash", name, s)
+	v, err := strconv.ParseUint(s, 0, 64)
+	if err != nil || (bits == 32 && v>>32 != 0) {
+		return 0, fmt.Errorf("%s=%s does not fit the %d bits of this hash", name, s, bits)
 	}
 	return v, nil
 }
@@ -80,13 +84,18 @@ func hashTransform() *Transform {
 			{Name: "seed", Type: "string", Desc: "Value the hash starts from, in place of the algorithm's own, e.g. 0x1505"},
 			{Name: "xor", Type: "string", Desc: "Value XORed into the result"},
 			enum("endian", "Byte order of the value in the pattern", "little", "little", "big"),
-			{Name: "module", Type: "string", Desc: "For blockapi: the library the function is in (kernel32.dll), or common for one pattern for each of " + strings.Join(hash.Modules, ", ")},
+			{Name: "module", Type: "string", Desc: "For blockapi: the library the function is in, with its extension (kernel32.dll; the case does not matter), or common for one pattern for each of " + strings.Join(hash.Modules, ", ")},
 		},
 		Check: func(p Params) error {
 			alg, module := p.Str("alg"), p.Str("module")
 			if alg == "blockapi" {
 				if module == "" {
 					return fmt.Errorf("alg=blockapi needs module: the library the function is in, or common")
+				}
+				for _, c := range []byte(module) {
+					if c <= ' ' || c > '~' {
+						return fmt.Errorf("module must be a library name in plain ASCII, such as kernel32.dll, not %q", module)
+					}
 				}
 				for _, name := range []string{"case", "wide", "nul", "seed"} {
 					if v, has := p[name]; has && v != "asis" && v != false {
