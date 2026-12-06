@@ -225,14 +225,12 @@ func Generate(o Options) *Result {
 		}
 		prefix += kind + strings.ToLower(Sanitize(in.Name))
 	}
+	pls, folded := foldTwins(o, pls, res)
 	names := allocator{}
 	builds := map[string]*ruleBuild{}
 	var order []*ruleBuild
 	for _, in := range o.Inputs {
 		for _, pl := range pls {
-			if pl.Arch != "" && len(o.Archs) > 0 && !contains(o.Archs, pl.Arch) {
-				continue
-			}
 			var base string
 			switch o.Grouping {
 			case PerPipeline:
@@ -338,7 +336,7 @@ func Generate(o Options) *Result {
 		if len(b.rule.Patterns) == 0 {
 			continue
 		}
-		m := meta(o, b)
+		m := meta(o, b, folded)
 		rules := []*Rule{b.rule}
 		if !over {
 			rules = splitRule(b.rule, o.MaxAtoms, names, res)
@@ -541,7 +539,69 @@ func quoteList(items []string) string {
 	return strings.Join(q, "")
 }
 
-func meta(o Options, b *ruleBuild) [][2]string {
+// foldTwins applies --arch, and then leaves out a stack-string pipeline whose architecture
+// has a twin when the same pipeline for the twin is in the run. The two give the same
+// patterns, so the twin's rule stands for both. A pipeline is kept when a header gate
+// tells the two apart or when --arch names its architecture. It returns the pipelines
+// that are left and, for each architecture that stands for others, their ids.
+func foldTwins(o Options, pls []*pipeline.Pipeline, res *Result) ([]*pipeline.Pipeline, map[string][]string) {
+	var kept []*pipeline.Pipeline
+	texts := map[string]bool{}
+	for _, pl := range pls {
+		if pl.Arch != "" && len(o.Archs) > 0 && !contains(o.Archs, pl.Arch) {
+			continue
+		}
+		kept = append(kept, pl)
+		texts[pl.Text] = true
+	}
+	if o.ArchGate {
+		return kept, nil
+	}
+	folded := map[string][]string{}
+	out := kept[:0:0]
+	for _, pl := range kept {
+		a, ok := arch.Get(pl.Arch)
+		if !ok || a.Twin == "" || contains(o.Archs, a.ID) || !texts[twinText(pl.Text, a.ID, a.Twin)] {
+			out = append(out, pl)
+			continue
+		}
+		if !contains(folded[a.Twin], a.ID) {
+			folded[a.Twin] = append(folded[a.Twin], a.ID)
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Info, "arch/folded",
+				"stack_%s gives the same patterns as stack_%s, so it is not written: the %s rule stands for both. --arch-gate tells them apart, and --arch %s keeps it",
+				a.ID, a.Twin, a.Twin, a.ID))
+		}
+	}
+	return out, folded
+}
+
+// twinText rewrites a pipeline's text to name the step stack_<to> in place of stack_<id>.
+func twinText(text, id, to string) string {
+	from := "stack_" + id
+	var b strings.Builder
+	for {
+		i := strings.Index(text, from)
+		if i < 0 {
+			break
+		}
+		end := i + len(from)
+		b.WriteString(text[:i])
+		if (i == 0 || !identByte(text[i-1])) && (end == len(text) || !identByte(text[end])) {
+			b.WriteString("stack_" + to)
+		} else {
+			b.WriteString(from)
+		}
+		text = text[end:]
+	}
+	b.WriteString(text)
+	return b.String()
+}
+
+func identByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+func meta(o Options, b *ruleBuild, folded map[string][]string) [][2]string {
 	var m [][2]string
 	if o.Author != "" {
 		m = append(m, [2]string{"author", o.Author})
@@ -564,6 +624,20 @@ func meta(o Options, b *ruleBuild) [][2]string {
 		m = append(m, [2]string{"reference", r})
 	}
 	m = append(m, o.Meta...)
+	// A rule that stands for a twin architecture names every architecture it covers.
+	var archs []string
+	stands := false
+	for _, p := range b.rule.Patterns {
+		if p.Arch != "" && !contains(archs, p.Arch) {
+			archs = append(archs, p.Arch)
+			for _, t := range folded[p.Arch] {
+				archs, stands = addUnique(archs, t), true
+			}
+		}
+	}
+	if stands {
+		m = append(m, [2]string{"cerebro_arch", strings.Join(archs, ", ")})
+	}
 	pipes := strings.Join(b.pipes, "; ")
 	if len(b.pipes) > 12 {
 		pipes = fmt.Sprintf("%s; and %d more", strings.Join(b.pipes[:12], "; "), len(b.pipes)-12)

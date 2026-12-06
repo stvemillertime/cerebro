@@ -30,6 +30,7 @@ func ppc(id, label string, le, is64 bool) *Arch {
 	}
 	if is64 {
 		a.gate.elf, a.gate.elfClass = 21, 2
+		a.Twin = map[bool]string{false: "ppc", true: "ppcle"}[le] // the same code as 32-bit PowerPC in the same byte order
 	}
 	return a
 }

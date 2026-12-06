@@ -285,7 +285,9 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		if err != nil {
 			return g, fmt.Errorf("--arch: %v", err)
 		}
-		g.o.Archs = ids
+		if strings.TrimSpace(g.archs) != "all" { // all names none in particular: twins still fold
+			g.o.Archs = ids
+		}
 	}
 	if g.keysFile != "" {
 		fh, err := os.Open(g.keysFile)

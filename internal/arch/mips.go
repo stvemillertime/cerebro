@@ -1,5 +1,7 @@
 package arch
 
+import "strings"
+
 // MIPS32 and MIPS64, both byte orders. Free fields: t is the register that carries the
 // value, s the source register of ori, o the stack offset.
 
@@ -8,7 +10,11 @@ func mips(id, label string, be, is64 bool) *Arch {
 	store := func(op string) Seq {            // base register 24-31, which holds sp (29) and fp (30)
 		return Seq{one(op + " 11!!? ttttt ???????? oooooooo")}
 	}
-	return &Arch{ID: id, Label: label, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1},
+	twin := ""
+	if is64 { // the same code as MIPS32 in the same byte order
+		twin = strings.Replace(id, "mips64", "mips", 1)
+	}
+	return &Arch{ID: id, Label: label, Twin: twin, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1},
 		Notes: "Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.",
 		Load: map[int]Seq{
 			1: {one(li)},

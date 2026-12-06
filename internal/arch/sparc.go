@@ -31,6 +31,7 @@ func sparc(id, label string, v9 bool) *Arch {
 	}
 	if v9 {
 		a.gate = gate{elf: 43, elfBE: true}
+		a.Twin = "sparc" // the same code as V8
 	}
 	return a
 }

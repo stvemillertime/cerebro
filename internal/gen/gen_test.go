@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stvemillertime/cerebro/internal/arch"
 	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/sets"
 )
 
 func inputs(vals ...string) []Input {
@@ -222,5 +224,123 @@ func TestSingleInputRuleNames(t *testing.T) {
 		if got := names(c.o); got != c.want {
 			t.Errorf("%+v: got %q, want %q", c.o.Grouping, got, c.want)
 		}
+	}
+}
+
+func stackSet(t *testing.T) []string {
+	t.Helper()
+	pls, err := sets.Expand("stack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pls
+}
+
+// An architecture that names a twin must give exactly the twin's patterns: that is what
+// lets the twin's rule stand for both when no header gate tells them apart.
+func TestTwinArchitecturesGiveTheSamePatterns(t *testing.T) {
+	pls := append(stackSet(t), "xorb(1-3) | stack_mips64(load,size=4)", "xorb(1-3) | stack_mips(load,size=4)")
+	res := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: pls, ArchGate: true})
+	by := map[string][]string{}
+	for _, p := range res.Patterns {
+		by[p.Arch] = append(by[p.Arch], p.Rendered)
+	}
+	twins := 0
+	for _, a := range arch.All() {
+		if a.Twin == "" {
+			continue
+		}
+		twins++
+		if _, ok := arch.Get(a.Twin); !ok {
+			t.Fatalf("%s names the unknown twin %s", a.ID, a.Twin)
+		}
+		got, want := strings.Join(by[a.ID], "\n"), strings.Join(by[a.Twin], "\n")
+		if got == "" || got != want {
+			t.Errorf("%s (%d patterns) does not give the patterns of its twin %s (%d)", a.ID, len(by[a.ID]), a.Twin, len(by[a.Twin]))
+		}
+	}
+	if twins != 5 {
+		t.Errorf("%d architectures name a twin, want mips64, mips64el, ppc64, ppc64le and sparc64", twins)
+	}
+}
+
+func TestTwinArchitecturesFold(t *testing.T) {
+	rules := func(o Options) (map[string]*Rule, *Result) {
+		o.Inputs = inputs("VirtualAlloc")
+		res := Generate(o)
+		out := map[string]*Rule{}
+		for _, r := range res.Rules {
+			out[r.Name] = r
+		}
+		return out, res
+	}
+	metaOf := func(r *Rule, key string) string {
+		for _, kv := range r.Meta {
+			if kv[0] == key {
+				return kv[1]
+			}
+		}
+		return ""
+	}
+	const base, twin = "cerebro_str_virtualalloc_stack_mips", "cerebro_str_virtualalloc_stack_mips64"
+
+	// By default the twin is not emitted, the rule that stands for it says so, and so
+	// does a diagnostic.
+	rs, res := rules(Options{Pipelines: stackSet(t)})
+	if rs[twin] != nil || rs[base] == nil {
+		t.Fatalf("default: want %s without %s", base, twin)
+	}
+	if got := metaOf(rs[base], "cerebro_arch"); got != "mips, mips64" {
+		t.Errorf("cerebro_arch = %q, want \"mips, mips64\"", got)
+	}
+	if got := metaOf(rs["cerebro_str_virtualalloc_stack_x86"], "cerebro_arch"); got != "" {
+		t.Errorf("x86 has no twin, got cerebro_arch = %q", got)
+	}
+	folded := 0
+	for _, d := range res.Diagnostics {
+		if d.Code == "arch/folded" {
+			folded++
+			if d.Severity != diag.Info {
+				t.Errorf("arch/folded is %s, want info", d.Severity)
+			}
+		}
+	}
+	if folded != 5 {
+		t.Errorf("%d arch/folded diagnostics, want one for each of the 5 twins", folded)
+	}
+	for _, name := range []string{"mips64el", "ppc64", "ppc64le", "sparc64"} {
+		if rs["cerebro_str_virtualalloc_stack_"+name] != nil {
+			t.Errorf("default: stack_%s was emitted", name)
+		}
+	}
+	for _, name := range []string{"riscv64", "arm64be", "x64"} { // these differ from their relatives
+		if rs["cerebro_str_virtualalloc_stack_"+name] == nil {
+			t.Errorf("default: stack_%s is missing", name)
+		}
+	}
+
+	// A header gate tells the two apart, so both are kept.
+	rs, _ = rules(Options{Pipelines: stackSet(t), ArchGate: true})
+	if rs[twin] == nil || rs[base] == nil || metaOf(rs[base], "cerebro_arch") != "" {
+		t.Errorf("--arch-gate: want both rules and no cerebro_arch")
+	}
+	// Named in --arch, it is kept, with or without its twin.
+	rs, _ = rules(Options{Pipelines: stackSet(t), Archs: []string{"mips64"}})
+	if rs[twin] == nil || rs[base] != nil {
+		t.Errorf("--arch mips64: want only %s", twin)
+	}
+	rs, _ = rules(Options{Pipelines: stackSet(t), Archs: []string{"mips", "mips64"}})
+	if rs[twin] == nil || rs[base] == nil {
+		t.Errorf("--arch mips,mips64: want both rules")
+	}
+	// Asked for on its own in -t, it is kept: nothing else in the run stands for it.
+	rs, _ = rules(Options{Pipelines: []string{"stack_mips64(load)", "stack_mips(load,size=4)"}})
+	if rs[twin] == nil || len(rs[twin].Patterns) != 1 {
+		t.Errorf("a lone stack_mips64 pipeline was folded")
+	}
+	// Next to the same pipeline of its twin, it folds.
+	rs, _ = rules(Options{Pipelines: []string{"xorb(1-3) | stack_mips64(load)", "xorb(1-3) | stack_mips(load)"}})
+	if rs[twin] != nil || rs[base] == nil || len(rs[base].Patterns) != 3 {
+		t.Errorf("the same pipeline for both twins was not folded")
 	}
 }

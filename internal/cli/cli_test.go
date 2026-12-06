@@ -398,9 +398,23 @@ func TestArchFlags(t *testing.T) {
 		t.Fatalf("exit %d, rules %q, %d patterns: %+v", code, ruleNames(r), len(r.Patterns), r.Diagnostics)
 	}
 	// Without --arch the stack set covers every architecture; --arch all says the same.
+	// Five of them give the patterns of a twin, whose rule stands for both; a header gate
+	// tells the two apart, so with one each has its rule.
+	twins := 0
+	for _, a := range arch.All() {
+		if a.Twin != "" {
+			twins++
+		}
+	}
+	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--format", "json", "--validate", "none")
+	bare := ruleNames(parse(t, out))
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "all", "--format", "json", "--validate", "none")
+	if r := parse(t, out); len(r.Rules) != len(arch.IDs())-twins || ruleNames(r) != bare {
+		t.Errorf("--arch all: %d rules, want %d and the rules of a run without --arch", len(r.Rules), len(arch.IDs())-twins)
+	}
+	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "all", "--arch-gate", "--format", "json", "--validate", "none")
 	if n := len(parse(t, out).Rules); n != len(arch.IDs()) {
-		t.Errorf("--arch all: %d rules, want %d", n, len(arch.IDs()))
+		t.Errorf("--arch all --arch-gate: %d rules, want %d", n, len(arch.IDs()))
 	}
 	// The default set carries the main forms for x86, x64, arm64 and arm, and --arch narrows it.
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--format", "json", "--validate", "none")
@@ -491,6 +505,46 @@ func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
 		"jvm/Chars.class", "dalvik/classes.dex", "dotnet/Chars.exe"} { // the bytecode gates are the class, dex and managed-PE headers
 		if !hit[o] {
 			t.Errorf("no rule of its architecture matches %s", o)
+		}
+	}
+}
+
+// Without a header gate an architecture that gives its twin's patterns has no rule of its
+// own: the twin's rule finds its objects.
+func TestTwinRuleFindsBothArchitectures(t *testing.T) {
+	t.Parallel()
+	needEngine(t)
+	eng, _ := validate.Find("")
+	rules := filepath.Join(t.TempDir(), "stack.yar")
+	if code, _, e := run("", "gen", "-s", "kernel32.dll", "-s", "VirtualAllocEx", "--set", "stack", "--arch", "mips,mipsel,ppc,ppcle,sparc,mips64,mips64el,ppc64,ppc64le,sparc64", "-o", rules, "-q", "--max-patterns", "0", "--validate", "none"); code != 0 {
+		t.Fatalf("gen: exit %d %s", code, e)
+	}
+	// Named in --arch, every one has its rule: this run is what the folded one is checked against.
+	src, err := os.ReadFile(rules)
+	if err != nil || !strings.Contains(string(src), "rule cerebro_stack_mips64 ") {
+		t.Fatalf("an architecture named in --arch has no rule (%v)", err)
+	}
+	if code, _, e := run("", "gen", "-s", "kernel32.dll", "-s", "VirtualAllocEx", "--set", "stack", "-o", rules, "-q", "--max-patterns", "0", "--validate", "none"); code != 0 {
+		t.Fatalf("gen: exit %d %s", code, e)
+	}
+	out, err := exec.Command(eng.Path, "scan", "--recursive", "--disable-console-logs", rules, filepath.Join("..", "..", "testdata", "stackstrings", "obj")).Output()
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	hit := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if f := strings.Fields(line); len(f) == 2 {
+			hit[strings.TrimPrefix(f[0], "cerebro_stack_")+" "+filepath.Base(filepath.Dir(f[1]))+"/"+filepath.Base(f[1])] = true
+		}
+	}
+	for twin, rule := range map[string]string{"mips64": "mips", "mips64el": "mipsel", "ppc64": "ppc", "ppc64le": "ppcle", "sparc64": "sparc"} {
+		if strings.Contains(string(out), "cerebro_stack_"+twin+" ") {
+			t.Errorf("stack_%s has a rule of its own", twin)
+		}
+		for _, object := range []string{twin + "/chars.O0.o", rule + "/chars.O0.o"} {
+			if !hit[rule+" "+object] {
+				t.Errorf("the %s rule misses %s", rule, object)
+			}
 		}
 	}
 }

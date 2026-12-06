@@ -11,6 +11,7 @@ type Arch struct {
 	ID     string
 	Label  string
 	Notes  string   // limits a reader should know, shown by `describe`
+	Twin   string   // an architecture with the same tables, which gives the same patterns: only the file header tells the two apart
 	Refs   []string // where the encodings are specified
 	Unit   int      // code unit size in bytes: 1 (x86), 2 (Thumb) or 4
 	Whole  bool     // each template is one instruction, stored as a single unit of its own length (RISC-V)
