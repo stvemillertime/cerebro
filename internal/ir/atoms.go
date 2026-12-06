@@ -1,7 +1,7 @@
 package ir
 
 import (
-	"strings"
+	"slices"
 	"sync"
 )
 
@@ -301,18 +301,75 @@ func maskedAtoms(bytes, masks []byte) int {
 	return combos()
 }
 
+// lit is a literal of up to four bytes, packed into one word so that sets of thousands of
+// them cost no allocation each: the length above bit 32, the bytes below it, first byte
+// highest. Bytes past the fourth are never kept: the engine cuts every literal there.
+type lit uint64
+
+func litOf(b []byte) lit {
+	l := lit(len(b)) << 32
+	for _, c := range b {
+		l = l&^0xffffffff | (l&0xffffff)<<8 | lit(c)
+	}
+	return l
+}
+
+func (l lit) len() int { return int(l >> 32) }
+
+// join appends y, and reports whether the result was cut at four bytes.
+func (l lit) join(y lit) (lit, bool) {
+	n, ny := l.len()+y.len(), uint(y.len())
+	v := uint64(uint32(l))<<(8*ny) | uint64(uint32(y))
+	if n > atomSize {
+		return lit(atomSize)<<32 | lit(uint32(v>>(8*uint(n-atomSize)))), true
+	}
+	return lit(n)<<32 | lit(v), false
+}
+
+// quality is atomQuality of the literal.
+func (l lit) quality() int {
+	n := l.len()
+	if n == 0 {
+		return -1 << 31
+	}
+	var b [atomSize]byte
+	for i := 0; i < n; i++ {
+		b[i] = byte(l >> (8 * uint(n-1-i)))
+	}
+	q, unique := 0, 0
+	for i := 0; i < n; i++ {
+		q += byteQuality(b[i], 0xff)
+		first := true
+		for j := 0; j < i; j++ {
+			first = first && b[j] != b[i]
+		}
+		if first {
+			unique++
+		}
+	}
+	if unique == 1 {
+		switch b[0] {
+		case 0x00, 0x20, 0x90, 0xcc, 0xff:
+			return q - 5
+		}
+		return q + 2
+	}
+	return q + 2*unique
+}
+
 // A literal set, as the engine's literal extractor returns it for one expression.
 type litSet struct {
-	lits    [][]byte
+	lits    []lit
 	inexact bool // some literal does not reach the end of what it stands for
 	open    bool // nothing usable: a variable jump, or too many literals
+	cut     bool // some literal was cut at four bytes while the set was being built
 }
 
 func (s litSet) minLen() int {
 	n := -1
 	for _, l := range s.lits {
-		if n < 0 || len(l) < n {
-			n = len(l)
+		if n < 0 || l.len() < n {
+			n = l.len()
 		}
 	}
 	return n
@@ -348,22 +405,40 @@ func expressions(tokens []HexToken) []expression {
 	return out
 }
 
-// extract is the literal set of one expression: its possible first bytes, up to four.
+// maskedLits are the one-byte literals of a masked byte, by value and mask. The slices are
+// shared: nothing may write to them.
+var (
+	maskedMu   sync.Mutex
+	maskedLits = map[uint16][]lit{}
+)
+
+func maskLits(v, mask byte) []lit {
+	k := uint16(v&mask)<<8 | uint16(mask)
+	maskedMu.Lock()
+	defer maskedMu.Unlock()
+	ls, ok := maskedLits[k]
+	if !ok {
+		for c := 0; c < 256; c++ {
+			if byte(c)&mask == v&mask {
+				ls = append(ls, lit(1)<<32|lit(c))
+			}
+		}
+		maskedLits[k] = ls
+	}
+	return ls
+}
+
+// extract is the literal set of one expression: its possible first bytes, up to four. The
+// literals it returns may be shared and must not be written to.
 func extract(e expression) litSet {
 	switch {
 	case e.run != nil:
 		if len(e.run) > atomSize {
-			return litSet{lits: [][]byte{e.run[:atomSize]}, inexact: true}
+			return litSet{lits: []lit{litOf(e.run[:atomSize])}, inexact: true}
 		}
-		return litSet{lits: [][]byte{e.run}}
+		return litSet{lits: []lit{litOf(e.run)}}
 	case e.tok.T == TMasked:
-		var s litSet
-		for v := 0; v < 256; v++ {
-			if byte(v)&e.tok.Mask == e.tok.V&e.tok.Mask {
-				s.lits = append(s.lits, []byte{byte(v)})
-			}
-		}
-		return s
+		return litSet{lits: maskLits(e.tok.V, e.tok.Mask)}
 	case e.tok.T == TAlt:
 		var s litSet
 		for _, o := range e.tok.Options {
@@ -384,7 +459,7 @@ func extract(e expression) litSet {
 
 // crossAll is the literal set of a whole concatenation, cut at four bytes.
 func crossAll(es []expression) litSet {
-	out := litSet{lits: [][]byte{{}}}
+	out := litSet{lits: []lit{0}}
 	for i, e := range es {
 		s := extract(e)
 		if s.open || len(out.lits)*len(s.lits) > maxPatternAtoms {
@@ -397,70 +472,49 @@ func crossAll(es []expression) litSet {
 			break
 		}
 	}
-	return keepFirst(out)
+	out.inexact, out.cut = out.inexact || out.cut, false
+	return out
 }
 
+// crossInto is every literal of a followed by every literal of b. Cutting each result at
+// four bytes as it is made gives the literals that cutting once at the end would.
 func crossInto(a, b litSet) litSet {
-	out := litSet{inexact: a.inexact || b.inexact, lits: make([][]byte, 0, len(a.lits)*len(b.lits))}
+	out := litSet{inexact: a.inexact || b.inexact, cut: a.cut, lits: make([]lit, 0, len(a.lits)*len(b.lits))}
 	for _, x := range a.lits {
 		for _, y := range b.lits {
-			l := make([]byte, 0, len(x)+len(y))
-			out.lits = append(out.lits, append(append(l, x...), y...))
+			l, cut := x.join(y)
+			out.lits = append(out.lits, l)
+			out.cut = out.cut || cut
 		}
 	}
 	return out
 }
 
-func keepFirst(s litSet) litSet {
-	for i, l := range s.lits {
-		if len(l) > atomSize {
-			s.lits[i], s.inexact = l[:atomSize], true
-		}
-	}
-	return s
-}
-
-// pack turns a literal of up to four bytes into a map key.
-func pack(l []byte) uint64 {
-	k := uint64(len(l))
-	for _, b := range l {
-		k = k<<8 | uint64(b)
-	}
-	return k
-}
-
 // optimize is the engine's optimize_seq: literals that differ only in a last byte taking
-// all 256 values become their common prefix, and repeated literals are dropped.
-func optimize(lits [][]byte) [][]byte {
+// all 256 values become their common prefix, and repeated literals are dropped. It works in
+// place and leaves the literals in no particular order; only the set matters to the caller.
+func optimize(lits []lit) []lit {
 	if len(lits) < 2 {
 		return lits
 	}
-	seen := make(map[uint64]bool, len(lits))
-	out := make([][]byte, 0, len(lits))
-	lasts := map[uint64]int{} // prefix -> how many different last bytes
-	for _, l := range lits {
-		if k := pack(l); !seen[k] {
-			seen[k] = true
-			out = append(out, l)
-			if len(l) > 0 {
-				lasts[pack(l[:len(l)-1])]++
-			}
-		}
+	slices.Sort(lits)
+	lits = slices.Compact(lits)
+	if len(lits) < 256 {
+		return lits
 	}
-	if len(out) < 256 {
-		return out
-	}
-	lits, out = out, out[:0:0]
-	done := map[uint64]bool{}
-	for _, l := range lits {
-		if len(l) > 0 && lasts[pack(l[:len(l)-1])] == 256 {
-			l = l[:len(l)-1]
-			if done[pack(l)] {
-				continue
-			}
-			done[pack(l)] = true
+	out := lits[:0]
+	for i := 0; i < len(lits); {
+		// Sorted, the literals with one prefix and every last byte are 256 neighbours.
+		j := i + 1
+		for j < len(lits) && lits[j]>>8 == lits[i]>>8 {
+			j++
 		}
-		out = append(out, l)
+		if n := lits[i].len(); n > 0 && j-i == 256 {
+			out = append(out, lit(n-1)<<32|lit(uint32(lits[i])>>8))
+		} else {
+			out = append(out, lits[i:j]...)
+		}
+		i = j
 	}
 	return out
 }
@@ -468,13 +522,14 @@ func optimize(lits [][]byte) [][]byte {
 // The same instruction skeletons recur in thousands of patterns, and expanding one can
 // mean 16384 literals, so the results are remembered by the tokens they came from.
 var (
-	memoMu sync.Mutex
-	memo   = map[string]atomSet{}
+	memoMu   sync.Mutex
+	memo     = map[string]atomSet{}
+	memoInfo = map[string]seqInfo{}
 )
 
-func remembered(key string, compute func() atomSet) atomSet {
+func remembered(key []byte, compute func() atomSet) atomSet {
 	memoMu.Lock()
-	s, ok := memo[key]
+	s, ok := memo[string(key)]
 	memoMu.Unlock()
 	if ok {
 		return s
@@ -484,44 +539,42 @@ func remembered(key string, compute func() atomSet) atomSet {
 	if len(memo) > 1<<18 {
 		memo = map[string]atomSet{}
 	}
-	memo[key] = s
+	memo[string(key)] = s
 	memoMu.Unlock()
 	return s
 }
 
-func writeKey(sb *strings.Builder, tokens []HexToken) {
+func appendKey(k []byte, tokens []HexToken) []byte {
 	for _, t := range tokens {
 		switch t.T {
 		case TByte:
-			sb.Write([]byte{'b', t.V})
+			k = append(k, 'b', t.V)
 		case TMasked:
-			sb.Write([]byte{'m', t.V & t.Mask, t.Mask})
+			k = append(k, 'm', t.V&t.Mask, t.Mask)
 		case TJump:
-			sb.Write([]byte{'j', byte(t.Min), byte(t.Min >> 8), byte(t.Max), byte(t.Max >> 8)})
+			k = append(k, 'j', byte(t.Min), byte(t.Min>>8), byte(t.Max), byte(t.Max>>8))
 		case TAlt:
-			sb.WriteByte('(')
+			k = append(k, '(')
 			for _, o := range t.Options {
-				writeKey(sb, o)
-				sb.WriteByte('|')
+				k = append(appendKey(k, o), '|')
 			}
-			sb.WriteByte(')')
+			k = append(k, ')')
 		}
 	}
+	return k
 }
 
-func (e expression) key(sb *strings.Builder) {
+func (e expression) appendKey(k []byte) []byte {
 	if e.run != nil {
-		sb.WriteByte('r')
+		k = append(k, 'r')
 		if len(e.run) > atomSize {
-			sb.Write(e.run[:atomSize])
-			sb.WriteByte('+')
+			k = append(append(k, e.run[:atomSize]...), '+')
 		} else {
-			sb.Write(e.run)
+			k = append(k, e.run...)
 		}
-		sb.WriteByte(';')
-		return
+		return append(k, ';')
 	}
-	writeKey(sb, []HexToken{e.tok})
+	return appendKey(k, []HexToken{e.tok})
 }
 
 // atomSet is a candidate set of atoms with what the engine compares them by.
@@ -531,17 +584,18 @@ type atomSet struct {
 	exact           bool
 }
 
-func newAtomSet(lits [][]byte, exact bool) atomSet {
+// newAtomSet measures the atoms a literal set becomes. It reorders lits and writes to them.
+func newAtomSet(lits []lit, exact bool) atomSet {
 	lits = optimize(optimize(lits)) // once when the set is built, once when it becomes atoms
 	s := atomSet{n: len(lits), minLen: 1 << 30, minQ: 1 << 30, exact: exact}
 	for _, l := range lits {
-		q := atomQuality(l)
+		q := l.quality()
 		s.sumQ += q
 		if q < s.minQ {
 			s.minQ = q
 		}
-		if len(l) < s.minLen {
-			s.minLen = len(l)
+		if l.len() < s.minLen {
+			s.minLen = l.len()
 		}
 	}
 	return s
@@ -587,6 +641,17 @@ func (s atomSet) better(o atomSet) bool {
 	return s.exact && o.exact && s.n < o.n
 }
 
+// seqInfo is what the engine's choice of expressions to join reads of a literal set: its
+// counts. The literals themselves are only built for a set of atoms not yet remembered.
+type seqInfo struct {
+	n, minLen     int
+	inexact, open bool
+}
+
+func infoOf(s litSet) seqInfo {
+	return seqInfo{n: len(s.lits), minLen: s.minLen(), inexact: s.inexact, open: s.open}
+}
+
 // bestAtoms follows the engine over one concatenation: every run of exact bytes, masked
 // byte and alternation proposes atoms, so does the concatenation from each position on,
 // and the best set by the engine's ordering is kept.
@@ -598,11 +663,20 @@ func bestAtoms(tokens []HexToken, top bool) atomSet {
 		}
 	}
 	es := expressions(tokens)
-	seqs := make([]litSet, len(es))
+	infos := make([]seqInfo, len(es))
+	sets := make([]*litSet, len(es))
+	seq := func(i int) litSet { // the literals of expression i, built when first asked for
+		if sets[i] == nil {
+			s := extract(es[i])
+			sets[i] = &s
+		}
+		return *sets[i]
+	}
+	var key []byte
 	for i, e := range es {
-		seqs[i] = extract(e)
 		switch {
 		case e.run != nil: // the best window of the run
+			infos[i] = seqInfo{n: 1, minLen: min(len(e.run), atomSize), inexact: len(e.run) > atomSize}
 			lo, q := 0, -1<<31
 			for j := 0; j+atomSize <= len(e.run) || j == 0; j++ {
 				hi := j + atomSize
@@ -617,16 +691,31 @@ func bestAtoms(tokens []HexToken, top bool) atomSet {
 			if hi > len(e.run) {
 				hi = len(e.run)
 			}
-			propose(newAtomSet([][]byte{e.run[lo:hi]}, top && len(es) == 1 && len(e.run) <= atomSize))
+			propose(atomSet{n: 1, minLen: hi - lo, minQ: q, sumQ: q, exact: top && len(es) == 1 && len(e.run) <= atomSize})
 		case e.tok.T == TMasked:
+			lits := maskLits(e.tok.V, e.tok.Mask)
+			infos[i] = seqInfo{n: len(lits), minLen: 1}
 			if e.tok.Mask != 0 {
-				propose(newAtomSet(seqs[i].lits, false))
+				key = append(key[:0], 'm', e.tok.V&e.tok.Mask, e.tok.Mask)
+				propose(remembered(key, func() atomSet { return newAtomSet(slices.Clone(lits), false) }))
 			}
 		case e.tok.T == TAlt:
-			var sb strings.Builder
-			e.key(&sb)
-			tok, lits := e.tok, seqs[i]
-			propose(remembered("u"+sb.String(), func() atomSet {
+			key = e.appendKey(append(key[:0], 'u'))
+			memoMu.Lock()
+			info, ok := memoInfo[string(key[1:])]
+			memoMu.Unlock()
+			if !ok {
+				info = infoOf(seq(i))
+				memoMu.Lock()
+				if len(memoInfo) > 1<<18 {
+					memoInfo = map[string]seqInfo{}
+				}
+				memoInfo[string(key[1:])] = info
+				memoMu.Unlock()
+			}
+			infos[i] = info
+			tok := e.tok
+			propose(remembered(key, func() atomSet {
 				union := atomSet{minLen: 1 << 30, minQ: 1 << 30}
 				for _, o := range tok.Options {
 					b := bestAtoms(o, false)
@@ -644,31 +733,34 @@ func bestAtoms(tokens []HexToken, top bool) atomSet {
 				}
 				return union
 			}))
-			if !lits.open {
-				propose(remembered("x"+sb.String(), func() atomSet { return newAtomSet(lits.lits, false) }))
+			if !info.open {
+				key[0] = 'x'
+				propose(remembered(key, func() atomSet { return newAtomSet(slices.Clone(seq(i).lits), false) }))
 			}
+		default:
+			infos[i] = seqInfo{minLen: -1, open: true}
 		}
 	}
 	if len(es) < 2 {
 		return best
 	}
 	for i := range es { // concat_seq from each position
-		first := seqs[i]
-		if first.open || (len(first.lits) == 256 && first.minLen() <= 1) {
+		first := infos[i]
+		if first.open || (first.n == 256 && first.minLen <= 1) {
 			continue
 		}
 		tail := 0 // expressions at the end that may be empty are not candidates
-		for j := len(es) - 1; j > i && !seqs[j].open && seqs[j].minLen() == 0; j-- {
+		for j := len(es) - 1; j > i && !infos[j].open && infos[j].minLen == 0; j-- {
 			tail++
 		}
 		// Which expressions the cross product takes, worked out on counts alone.
 		added, total, count, inexact := 0, 0, 1, false
-		for _, s := range seqs[i : len(es)-tail] {
-			if s.open || count*len(s.lits) > maxPatternAtoms {
+		for _, s := range infos[i : len(es)-tail] {
+			if s.open || count*s.n > maxPatternAtoms {
 				break
 			}
-			total += s.minLen()
-			count *= len(s.lits)
+			total += s.minLen
+			count *= s.n
 			inexact = inexact || s.inexact
 			added++
 			if total >= atomSize || inexact {
@@ -679,22 +771,19 @@ func bestAtoms(tokens []HexToken, top bool) atomSet {
 			continue
 		}
 		exact := top && i == 0 && added == len(es) && !inexact
-		var sb strings.Builder
+		key = append(key[:0], 'c')
 		if exact {
-			sb.WriteByte('e')
-		} else {
-			sb.WriteByte('c')
+			key[0] = 'e'
 		}
 		for _, e := range es[i : i+added] {
-			e.key(&sb)
+			key = e.appendKey(key)
 		}
-		taken := seqs[i : i+added]
-		propose(remembered(sb.String(), func() atomSet {
-			out := litSet{lits: [][]byte{{}}}
-			for _, s := range taken {
-				out = crossInto(out, s)
+		propose(remembered(key, func() atomSet {
+			out := litSet{lits: []lit{0}}
+			for j := i; j < i+added; j++ {
+				out = crossInto(out, seq(j))
 			}
-			return newAtomSet(keepFirst(out).lits, exact)
+			return newAtomSet(out.lits, exact)
 		}))
 	}
 	return best

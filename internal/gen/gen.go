@@ -355,16 +355,18 @@ func Generate(o Options) *Result {
 // splitRule divides a rule whose patterns hold more atoms than one YARA-X compilation
 // takes into rules named name_001, name_002, … that each fit. Other rules come back as they are.
 func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
-	for _, p := range r.Patterns {
-		r.Atoms += p.IR.Atoms()
+	atoms := make([]int, len(r.Patterns))
+	for i, p := range r.Patterns {
+		atoms[i] = p.IR.Atoms()
+		r.Atoms += atoms[i]
 	}
 	if maxAtoms <= 0 || r.Atoms <= maxAtoms {
 		return []*Rule{r}
 	}
 	var parts []*Rule
 	var cur *Rule
-	for _, p := range r.Patterns {
-		a := p.IR.Atoms()
+	for i, p := range r.Patterns {
+		a := atoms[i]
 		if cur == nil || cur.Atoms+a > maxAtoms {
 			cur = &Rule{Tags: r.Tags}
 			parts = append(parts, cur)
