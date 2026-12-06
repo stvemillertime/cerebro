@@ -15,7 +15,8 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
   vectors need a source someone else can check; nothing from memory.
 - **Family data is opt-in.** Nothing taken from a malware family goes into a generic set
   or key set. An alphabet, key or chain that a public report gives for a family goes in
-  `internal/transform/familydata.go` (or `familyChains` in `internal/sets/sets.go`), with
+  `internal/transform/familydata.go` (or `familyChains` in `internal/sets/sets.go`; a hash
+  seed or final XOR in `seededHashes` there, with a published value in `TestSeededHashes`), with
   the family and the report, only after it is checked character for character against the
   report itself, and only if the report applies it to the plain data. It needs a known
   answer in `familyVectors` (`internal/pipeline/family_test.go`).

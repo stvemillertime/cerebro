@@ -24,7 +24,8 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `compress` | 1 | Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input. |
 | `layout` | 9 | Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes. |
 | `crypto` | 24 | Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. About 450 to 650 patterns per input, so three inputs fit the default --max-patterns. Your own keys go in --keys-file or -t 'aes(key=…)'. |
-| `families` | 20 | Opt-in family data: what public reports give for named malware families, each entry checked against its report. Base64 under the alphabets of Siesta, Seinup, ROADSWEEP and CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; and the Lazarus SQCSVC traffic encoding. No other set and no other key set holds any of this. Narrow by nature: a pattern says a known family's scheme was used on your string, and the RC4 patterns match only at the start of the encrypted data. About 1,000 patterns for a 12-character input. |
+| `families` | 28 | Opt-in family data: what public reports give for named malware families, each entry checked against its report. Base64 under the alphabets of Siesta, Seinup, ROADSWEEP and CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; the Lazarus SQCSVC traffic encoding; and API hashes with the constants of SUNBURST (FNV-1a, 64 bits, XOR), of the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and of six djb2 variants in OALabs HashDB. No other set and no other key set holds any of this. Narrow by nature: a pattern says a known family's scheme was used on your string, and the RC4 patterns match only at the start of the encrypted data. About 1,000 patterns for a 12-character input. |
+| `hash` | 47 | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) \| imm_x86' asks for the instruction itself. Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 60 patterns per input. Seeds and other constants from samples are in the families set. |
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 298 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
 | `tight` | 98 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
@@ -47,6 +48,7 @@ Stack-string mutations exist once per architecture, as `stack_ARCH`: `x86`, `x64
 - **encoding**: [`hex`](#hex) [`xesc`](#xesc) [`decimal`](#decimal) [`octal`](#octal) [`binary`](#binary) [`bytearray`](#bytearray) [`url`](#url) [`percentu`](#percentu) [`htmlent`](#htmlent) [`uesc`](#uesc) [`qp`](#qp) [`utf7`](#utf7) [`ebcdic`](#ebcdic) [`bcd`](#bcd) [`nibbles`](#nibbles)
 - **script**: [`fromcharcode`](#fromcharcode) [`vbachr`](#vbachr) [`pschar`](#pschar) [`split`](#split) [`caret`](#caret) [`backtick`](#backtick)
 - **family**: [`bloodalchemy`](#bloodalchemy) [`sqcsvc`](#sqcsvc)
+- **hash**: [`hash`](#hash) [`imm_x86`](#imm_x86)
 - **layout**: [`lenprefix`](#lenprefix)
 - **modifier**: [`ascii`](#ascii) [`wide`](#wide) [`nocase`](#nocase) [`fullword`](#fullword) [`private`](#private) [`xor`](#xor) [`base64`](#base64) [`base64wide`](#base64wide)
 - **stack_x86**: [`stack_x86`](#stack_x86)
@@ -1880,6 +1882,71 @@ Examples:
 References:
 
 - <https://blog.lexfo.fr/ressources/Lexfo-WhitePaper-The_Lazarus_Constellation.pdf>
+
+## Family: hash
+
+### hash
+
+`hash(alg,case?,wide?,nul?,seed?,xor?,endian?,module?)` — API hash value
+
+The hash of the input, as the 4 or 8 bytes of the value: what a program holds when it finds an API function, a library or a process by the hash of its name and never stores the name. Give a name as the input (LoadLibraryA, kernel32.dll). Algorithms: ror13 (rotate right 13, add the byte); rol7xor (rotate left 7, XOR the byte); djb2 (times 33, add the byte; starts at 5381); djb2xor (times 33, XOR the byte; starts at 5381); sdbm (times 65599, add the byte); fnv1 (FNV-1, 32 bits); fnv1a (FNV-1a, 32 bits); fnv64 (FNV-1, 64 bits); fnv64a (FNV-1a, 64 bits); crc32 (CRC-32 (zlib, PNG, RtlComputeCrc32)); crc32c (CRC-32C (Castagnoli; the SSE4.2 crc32 instruction)); joaat (Jenkins one-at-a-time); adler32 (Adler-32; starts at 1); murmur3 (MurmurHash3, 32 bits; the seed is 0 unless given); poly31 (times 31, add the byte (Java's String.hashCode)); blockapi (the block_api stub of Metasploit and Cobalt Strike: ROR13 of the library name in upper case as UTF-16LE with its terminator, plus ROR13 of the function name with its terminator). case, wide and nul change what is hashed, seed the value the hash starts from, xor the value at the end. Follow it with imm_x86 for the value inside an instruction.
+
+- Kind: `bytes` · Align: `any` · Needs at least 1 bytes of input
+- Limit: The pattern is the hash value alone, so it matches a table or an instruction that holds it, wherever that is, and anything else that happens to hold the same bytes: a 4-byte value is a weak signal. Hash several names and ask for more than one (--condition 2 or more). A build that changes the algorithm, the seed or the case gives other values.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `alg` | enum | required | Hash algorithm One of: `ror13`, `rol7xor`, `djb2`, `djb2xor`, `sdbm`, `fnv1`, `fnv1a`, `fnv64`, `fnv64a`, `crc32`, `crc32c`, `joaat`, `adler32`, `murmur3`, `poly31`, `blockapi`. |
+| `case` | enum | `asis` | Case of the name when it is hashed. or20 sets bit 5 of every byte, as loaders do in place of lower-casing: it also changes _ and @ One of: `asis`, `lower`, `upper`, `or20`. |
+| `wide` | bool | `false` | Hash the name as UTF-16LE, byte by byte: library names in the loader's module list are wide |
+| `nul` | bool | `false` | Hash the terminating NUL too (two bytes of it with wide) |
+| `seed` | string |  | Value the hash starts from, in place of the algorithm's own, e.g. 0x1505 |
+| `xor` | string |  | Value XORed into the result |
+| `endian` | enum | `little` | Byte order of the value in the pattern One of: `little`, `big`. |
+| `module` | string |  | For blockapi: the library the function is in (kernel32.dll), or common for one pattern for each of kernel32.dll, ntdll.dll, kernelbase.dll, advapi32.dll, user32.dll, shell32.dll, ole32.dll, ws2_32.dll, wininet.dll, winhttp.dll, crypt32.dll, msvcrt.dll |
+
+Examples:
+
+- `hash(ror13)`: `"LoadLibraryA"` → `"\x8eN\x0e\xec"`
+- `hash(crc32,endian=big)`: `"123456789"` → `"\xcb\xf49&"`
+- `hash(djb2,case=lower)`: `"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"` → `"\x90\xb6\xfeK"`
+- `hash(blockapi,module=kernel32.dll)`: `"LoadLibraryA"` → `"Lw&\a"`
+- `hash(fnv64a,case=lower,xor=6605813339339102567)`: `"apimonitor-x64"` → `"?;\xe3Vi\xd7\n$"`
+- `hash(poly31,case=or20,seed=0x6c6c6a62)`: `"VirtualAlloc"` → `"l\x1a\xa7\x91"`
+
+References:
+
+- <https://attack.mitre.org/techniques/T1027/007/>
+- <https://github.com/OALabs/hashdb>
+- <https://github.com/mandiant/flare-floss>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/ror13_add.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/rol7_xor.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/mult21_add.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/sdbm_65599_x64.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/fnv1.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/fnv1a.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/fnv1_64.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/fnv1a_64.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/crc32.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/brc4_joaat.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/adler32_666.py>
+- <https://github.com/OALabs/hashdb/blob/main/algorithms/murmur3_4CDC03.py>
+- <https://github.com/rapid7/metasploit-framework/blob/master/external/source/shellcode/windows/x86/src/hash.py>
+
+### imm_x86
+
+`imm_x86` — x86 and x64 immediate operand
+
+A 4-byte value as the constant of an x86 or x64 instruction, in one pattern: push imm32 (68), mov r32, imm32 (b8 to bf), cmp eax, imm32 (3d) and cmp r32, imm32 (81 f8 to 81 ff). hash(ror13) | imm_x86 is a hash that code pushes before a call to its resolver, loads into a register or compares against the hash of each export. An 8-byte value is the constant of mov r64, imm64 (48 or 49, then b8 to bf). The prefix that selects r8 to r15 comes before the opcode and needs no pattern of its own.
+
+- Kind: `emitter` · Align: `any` · Needs at least 4 bytes of input
+- Limit: Matches the value only as the operand of these instructions. A value stored in a table of hashes, built by other instructions (mov to memory, xor, add) or compared in memory needs the bare value: the hash step without imm_x86. One opcode byte in front of four fixed bytes is little more than the four bytes: still a weak signal for one name.
+
+References:
+
+- <https://www.felixcloutier.com/x86/push>
+- <https://www.felixcloutier.com/x86/mov>
+- <https://www.felixcloutier.com/x86/cmp>
 
 ## Family: layout
 

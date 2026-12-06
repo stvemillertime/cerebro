@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/stvemillertime/cerebro/internal/arch"
+	"github.com/stvemillertime/cerebro/internal/hash"
 	"github.com/stvemillertime/cerebro/internal/transform"
 )
 
@@ -140,13 +141,44 @@ var familyChains = []string{
 	"addxorinc(0x27) | base64(alphabet=bs2005)", // BS2005 (Ke3chang): data sent to the C2 server, in the sample whose constant ESET gives
 }
 
+// seededHashes are API hashes with a starting value or a final XOR that a public source
+// gives: the same algorithms as the hash set, with a constant taken from samples, so they
+// are family data. The sources are in CREDITS.md and in the README.
+var seededHashes = []string{
+	"hash(fnv64a,case=lower,xor=6605813339339102567)", // SUNBURST: process, service and driver names
+	"hash(poly31,case=or20,seed=0x6c6c6a62)",          // the reflective loader of Amatera Stealer and of a ClickFix chain: export names
+	"hash(djb2,case=lower,seed=0x624)",                // HashDB djb2_lowercase
+	"hash(djb2,case=upper,seed=5385)",                 // HashDB djb2_seed5385_upper
+	"hash(djb2,case=upper,seed=3698)",                 // HashDB DJB2_Upper_3698
+	"hash(djb2,case=upper,seed=4919)",                 // HashDB djb2_uppercase
+	"hash(djb2,case=upper,seed=8952)",                 // HashDB mul21_add_seed_8952: PikaBot, February 2024
+	"hash(djb2,seed=0x170f)",                          // HashDB mult21_add_170f
+}
+
+// apiHashes is the hash set: the name under every algorithm, as it is and in lower and
+// upper case; the library half of block_api on its own; and block_api for the common
+// libraries. Only the bare value: an instruction that holds a value holds its bytes, so
+// the bare pattern finds it too, and a second pattern for the same value (| imm_x86)
+// would let one constant count twice under --condition N.
+func apiHashes() []string {
+	var out []string
+	for _, a := range hash.All() {
+		for _, c := range []string{"", ",case=lower", ",case=upper"} {
+			out = append(out, "hash("+a.ID+c+")")
+		}
+	}
+	return append(out, "hash(ror13,case=upper,wide=true,nul=true)", // a library name as block_api hashes it
+		"hash(blockapi,module=common)")
+}
+
 // families is the opt-in family data: base64 under each family alphabet, RC4 and
 // repeating XOR under the family keys, bare and as base64 text, the fixed chains, and the
-// family transforms.
+// family transforms, and the API hashes with a seed from samples.
 func families() []string {
 	out := alphabetsOf(true)
 	out = append(out, "rc4(keys=families)", "rc4(keys=families) | base64", "xorkey(keys=families)", "xorkey(keys=families) | base64", "xorkey(keys=families) | hex | nocase", "utf16le | xorkey(keys=families)")
 	out = append(out, familyChains...)
+	out = append(out, seededHashes...)
 	for _, t := range transform.All() {
 		if t.Family == "family" {
 			out = append(out, familyPipelines[t.ID]...)
@@ -307,8 +339,11 @@ var all = []Set{
 		"A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. " +
 		"About 450 to 650 patterns per input, so three inputs fit the default --max-patterns. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
 	{"families", "Opt-in family data: what public reports give for named malware families, each entry checked against its report. Base64 under the alphabets of Siesta, Seinup, ROADSWEEP and CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; " +
-		"RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; and the Lazarus SQCSVC traffic encoding. " +
+		"RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; the Lazarus SQCSVC traffic encoding; and API hashes with the constants of SUNBURST (FNV-1a, 64 bits, XOR), of the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and of six djb2 variants in OALabs HashDB. " +
 		"No other set and no other key set holds any of this. Narrow by nature: a pattern says a known family's scheme was used on your string, and the RC4 patterns match only at the start of the encrypted data. About 1,000 patterns for a 12-character input.", families()},
+	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +
+		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
+		"Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 60 patterns per input. Seeds and other constants from samples are in the families set.", apiHashes()},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
 	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
 	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
