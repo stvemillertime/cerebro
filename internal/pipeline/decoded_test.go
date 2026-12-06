@@ -390,9 +390,11 @@ func TestReviewFixes(t *testing.T) {
 			t.Errorf("%s = %q, want %q", step, got, want)
 		}
 	}
-	// The standard alphabet backwards, with its cases swapped, and with the digits between the cases (Python: b64encode, then str.translate).
+	// The standard alphabet backwards, with its cases swapped, with the digits between the cases, and with +/ in front (Python: b64encode, then str.translate).
 	for step, want := range map[string]string{"base64x(mode=whole,alphabet=reversed)": "qZaNi4qek76Tk5Cc", "base64x(mode=whole,alphabet=swapcase)": "vMLYDhvHBefSBg9J",
-		"base64x(mode=whole,alphabet=digitmid)": "Vcbo3HV71EFi1Gz9", "base64x(mode=whole,alphabet=digitmidswap)": "vCBO3hv71efI1gZ9"} {
+		"base64x(mode=whole,alphabet=digitmid)": "Vcbo3HV71EFi1Gz9", "base64x(mode=whole,alphabet=digitmidswap)": "vCBO3hv71efI1gZ9",
+		"base64x(mode=whole,alphabet=symuld)": "TkjwbFTfZCDqZE7h", "base64x(mode=whole,alphabet=symlud)": "tKJWBftFzcdQze7H", "base64x(mode=whole,alphabet=symudl)": "Ta9m1FT5ZCDgZEx7",
+		"base64x(mode=whole,alphabet=symldu)": "tA9M1ft5zcdGzeX7", "base64x(mode=whole,alphabet=symdul)": "JaZmR5JVP23gP4xX", "base64x(mode=whole,alphabet=symdlu)": "jAzMr5jvp23Gp4Xx"} {
 		if got := string(values(t, step, []byte("VirtualAlloc"))[0]); got != want {
 			t.Errorf("%s = %q, want %q", step, got, want)
 		}

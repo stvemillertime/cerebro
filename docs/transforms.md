@@ -17,7 +17,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `modifiers` | 5 | Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each. |
 | `rearrange` | 6 | The same bytes in a different order. |
 | `substitute` | 5 | Letter-substitution ciphers. |
-| `encodings` | 79 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
+| `encodings` | 85 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
 | `ciphers` | 21 | Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet). |
 | `layered` | 17 | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers. |
 | `decoded` | 26 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, and add-and-XOR by position. About 2,400 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key). |
@@ -29,7 +29,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 298 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
 | `tight` | 98 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 666 | Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. About 30,000 patterns per input for every architecture, far more than the default --max-patterns allows: raise it (--max-patterns 0 for no limit) and narrow with --arch. The rules are divided over several files when they pass --max-atoms, so write them with -o. |
+| `all` | 672 | Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. About 30,000 patterns per input for every architecture, far more than the default --max-patterns allows: raise it (--max-patterns 0 for no limit) and narrow with --arch. The rules are divided over several files when they pass --max-atoms, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -235,7 +235,7 @@ Base64 as explicit text: one pattern per alignment, trimmed to the characters th
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `mode` | enum | `offsets` | offsets: one pattern per alignment (3), matches inside longer encoded data. whole: the value encoded on its own, with padding One of: `offsets`, `whole`. |
-| `alphabet` | string | `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/` | 64 characters, or a named alphabet: urlsafe, filesafe, xml, y64, z64, digit64, swapcase, digitmid, digitmidswap, reversed, crypt, bcrypt, xx, uu, binhex, rot13, atom128, megan35, zong22, hazz15 (default: standard; `cerebro list` gives each one's order and source, and the alphabets of malware families, which are also taken by name) |
+| `alphabet` | string | `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/` | 64 characters, or a named alphabet: urlsafe, filesafe, xml, y64, z64, digit64, swapcase, digitmid, digitmidswap, reversed, crypt, bcrypt, xx, symuld, symlud, symudl, symldu, symdul, symdlu, uu, binhex, rot13, atom128, megan35, zong22, hazz15 (default: standard; `cerebro list` gives each one's order and source, and the alphabets of malware families, which are also taken by name) |
 
 Examples:
 
@@ -2072,7 +2072,7 @@ Base64, done by YARA-X itself: one pattern covers all three alignments. Takes a 
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `alphabet` | string |  | 64 characters, or a named alphabet: urlsafe, filesafe, xml, y64, z64, digit64, swapcase, digitmid, digitmidswap, reversed, crypt, bcrypt, xx, uu, binhex, rot13, atom128, megan35, zong22, hazz15 (default: standard; `cerebro list` gives each one's order and source, and the alphabets of malware families, which are also taken by name) |
+| `alphabet` | string |  | 64 characters, or a named alphabet: urlsafe, filesafe, xml, y64, z64, digit64, swapcase, digitmid, digitmidswap, reversed, crypt, bcrypt, xx, symuld, symlud, symudl, symldu, symdul, symdlu, uu, binhex, rot13, atom128, megan35, zong22, hazz15 (default: standard; `cerebro list` gives each one's order and source, and the alphabets of malware families, which are also taken by name) |
 
 References:
 
@@ -2088,7 +2088,7 @@ Base64 whose output text is UTF-16LE. Takes a custom alphabet.
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `alphabet` | string |  | 64 characters, or a named alphabet: urlsafe, filesafe, xml, y64, z64, digit64, swapcase, digitmid, digitmidswap, reversed, crypt, bcrypt, xx, uu, binhex, rot13, atom128, megan35, zong22, hazz15 (default: standard; `cerebro list` gives each one's order and source, and the alphabets of malware families, which are also taken by name) |
+| `alphabet` | string |  | 64 characters, or a named alphabet: urlsafe, filesafe, xml, y64, z64, digit64, swapcase, digitmid, digitmidswap, reversed, crypt, bcrypt, xx, symuld, symlud, symudl, symldu, symdul, symdlu, uu, binhex, rot13, atom128, megan35, zong22, hazz15 (default: standard; `cerebro list` gives each one's order and source, and the alphabets of malware families, which are also taken by name) |
 
 References:
 

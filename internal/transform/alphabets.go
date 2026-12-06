@@ -45,6 +45,13 @@ var base64Alphabets = []Alphabet{
 	{"crypt", "./" + digits + upper + lower, "The characters of Unix crypt(3) hashes and of itoa64, in base64's bit order (the hashes themselves pack bits differently).", "https://man.openbsd.org/crypt.3", "", ""},
 	{"bcrypt", "./" + upper + lower + digits, "The order of bcrypt hashes.", "https://www.usenix.org/legacy/events/usenix99/provos/provos_html/node7.html", "", ""},
 	{"xx", "+-" + digits + upper + lower, "The xxencode alphabet. The xxencode step adds the line format.", "https://en.wikipedia.org/wiki/Xxencoding", "", ""},
+	// After crypt, bcrypt and xx: where one of these gives the same pattern as one of those, the sourced name is kept.
+	{"symuld", "+/" + upper + lower + digits, "The symbols +/ first, then uppercase, lowercase, digits. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
+	{"symlud", "+/" + lower + upper + digits, "The symbols +/ first, then lowercase, uppercase, digits. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
+	{"symudl", "+/" + upper + digits + lower, "The symbols +/ first, then uppercase, digits, lowercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
+	{"symldu", "+/" + lower + digits + upper, "The symbols +/ first, then lowercase, digits, uppercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
+	{"symdul", "+/" + digits + upper + lower, "The symbols +/ first, then digits, uppercase, lowercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
+	{"symdlu", "+/" + digits + lower + upper, "The symbols +/ first, then digits, lowercase, uppercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
 	{"uu", "`!\"#$%&'()*+,-./" + digits + ":;<=>?@" + upper + "[\\]^_", "The uuencode alphabet, with ` for zero. The uuencode step adds the line format.", "https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html", "", ""},
 	{"binhex", "!\"#$%&'()*+,-012345689@ABCDEFGHIJKLMNPQRSTUVXYZ[`abcdefhijklmpqr", "The BinHex 4.0 alphabet.", "https://www.rfc-editor.org/rfc/rfc1741", "", ""},
 	{"rot13", "NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm" + digits + "+/", "Base64 text passed through ROT13.", refCyberChef, "", ""},
