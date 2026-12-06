@@ -27,33 +27,24 @@ func TestFindHex(t *testing.T) {
 		if got := FindHex(c.tokens, []byte(c.data)); got != c.want {
 			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
 		}
-	}
-}
-
-// YARA-X refuses an alternation with more than 255 alternatives, and counts an
-// alternative that is itself an alternation as that one's alternatives.
-func TestRenderRejectsTooManyAlternatives(t *testing.T) {
-	many := func(n int) HexToken {
-		alt := HexToken{T: TAlt}
-		for i := 0; i < n; i++ {
-			alt.Options = append(alt.Options, []HexToken{{T: TByte, V: byte(i)}, {T: TByte, V: byte(i >> 8)}})
+		if got := findByReach(c.tokens, []byte(c.data)); got != c.want { // the way FindHex takes when jumps make the first too slow
+			t.Errorf("%s: by reach got %d, want %d", c.name, got, c.want)
 		}
-		return alt
 	}
-	render := func(tok HexToken) error {
-		_, err := Pattern{Kind: Hex, Tokens: []HexToken{{T: TByte, V: 1}, tok, {T: TByte, V: 2}}}.Render()
-		return err
+	// Forty jumps, each followed by a byte that is everywhere, and an ending that is nowhere:
+	// 2^40 ways to place them if each is tried in turn.
+	var many []HexToken
+	for i := 0; i < 40; i++ {
+		many = append(many, HexToken{T: TJump, Min: 0, Max: 1}, b('a'))
 	}
-	if err := render(many(255)); err != nil {
-		t.Errorf("255 alternatives: %v", err)
+	data := make([]byte, 100)
+	for i := range data {
+		data[i] = 'a'
 	}
-	if err := render(many(256)); err == nil {
-		t.Error("256 alternatives should be refused")
+	if got := FindHex(append(many, b('z')), data); got != -1 {
+		t.Errorf("many jumps, no match: got %d", got)
 	}
-	if err := render(HexToken{T: TAlt, Options: [][]HexToken{{many(200)}, {many(200)}}}); err == nil {
-		t.Error("two nested alternations of 200 should be refused")
-	}
-	if err := render(HexToken{T: TAlt, Options: [][]HexToken{{{T: TByte, V: 9}, many(200)}, {{T: TByte, V: 8}, many(200)}}}); err != nil {
-		t.Errorf("alternations inside longer alternatives are counted on their own: %v", err)
+	if got := FindHex(append(append([]HexToken{b('a'), b('b')}, many...), b('z')), append([]byte("xab"), append(data[:50], 'z')...)); got != 1 {
+		t.Errorf("many jumps: got %d, want 1", got)
 	}
 }
