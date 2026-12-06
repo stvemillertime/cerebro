@@ -87,7 +87,7 @@ type Rule struct {
 	Tags      []string    `json:"tags,omitempty"`
 	Meta      [][2]string `json:"-"`
 	Condition string      `json:"condition"`
-	Atoms     int         `json:"atoms"` // estimate of the atoms YARA-X extracts; see ir.Pattern.Atoms
+	Atoms     int         `json:"atoms"` // estimate of the atoms YARA-X extracts; see ir.Pattern.Atoms. 0 over the pattern budget
 	Patterns  []*Pattern  `json:"-"`
 	IDs       []string    `json:"patterns"`
 }
@@ -101,7 +101,7 @@ type File struct {
 // Result is everything a run produced.
 type Result struct {
 	Rules       []*Rule
-	Files       []*File // the rules in order, divided so that each file stays under Options.MaxAtoms
+	Files       []*File // the rules in order, divided so that each file stays under Options.MaxAtoms; none over the pattern budget
 	Patterns    []*Pattern
 	Diagnostics []diag.Diagnostic
 }
@@ -325,12 +325,24 @@ func Generate(o Options) *Result {
 			}
 		}
 	}
+	// Over the budget nothing is written, so the rules are not sized or divided either:
+	// estimating atoms is most of the work of a large run. Every pattern is still counted,
+	// because the count is what the user needs to choose a budget.
+	total := 0
+	for _, b := range order {
+		total += len(b.rule.Patterns)
+	}
+	over := o.MaxPatterns > 0 && total > o.MaxPatterns
 	for _, b := range order {
 		if len(b.rule.Patterns) == 0 {
 			continue
 		}
 		m := meta(o, b)
-		for _, r := range splitRule(b.rule, o.MaxAtoms, names, res) {
+		rules := []*Rule{b.rule}
+		if !over {
+			rules = splitRule(b.rule, o.MaxAtoms, names, res)
+		}
+		for _, r := range rules {
 			gate, gd := archGate(o, r)
 			res.Diagnostics = append(res.Diagnostics, gd...)
 			cond, d := condition(o, len(r.Patterns), gate)
@@ -344,8 +356,9 @@ func Generate(o Options) *Result {
 			res.Patterns = append(res.Patterns, r.Patterns...)
 		}
 	}
-	res.Files = pack(res.Rules, o.MaxAtoms)
-	if o.MaxPatterns > 0 && len(res.Patterns) > o.MaxPatterns {
+	if !over {
+		res.Files = pack(res.Rules, o.MaxAtoms)
+	} else {
 		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "budget/exceeded",
 			"%d patterns exceed the budget of %d; narrow the sets or pipelines, or raise --max-patterns", len(res.Patterns), o.MaxPatterns))
 	}

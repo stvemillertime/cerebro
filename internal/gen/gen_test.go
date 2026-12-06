@@ -117,8 +117,13 @@ func TestConditionGatesBudget(t *testing.T) {
 		}
 		return false
 	}
-	if !has(Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"add(1-255)"}, MaxPatterns: 100}), "budget/exceeded") {
-		t.Error("budget not enforced")
+	// Over the budget every pattern is still counted, and the rules are not sized or put into files.
+	over := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"add(1-255)"}, MaxPatterns: 100})
+	if !has(over, "budget/exceeded") || len(over.Patterns) != 255 || len(over.Rules) != 1 || over.Rules[0].Atoms != 0 || len(over.Files) != 0 {
+		t.Errorf("budget not enforced: %d patterns, %d rules, %d files, %+v", len(over.Patterns), len(over.Rules), len(over.Files), over.Diagnostics)
+	}
+	if within := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"add(1-255)"}, MaxPatterns: 255}); has(within, "budget/exceeded") || within.Rules[0].Atoms != 255 || len(within.Files) != 1 {
+		t.Errorf("a run on the budget: %d atoms, %d files, %+v", within.Rules[0].Atoms, len(within.Files), within.Diagnostics)
 	}
 	if !has(Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"reverse"}, Condition: "5"}), "condition/unreachable") {
 		t.Error("unreachable condition not flagged")
