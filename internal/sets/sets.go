@@ -243,7 +243,7 @@ func stackForms(a *arch.Arch) []string {
 	main := "load"
 	for _, form := range a.Forms() {
 		switch form {
-		case "store", "load":
+		case "store", "load", "rebase":
 			if form == "store" {
 				main = "store"
 			}
@@ -279,6 +279,9 @@ func stackForms(a *arch.Arch) []string {
 	if main == "store" && has(a.Sizes("load"), 2) {
 		out = append(out, fmt.Sprintf("%s | %s(load,size=2)", wide, id)) // a character per register
 	}
+	if has(a.Sizes("rebase"), 2) {
+		out = append(out, fmt.Sprintf("%s | %s(rebase,size=2)", wide, id))
+	}
 	if main == "store" && has(a.Sizes("store"), 4) && !a.DataBE {
 		out = append(out, fmt.Sprintf("utf32le | %s(store,size=4)", id)) // a character per dword
 	}
@@ -298,6 +301,9 @@ func tightForms(a *arch.Arch) []string {
 			if has(a.Sizes(main), n) && a.General(n) {
 				out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", enc, id, main, n))
 			}
+		}
+		if has(a.Sizes("rebase"), 1) {
+			out = append(out, fmt.Sprintf("%s | %s(rebase,size=1)", enc, id))
 		}
 	}
 	return out
@@ -362,7 +368,7 @@ func init() {
 		}
 	}
 	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. " +
-		"About 25,500 patterns per input for every architecture, far more than the default --max-patterns allows: raise it (--max-patterns 0 for no limit) and narrow with --arch. " +
+		"About 26,500 patterns per input for every architecture, far more than the default --max-patterns allows: raise it (--max-patterns 0 for no limit) and narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 

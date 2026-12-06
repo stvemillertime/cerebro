@@ -32,6 +32,17 @@ type Arch struct {
 	// the same between a chunk's load and its store.
 	Lead, Mid *Filler
 
+	// Runs lists, by chunk size, every whole run of instructions that moves one chunk. The
+	// load form then writes a chunk as one choice between these runs, where it would
+	// otherwise be a choice of loads followed by a choice of stores. Both match the same
+	// bytes. YARA-X scans far faster with the runs, because it takes the fixed bytes it
+	// searches a file for from whole alternatives, and it spends more atoms on them
+	// (testdata/yarax/README.md has the measurements).
+	Runs map[int][]Run
+
+	// Rebase adds the rebase form: see Rebase.
+	Rebase *Rebase
+
 	gate gate
 
 	ascii bool // set on the copy Emit makes for a second try: see LooseToken
@@ -42,6 +53,30 @@ type Arch struct {
 type Filler struct {
 	Min, Max int
 	Sample   [2]string
+}
+
+// Run is one way to move a chunk, as the templates of its instructions in order. At most
+// one of them carries the value.
+type Run struct {
+	Code []string
+	Max  uint64 // when set, usable only for chunk values up to Max
+	// Head marks a run for the chunk at the start of the string, which takes the place
+	// of the others there: a store that needs no displacement.
+	Head bool
+	// Again marks a run without its load: usable only for a chunk whose value an earlier
+	// chunk already left in the register.
+	Again bool
+}
+
+// Rebase describes code that copies the base register before every chunk, as GCC does
+// for SuperH when it does not optimise. The copy is the same exact bytes each time, which
+// gives the pattern something fixed to be found by between loads that have little.
+type Rebase struct {
+	Copy string // the copy, with the registers the compiler picks
+	Add  string // what follows the copy for an offset the store can't reach
+	// Stores lists, by chunk size, the ways the loaded register is stored, each a run of
+	// instructions, the shortest first.
+	Stores map[int][][]string
 }
 
 // PushSpec describes pushing immediates onto the stack.
@@ -126,6 +161,9 @@ func (a *Arch) Forms() []string {
 	if len(a.Load) > 0 {
 		out = append(out, "load")
 	}
+	if a.Rebase != nil {
+		out = append(out, "rebase")
+	}
 	if a.Push != nil {
 		out = append(out, "push")
 	}
@@ -152,6 +190,15 @@ func (a *Arch) Sizes(form string) []int {
 	case "load":
 		for n := range a.Load {
 			if a.Save[n] != nil {
+				out = append(out, n)
+			}
+		}
+	case "rebase":
+		if a.Rebase == nil {
+			break
+		}
+		for n := range a.Rebase.Stores {
+			if a.Load[n] != nil {
 				out = append(out, n)
 			}
 		}

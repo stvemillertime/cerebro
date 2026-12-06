@@ -27,9 +27,9 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `families` | 28 | Opt-in family data: what public reports give for named malware families, each entry checked against its report. Base64 under the alphabets of Siesta, Seinup, ROADSWEEP and CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; the Lazarus SQCSVC traffic encoding; and API hashes with the constants of SUNBURST (FNV-1a, 64 bits, XOR), of the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and of six djb2 variants in OALabs HashDB. No other set but all, and no other key set, holds any of this. Narrow by nature: a pattern says a known family's scheme was used on your string, and the RC4 patterns match only at the start of the encrypted data. About 1,000 patterns for a 12-character input. |
 | `hash` | 47 | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) \| imm_x86' asks for the instruction itself. Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 60 patterns per input. Seeds and other constants from samples are in the families set. |
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
-| `stack` | 298 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
-| `tight` | 98 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 672 | Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. About 25,500 patterns per input for every architecture, far more than the default --max-patterns allows: raise it (--max-patterns 0 for no limit) and narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `stack` | 302 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
+| `tight` | 102 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
+| `all` | 680 | Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. About 26,500 patterns per input for every architecture, far more than the default --max-patterns allows: raise it (--max-patterns 0 for no limit) and narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -2107,7 +2107,7 @@ The string built on the stack by x86 (32-bit) code, as a hex pattern over the in
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `store`, `load`, `push`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `base` | enum | `any` | Register the stack is addressed through: bp (frame pointer), sp (stack pointer) or any One of: `any`, `bp`, `sp`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
@@ -2133,7 +2133,7 @@ The string built on the stack by x64 (64-bit x86) code, as a hex pattern over th
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `store`, `load`, `push`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`, `8`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
 | `base` | enum | `any` | Register the stack is addressed through: bp (frame pointer), sp (stack pointer) or any One of: `any`, `bp`, `sp`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
@@ -2159,7 +2159,7 @@ The string built on the stack by AArch64 code, as a hex pattern over the instruc
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`, `8`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2184,7 +2184,7 @@ The string built on the stack by AArch64, big-endian data code, as a hex pattern
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`, `8`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2209,7 +2209,7 @@ The string built on the stack by ARM (A32) code, as a hex pattern over the instr
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2234,7 +2234,7 @@ The string built on the stack by ARM (A32), big-endian code, as a hex pattern ov
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2259,7 +2259,7 @@ The string built on the stack by Thumb / Thumb-2 code, as a hex pattern over the
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2284,7 +2284,7 @@ The string built on the stack by Thumb / Thumb-2, big-endian code, as a hex patt
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2309,7 +2309,7 @@ The string built on the stack by MIPS32, big-endian code, as a hex pattern over 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2334,7 +2334,7 @@ The string built on the stack by MIPS32, little-endian code, as a hex pattern ov
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2359,7 +2359,7 @@ The string built on the stack by MIPS64, big-endian code, as a hex pattern over 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2384,7 +2384,7 @@ The string built on the stack by MIPS64, little-endian code, as a hex pattern ov
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2409,7 +2409,7 @@ The string built on the stack by PowerPC (32-bit), big-endian code, as a hex pat
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2435,7 +2435,7 @@ The string built on the stack by PowerPC (32-bit), little-endian code, as a hex 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2461,7 +2461,7 @@ The string built on the stack by PowerPC64, big-endian code, as a hex pattern ov
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2487,7 +2487,7 @@ The string built on the stack by PowerPC64, little-endian code, as a hex pattern
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2513,7 +2513,7 @@ The string built on the stack by RISC-V (RV32) code, as a hex pattern over the i
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2539,7 +2539,7 @@ The string built on the stack by RISC-V (RV64) code, as a hex pattern over the i
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2565,7 +2565,7 @@ The string built on the stack by SPARC (32-bit, V8) code, as a hex pattern over 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2591,7 +2591,7 @@ The string built on the stack by SPARC64 (V9) code, as a hex pattern over the in
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2617,7 +2617,7 @@ The string built on the stack by Motorola 68000 family code, as a hex pattern ov
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `store`, `push`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2636,14 +2636,14 @@ References:
 
 `stack_sh4(form,size?,gap?,order?,nul?)` — stack string, SuperH (SH-4), little-endian
 
-The string built on the stack by SuperH (SH-4), little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_sh4(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sh4(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov #imm8 then mov.b (mov.w for a UTF-16 character), allowing for the register copy SuperH needs before a store with a displacement. Anything wider than a byte is loaded from a literal pool next to the code; those bytes sit together in the file and the plain-text pattern finds them.
+The string built on the stack by SuperH (SH-4), little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; rebase: before each chunk the base register is copied to a scratch register, and the chunk is loaded and stored through the copy, as GCC emits without optimisation; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_sh4(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sh4(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. The load form models mov #imm8 then mov.b (mov.w for a UTF-16 character) as optimised code has them: through r0 with nothing in between, or by way of another register for a character that is used again. It does not follow a string past displacement 15, where the code sets up another base register; with gap=0-4 it does. The rebase form models what GCC emits without optimisation: mov r14, r1 before every character, an add after it past displacement 15, the load, and a store through r1 that goes by way of r0 when it has a displacement. Code that fits neither is not matched; a gap on the load form allows other instructions between a load and its store and between characters. Anything wider than a byte is loaded from a literal pool next to the code; those bytes sit together in the file and the plain-text pattern finds them.
 
 - Kind: `emitter` · Align: `any` · Architecture: `sh4` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `rebase`, `callover`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2661,14 +2661,14 @@ References:
 
 `stack_sh4eb(form,size?,gap?,order?,nul?)` — stack string, SuperH (SH-4), big-endian
 
-The string built on the stack by SuperH (SH-4), big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_sh4eb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sh4eb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov #imm8 then mov.b (mov.w for a UTF-16 character), allowing for the register copy SuperH needs before a store with a displacement. Anything wider than a byte is loaded from a literal pool next to the code; those bytes sit together in the file and the plain-text pattern finds them.
+The string built on the stack by SuperH (SH-4), big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; rebase: before each chunk the base register is copied to a scratch register, and the chunk is loaded and stored through the copy, as GCC emits without optimisation; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_sh4eb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sh4eb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. The load form models mov #imm8 then mov.b (mov.w for a UTF-16 character) as optimised code has them: through r0 with nothing in between, or by way of another register for a character that is used again. It does not follow a string past displacement 15, where the code sets up another base register; with gap=0-4 it does. The rebase form models what GCC emits without optimisation: mov r14, r1 before every character, an add after it past displacement 15, the load, and a store through r1 that goes by way of r0 when it has a displacement. Code that fits neither is not matched; a gap on the load form allows other instructions between a load and its store and between characters. Anything wider than a byte is loaded from a literal pool next to the code; those bytes sit together in the file and the plain-text pattern finds them.
 
 - Kind: `emitter` · Align: `any` · Architecture: `sh4eb` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `rebase`, `callover`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2693,7 +2693,7 @@ The string built on the stack by .NET (CIL) code, as a hex pattern over the inst
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2719,7 +2719,7 @@ The string built on the stack by JVM bytecode code, as a hex pattern over the in
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2745,7 +2745,7 @@ The string built on the stack by Dalvik bytecode (DEX) code, as a hex pattern ov
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2771,7 +2771,7 @@ The string built on the stack by WebAssembly code, as a hex pattern over the ins
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`. |
-| `size` | enum | `1` | Bytes per instruction, for store and load One of: `1`, `2`, `4`, `8`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |

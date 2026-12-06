@@ -123,9 +123,9 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys | 434; about 430 to 620 for other lengths |
 | `families` | Opt-in family data, each entry checked against the public report it cites: base64 under the alphabets of Siesta, Seinup, ROADSWEEP/CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the `families` key set; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries; Lazarus SQCSVC traffic; API hashes with the constants of SUNBURST, the Amatera Stealer loader and six djb2 variants from OALabs HashDB | about 1,000 |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries | about 60; use `--condition N` |
-| `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 205 for all 27 architectures, 21 for x64 |
-| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 19,800 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. Raise `--max-patterns` (0 = no limit), narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 25,500 for all 27 architectures |
+| `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 210 for all 27 architectures, 21 for x64 |
+| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 20,800 for all 27, so use `--arch` |
+| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. Raise `--max-patterns` (0 = no limit), narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 26,500 for all 27 architectures |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -133,8 +133,12 @@ patterns over the instructions that build the string, for x86, x64, ARM64, ARM, 
 MIPS, PowerPC, RISC-V, SPARC, 68000 and SuperH in their byte orders, and for .NET, JVM,
 Dalvik and WebAssembly bytecode.
 
-**The budget.** `--max-patterns` (default 2,000) is checked before anything is generated.
-Over it, Cerebro stops with exit code 2 and the estimate. It never truncates silently.
+**The budget.** `--max-patterns` (default 2,000) is checked once the patterns are generated
+and counted, and before anything is validated or written. Over it, Cerebro stops with exit
+code 2 and the count, which is the number to give `--max-patterns`; it never truncates
+silently. If the output would also need several files and no `-o` was given, the same error
+says so, so that a run does not fail a second time once the budget is raised. `cerebro
+estimate` gives the count without generating rules to write.
 
 **Very large outputs are divided into files.** YARA-X finds patterns by searching for short
 literal pieces of them, called atoms, and one compilation holds at most 16,777,215 atoms
@@ -264,7 +268,9 @@ mutation's limit, and rule comments repeat it per pattern.
   it ends the plaintext or is followed by zero bytes. The `crypto` set is a check for lazy
   encryption, not a way to find encrypted strings in general.
 - **Stack strings.** Compilers reorder and interleave stores; the `gap` and `order` options
-  cover the usual cases, not all of them. A string loaded from a literal pool (common on
+  cover the usual cases, not all of them. SuperH has one form for optimised code (`load`)
+  and one for what GCC emits without optimisation (`rebase`), and matches nothing in between
+  without a `gap`. A string loaded from a literal pool (common on
   ARM and SuperH) sits in the file as plain bytes, which the plain-text pattern already
   finds. On RISC processors a pattern for a 1 to 3 character string has few fixed bits and is
   scored `weak`. Not every instruction form is confirmed against compiler output; see

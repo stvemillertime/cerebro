@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -70,8 +71,8 @@ func TestAssemblerKnownAnswers(t *testing.T) {
 		{"m68k", func(a *Arch) Seq { return a.Store[1] }, 0x6b, "", 0xfff3, "1d7c006bfff3"},           // move.b #107, -13(%fp)
 		{"m68k", func(a *Arch) Seq { return a.Store[4] }, 0x6b65726e, "", 0xfff3, "2d7c6b65726efff3"}, // move.l #0x6b65726e, -13(%fp)
 		{"m68k", func(a *Arch) Seq { return a.Store[2] }, 0x4578, "", 0xfffd, "3d7c4578fffd"},         // move.w #0x4578, -3(%fp)
-		{"sh4", func(a *Arch) Seq { return a.Load[1] }, 0x65, "", 0, "65e1"},                          // mov #101, r1
-		{"sh4eb", func(a *Arch) Seq { return a.Load[1] }, 0x65, "", 0, "e165"},                        //
+		{"sh4", func(a *Arch) Seq { return a.Load[1] }, 0x65, "", 0, "65e2"},                          // mov #101, r2
+		{"sh4eb", func(a *Arch) Seq { return a.Load[1] }, 0x65, "", 0, "e265"},                        //
 		{"wasm", func(a *Arch) Seq { return a.Load[1] }, 0x6b, "", 0, "41eb00"},                       // i32.const 107
 		{"wasm", func(a *Arch) Seq { return a.Load[4] }, 0x6c6c642e, "", 0, "41aec8b1e306"},           // i32.const 1819042862
 		{"wasm", func(a *Arch) Seq { return a.Load[8] }, 0x32336c656e72656b, "", 0, "42ebcac9f3d68cdb9932"},
@@ -391,7 +392,7 @@ func TestSplitImmediates(t *testing.T) {
 // bytecode machines store one element at a time.
 func TestFormsFollowTheTables(t *testing.T) {
 	for id, want := range map[string]string{
-		"sh4": "load callover", "jvm": "load", "dotnet": "load", "dalvik": "load",
+		"sh4": "load rebase callover", "jvm": "load", "dotnet": "load", "dalvik": "load",
 		"m68k": "store push mixed windowed callover", "wasm": "load mixed windowed", "riscv64": "load mixed windowed callover",
 	} {
 		if got := strings.Join(must(t, id).Forms(), " "); got != want {
@@ -458,5 +459,132 @@ func TestShortImmediateEncodings(t *testing.T) {
 	gcc, _ := hex.DecodeString("6300a0e3" + "b800cde1") // mov r0, #0x63; strh r0, [sp, #8]
 	if err != nil || ir.FindHex(r.Tokens, gcc) != 0 {
 		t.Errorf("arm: mov r0, #imm8 before strh is not matched (%v)", err)
+	}
+}
+
+// SuperH: the load form is the optimised shape and the rebase form the unoptimised one,
+// and neither has the jumps over every character's filler that made the rule slow to scan
+// with. The code is GCC 12's (sh4-linux-gnu-gcc -ml, Debian bookworm) for a volatile
+// char[13] and for a char[24] next to another local.
+func TestSuperHShapes(t *testing.T) {
+	a := must(t, "sh4")
+	find := func(in string, o Options, code string) bool {
+		t.Helper()
+		r, err := a.Emit([]byte(in), o)
+		if err != nil {
+			t.Fatalf("%q %+v: %v", in, o, err)
+		}
+		b, err := hex.DecodeString(code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ir.FindHex(r.Tokens, b) >= 0
+	}
+	load, rebase := Options{Form: "load", Size: 1}, Options{Form: "rebase", Size: 1}
+	r, err := a.Emit([]byte("kernel32.dll"), load)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tok := range r.Tokens {
+		if tok.T == ir.TJump {
+			t.Errorf("sh4 load has a jump: %+v", r.Tokens)
+		}
+	}
+	// -O1: mov #107,r1; mov.b r1,@r4; then 'e' and 'l' kept in r1 and copied to r0 for each
+	// store (mov r1,r0), the rest loaded straight into r0, and the second 'l' only stored.
+	const o1 = "6be11024" + "65e113604180" + "72e04280" + "6ee04380" + "13604480" + "6ce113604580" + "33e04680" + "32e04780" + "2ee04880" + "64e04980" + "13604a80" + "4b80" + "00e04c80"
+	if !find("kernel32.dll", load, o1) || !find("kernel32.dll", Options{Form: "load", Size: 1, Nul: 1}, o1) {
+		t.Error("sh4 load does not match GCC -O1")
+	}
+	if find("kernel32.dll", rebase, o1) || find("kernel32.exe", load, o1) {
+		t.Error("sh4: a pattern matches -O1 code it should not")
+	}
+	for code, want := range map[string]bool{
+		"41e0" + "4080" + "42e1" + "1024" + "41e0" + "4280": false, // a store without a displacement after the first character
+		"41e0" + "4080" + "0900" + "42e0" + "4180" + "4280": false, // other code in between needs a gap
+	} {
+		if got := find("ABA", load, code); got != want {
+			t.Errorf("sh4 load on %s: matched %v, want %v", code, got, want)
+		}
+	}
+	if !find("ABA", Options{Form: "load", Size: 1, GapMax: 2}, "41e0"+"4080"+"0900"+"42e0"+"4180"+"4280") {
+		t.Error("sh4 load with a gap does not match code with a nop in it")
+	}
+	// -O1 past displacement 15, all of "VirtualAllocExNumaABC": after the store at 15 comes
+	// mov r15,r1; add #16,r1; mov #109,r7; mov.b r7,@r1. Only a gap follows the string
+	// across the new base register.
+	const long = "56e1102469e0418072e0428074e0438075e77360448061e3336045806ce11360468041e2236047801360488049806fe04a8063e04b8045e04c8078e04d804ee04e8073604f80f36110716de77021336011802360128042e0138043e0148000e01580"
+	if find("VirtualAllocExNumaABC", load, long) || !find("VirtualAllocExNumaABC", Options{Form: "load", Size: 1, GapMax: 4}, long) || !find("VirtualAllocExNu", load, long) {
+		t.Error("sh4 load across displacement 15: wanted the whole string with gap=0-4 only, and its first 16 characters without")
+	}
+
+	// -O0, displacements 14 to 18 of "VirtualAllocExNumaABC": mov r14,r1 before every
+	// character, add #16,r1 after it from the sixteenth on, and that one stored without r0.
+	const o0 = "e361" + "4ee2" + "2360" + "1e80" + "e361" + "75e2" + "2360" + "1f80" + "e361" + "1071" + "6de2" + "2021" + "e361" + "1071" + "61e2" + "2360" + "1180" + "e361" + "1071" + "41e2" + "2360" + "1280"
+	if !find("NumaA", rebase, o0) || find("NumaA", load, o0) || find("NumaB", rebase, o0) {
+		t.Error("sh4 rebase does not match GCC -O0 across displacement 15, or load does")
+	}
+	for code, want := range map[string]bool{
+		"e361" + "41e2" + "2021" + "e361" + "42e2" + "2360" + "1180": true,  // displacements 0 and 1
+		"41e2" + "2021" + "e361" + "42e2" + "2360" + "1180":          false, // no copy before the first character
+		"e361" + "41e2" + "2021" + "42e2" + "2360" + "1180":          false, // none before the second
+	} {
+		if got := find("AB", rebase, code); got != want {
+			t.Errorf("sh4 rebase on %s: matched %v, want %v", code, got, want)
+		}
+	}
+	if got := a.Sizes("rebase"); len(got) != 2 || must(t, "x64").Sizes("rebase") != nil {
+		t.Errorf("rebase sizes: sh4 %v, x64 %v", got, must(t, "x64").Sizes("rebase"))
+	}
+}
+
+// Big-endian Thumb writes a byte's load and store as one choice between whole runs. That
+// is a rewriting and nothing else: it matches what the two choices in a row match.
+func TestRunsMatchWhatLoadThenStoreMatches(t *testing.T) {
+	a := must(t, "thumbeb")
+	apart := *a
+	apart.Runs = nil
+	instances := func(tokens []ir.HexToken) [][]byte {
+		var out [][]byte
+		for _, seq := range flat(tokens, 1<<16) {
+			for _, fill := range []byte{0x00, 0xff} { // the free bits all clear, then all set
+				b := make([]byte, len(seq), len(seq)+4) // and room for the wildcards one writing ends with
+				for i, tok := range seq {
+					b[i] = tok.V
+					if tok.T == ir.TMasked {
+						b[i] = tok.V&tok.Mask | fill&^tok.Mask
+					}
+				}
+				out = append(out, append(b, 0, 0, 0, 0))
+			}
+		}
+		return out
+	}
+	for _, in := range []string{"ke", "ll", "\x00A"} {
+		for _, o := range []Options{{Form: "load", Size: 1}, {Form: "load", Size: 1, Rev: true, Nul: 1}} {
+			runs, err1 := a.Emit([]byte(in), o)
+			two, err2 := apart.Emit([]byte(in), o)
+			if err1 != nil || err2 != nil {
+				t.Fatalf("%q %+v: %v, %v", in, o, err1, err2)
+			}
+			if !hasAlt(runs.Tokens) || fmt.Sprint(runs.Tokens) == fmt.Sprint(two.Tokens) {
+				t.Errorf("%q: thumbeb does not use its runs", in)
+			}
+			n := 0
+			for _, pair := range [][2][]ir.HexToken{{runs.Tokens, two.Tokens}, {two.Tokens, runs.Tokens}} {
+				for _, b := range instances(pair[0]) {
+					n++
+					if ir.FindHex(pair[1], b) < 0 {
+						t.Errorf("%q %+v: %x matches one writing and not the other", in, o, b)
+					}
+				}
+			}
+			if n < 16 {
+				t.Errorf("%q: only %d instances compared", in, n)
+			}
+		}
+	}
+	if must(t, "thumb").Runs != nil {
+		t.Error("little-endian Thumb gains nothing from runs and should not pay their atoms")
 	}
 }

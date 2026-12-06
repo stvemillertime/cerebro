@@ -82,7 +82,42 @@ when one of them is 0x80 or more, so `(9c | 9d)` costs nothing and a choice betw
 ASCII bytes costs the expansion. Cerebro no longer writes that row's patterns: a pattern
 over 4,096 atoms is built again with such nibbles as wildcards (`2?`) and the cheaper one
 is kept (`arch.Emit`). Its estimate for `--set tight --arch sparc` is now about 130,000
-atoms, and `--set all` for one input, estimated at 2.6 million, compiles as one file.
+atoms, and `--set all` for one input, estimated at 3.1 million, compiles as one file.
+
+Atoms also buy speed, and the two have to be weighed. Scanning 3 GB of mixed files with the
+stack and tight rules of one architecture for `kernel32.dll` took:
+
+| Rule | Before | After | What changed |
+|---|---|---|---|
+| `sh4` | 8.9 s, under 66,000 atoms | 0.7 s, 197,000 to 262,000 atoms | two forms, neither with jumps over filler: `internal/arch/sh.go` |
+| `sh4eb` | 7.5 s, under 66,000 atoms | 0.4 s, under 66,000 atoms | the same |
+| `thumbeb` | 19.5 s, about 25,000 atoms | 2.5 s, 262,000 to 328,000 atoms | load and store as one choice between whole runs: `Arch.Runs` |
+| `thumb` | 2.1 s | 2.1 s | nothing: the runs gain it nothing |
+| `arm`, `m68k`, `mips` | 0.5 s, 0.3 s, 2.3 s | | for comparison |
+
+What was slow is a pattern whose fixed bytes are cut into pieces of one or two by jumps, or
+by a choice after every instruction: `6b e? [0-2] (?? 80 | ?0 2?) [0-4]` per character on
+SuperH, `(2? 6b | f0 4f 0? 6b) (f8 0? ?? ?? | f8 8? ?? ?? | 7? ??)` on big-endian Thumb.
+YARA-X then has nothing longer to search a file for. A choice between whole runs of
+instructions gives it more, at a price in atoms that has to be measured each time. Three
+shapes tried for SuperH and not kept, with the tight strings of one input:
+
+| Shape, per character | Scan | Atoms, measured |
+|---|---|---|
+| a choice between six runs, copies of the base register included | 1.4 s | 6.6 million |
+| the same with the unoptimised runs in a pattern of their own, registers free | 1.0 s | 4.4 million |
+| the load form with a seventh run for a new base register past displacement 15 | 1.5 s | 2.3 million |
+
+Any of them would have divided `--set all` for one input into several files. What is kept
+are the load form (optimised code: three runs at most per character, none with a jump) and
+the rebase form (unoptimised: the exact bytes of `mov r14, r1` before every character, short
+jumps after it, no choice until the last store).
+
+For three shapes tried on the way, Cerebro's estimate was far from what YARA-X took: 511
+atoms for a rule whose characters were each a choice between five runs (6.5 million
+measured); 2.1 million for the unoptimised runs behind an exact `e3 61` (under 66,000);
+and 4,097 a pattern where the first character is a choice between `e0 60 80 ??` and
+`e? 60 2? ?0` (one). None of those shapes is written, so the estimate was left as it is.
 
 YARA-X does not report the number. It is measured from the limit: a text pattern with the
 `xor` modifier is exactly 256 atoms (65,535 of them compile, 65,536 do not), so the largest

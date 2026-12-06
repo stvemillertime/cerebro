@@ -16,6 +16,7 @@ import (
 var formHelp = map[string]string{
 	"store":    "store: each chunk stored straight to stack memory as an immediate",
 	"load":     "load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load",
+	"rebase":   "rebase: before each chunk the base register is copied to a scratch register, and the chunk is loaded and stored through the copy, as GCC emits without optimisation",
 	"push":     "push: chunks pushed last first, so the string reads forwards in memory",
 	"mixed":    "mixed: the largest chunks first, then smaller ones for the tail",
 	"windowed": "windowed: any 4-byte window of the string moved to the stack, directly followed by any 1- or 2-byte window",
@@ -41,7 +42,7 @@ func stackEmitter(a *arch.Arch) *Transform {
 	}
 	params := []ParamSpec{
 		{Name: "form", Type: "enum", Desc: "How the string gets to the stack", Required: true, Values: forms},
-		enum("size", "Bytes per instruction, for store and load", "1", sizes...),
+		enum("size", "Bytes per instruction, for store, load and rebase", "1", sizes...),
 	}
 	if a.Bases {
 		params = append(params, enum("base", "Register the stack is addressed through: bp (frame pointer), sp (stack pointer) or any", "any", "any", "bp", "sp"))
@@ -51,7 +52,7 @@ func stackEmitter(a *arch.Arch) *Transform {
 		enum("order", "fwd: first chunk first. rev: last chunk first, as optimising compilers often emit", "fwd", "fwd", "rev"),
 		ParamSpec{Name: "nul", Type: "int", Desc: "NUL terminator bytes built along with the string", Default: 0, Bounded: true, Min: 0, Max: 2},
 	)
-	sized := func(form string) bool { return form == "store" || form == "load" }
+	sized := func(form string) bool { return form == "store" || form == "load" || form == "rebase" }
 	id := "stack_" + a.ID
 	return &Transform{ID: id, Family: id, Kind: Emitter, Arch: a.ID, NamedIdents: true, MinLen: 1,
 		Label: "stack string, " + a.Label,

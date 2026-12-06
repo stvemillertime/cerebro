@@ -30,8 +30,6 @@ func TestHighBitConstants(t *testing.T) {
 		{"sparc", "\xc3\xa9", 2, "033ffff0" + "821063a9" + "c237bff8"}, // GCC: sethi %hi(0xffffc000),%g1; or %g1,0x3a9,%g1; sth
 		{"sparc", "\xc3\xa9", 2, "31000030" + "b01623a9" + "f037bff8"}, // clang: sethi 48,%i0; or %i0,937,%i0; sth
 		{"dalvik", "\xe9", 1, "1300e9ff" + "4f000102"},                 // const/16 v0,#-23; aput-byte v0,v1,v2
-		// SuperH past offset 15: the base register is copied and added to before each store
-		{"sh4", "BC", 1, "42e2" + "2021" + "e3611071" + "43e2" + "2360" + "1180"},
 	} {
 		r, err := must(t, c.arch).Emit([]byte(c.in), Options{Form: "load", Size: c.size})
 		code, _ := hex.DecodeString(c.code)

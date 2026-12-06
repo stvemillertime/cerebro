@@ -95,7 +95,8 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 	ppc32 := append(append([]want(nil), byteWise...),
 		want{"chars.O2", Options{Form: "load", Size: 4}}, want{"chars.O2", Options{Form: "mixed", Nul: 1}}, want{"init.O2", Options{Form: "load", Size: 4, Rev: true}})
 	charsO2 := append(append([]want(nil), byteWise...), want{"chars.O2", Options{Form: "load", Size: 1}}) // these compilers keep the byte stores at -O2
-	superh := []want{{"chars.O0", Options{Form: "load", Size: 1}}, {"wide.O0", Options{Form: "load", Size: 2}}}
+	// GCC without optimisation: the frame pointer copied before every character
+	superh := []want{{"chars.O0", Options{Form: "rebase", Size: 1}}, {"chars.O0", Options{Form: "rebase", Size: 1, Nul: 1}}, {"wide.O0", Options{Form: "rebase", Size: 2}}}
 	for id, wants := range map[string][]want{
 		"x86": {{"chars.O0", Options{Form: "store", Size: 1}}, {"chars.O0", Options{Form: "store", Size: 1, Base: "bp", Nul: 1}},
 			{"wide.O0", Options{Form: "store", Size: 2}}, {"wide.O0", Options{Form: "store", Size: 2, Nul: 2}},
@@ -213,7 +214,7 @@ func patternsDoNotMatchOtherCode(t *testing.T, dir string) {
 // real disassembler and not only against itself.
 func sampleListing(a *Arch) string {
 	var sb strings.Builder
-	for _, form := range []string{"store", "load", "push", "mixed"} {
+	for _, form := range []string{"store", "load", "rebase", "push", "mixed"} {
 		sizes := a.Sizes(form)
 		if len(sizes) == 0 {
 			sizes = []int{0}
@@ -250,8 +251,10 @@ func TestAssembledSamplesDisassemble(t *testing.T) {
 		"riscv64": {"li\ta0, 107", "lui\ta0, 452390", "addiw\ta0, a0, 1387", "sw\ta0, 8(sp)"},
 		"sparc":   {"mov\t107, %i0", "stb %i0, [%fp+8]", "sethi 1661708, %i0", "or %i0, 622, %i0", "st %i0, [%fp+8]", "sth %i0, [%fp+8]"},
 		"m68k":    {"moveb #107,%fp@(8)", "movew #27493,%fp@(8)", "movel #1801810542,%fp@(8)", "movel #1801810542,%sp@-", "pea 0x6b65726e", "moveb #107,%fp@\n"},
-		"sh4":     {"mov\t#107,r1", "mov.b\tr0,@(8,r14)", "mov\tr1,r0", "mov.b\tr1,@r14"},
-		"sh4eb":   {"mov\t#107,r1", "mov.b\tr0,@(8,r14)"},
+		"sh4": {"mov\t#107,r2", "mov.b\tr2,@r14", "mov\t#101,r0", "mov.b\tr0,@(9,r14)", // load: the first character, then through r0
+			"mov\t#101,r2\n   6:\t23 60       \tmov\tr2,r0", // or by way of another register
+			"mov\tr14,r1", "add\t#8,r1", "mov.b\tr0,@(8,r1)", "mov.b\tr2,@r1"}, // rebase
+		"sh4eb": {"mov\t#107,r2", "mov.b\tr2,@r14", "mov\t#101,r0", "mov.b\tr0,@(9,r14)", "mov\tr14,r1", "mov.b\tr2,@r1"},
 	}
 	for _, a := range All() {
 		switch a.ID {

@@ -68,15 +68,33 @@ func arm32(id, label string, be bool) *Arch {
 func thumb(id, label string, be bool) *Arch {
 	movw := func(op string) string { return "1111 0b10 " + op + " aaaa 0ccc tttt dddddddd" }          // imm16 = imm4:i:imm3:imm8
 	wide := func(op string) Alt { return Alt{Bits: "1111 1000 !" + op + " nnnn tttt ???? oooooooo"} } // strb.w / strh.w / str.w, either offset form
-	return &Arch{ID: id, Label: label, Unit: 2, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'n': 13},
+	// One character is a choice of two loads and then of three stores. Stored big-endian
+	// that scanned eight times slower than little-endian (18.5 s against 2.1 s over 3 GB
+	// for the tight strings of one input), and written as the six runs they make it does
+	// not: see Arch.Runs. The little-endian rule gains nothing from the runs and would pay
+	// their atoms, so it keeps the two choices.
+	loads := []string{"0010 ?ttt aaaaaaaa", "1111 0000 0100 1111 0000 tttt aaaaaaaa"} // movs r, #imm8 | mov.w r, #imm8
+	stores := []string{wide("000").Bits, "0111 ?ooo oo??? ttt"}                       // strb.w | strb (16-bit)
+	var bytewise, again []Run
+	for _, s := range stores {
+		for _, l := range loads {
+			bytewise = append(bytewise, Run{Code: []string{l, s}})
+		}
+		again = append(again, Run{Code: []string{s}, Again: true})
+	}
+	var runs map[int][]Run
+	if be {
+		runs = map[int][]Run{1: append(bytewise, again...)}
+	}
+	return &Arch{ID: id, Label: label, Unit: 2, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'n': 13}, Runs: runs,
 		Notes: bigEndianNote(be) + "Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.",
 		Load: map[int]Seq{
-			1: {{Alts: []Alt{{Bits: "0010 ?ttt aaaaaaaa"}, {Bits: "1111 0000 0100 1111 0000 tttt aaaaaaaa"}}}}, // movs r, #imm8 | mov.w r, #imm8
-			2: {{Alts: []Alt{{Bits: movw("0100")}, {Bits: "0010 ?ttt aaaaaaaa", Max: 0xff}}}},                  // movw | movs for a small value
-			4: {one(movw("0100")), {Alts: []Alt{{Bits: movw("1100")}}, Shift: 16, ZeroSkip: true}},             // movw; movt
+			1: {{Alts: []Alt{{Bits: loads[0]}, {Bits: loads[1]}}}},
+			2: {{Alts: []Alt{{Bits: movw("0100")}, {Bits: "0010 ?ttt aaaaaaaa", Max: 0xff}}}},      // movw | movs for a small value
+			4: {one(movw("0100")), {Alts: []Alt{{Bits: movw("1100")}}, Shift: 16, ZeroSkip: true}}, // movw; movt
 		},
 		Save: map[int]Seq{
-			1: {{Alts: []Alt{wide("000"), {Bits: "0111 ?ooo oo??? ttt"}}}},                               // strb.w | strb (16-bit)
+			1: {{Alts: []Alt{{Bits: stores[0]}, {Bits: stores[1]}}}},
 			2: {{Alts: []Alt{wide("010"), {Bits: "1000 ?ooo oo??? ttt"}}}},                               // strh.w | strh (16-bit)
 			4: {{Alts: []Alt{wide("100"), {Bits: "0110 ?ooo oo??? ttt"}, {Bits: "1001 ?ttt oooooooo"}}}}, // str.w | str | str sp-relative
 		},

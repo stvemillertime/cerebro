@@ -4,13 +4,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/stvemillertime/cerebro/internal/ir"
 )
 
 // Options selects a stack-string form and its variations.
 type Options struct {
-	Form   string // store | load | push | mixed | windowed | callover
+	Form   string // store | load | rebase | push | mixed | windowed | callover
 	Size   int    // chunk size for store and load
 	Base   string // any | bp | sp, on architectures that distinguish them
 	GapMin int    // bytes of unrelated code allowed between chunks, and between a load and its store
@@ -62,6 +63,10 @@ func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (pie
 	if kind == "store" {
 		return piece{}, fmt.Errorf("%s has no %d-byte %s form", a.ID, len(c), kind)
 	}
+	// A gap asked for goes between a load and its store too, so the two are written apart.
+	if runs := a.Runs[len(c)]; runs != nil && o.GapMax == 0 {
+		return a.runs(runs, val, known, off, off == sampleFrame, reuse)
+	}
 	l, head, tail, err := a.loadSave(c, o, off)
 	if err != nil {
 		return piece{}, err
@@ -86,6 +91,138 @@ func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (pie
 	}
 	both.add(tail)
 	return both, nil
+}
+
+// runs encodes a chunk as a choice between the whole runs of instructions that move it.
+// head says the chunk is the first of the string.
+// The samples are the first run and the last one that has its load.
+func (a *Arch) runs(runs []Run, val, known, off uint64, head, reuse bool) (piece, error) {
+	sample := map[byte]uint64{'o': off}
+	for k, v := range a.Sample {
+		sample[k] = v
+	}
+	var out piece
+	var options [][]ir.HexToken
+	special := false // the table has runs of its own for the first chunk
+	for _, r := range runs {
+		special = special || r.Head
+	}
+	head = head && special
+	for _, r := range runs {
+		if (r.Max != 0 && val > r.Max) || (r.Again && !reuse) || (!r.Again && r.Head != head) {
+			continue
+		}
+		var tokens []ir.HexToken
+		var code []byte
+		for _, tmpl := range r.Code {
+			w := immWidth(tmpl)
+			m := ^uint64(0)
+			if w < 64 {
+				m = 1<<w - 1
+			}
+			v, mask, imm, err := a.encode(tmpl, val&m, known&m, sample)
+			if err != nil {
+				return out, err
+			}
+			for i := range v {
+				tokens = append(tokens, LooseToken(v[i], mask[i], imm[i], false, a.ascii))
+			}
+			code = append(code, v...)
+		}
+		// A partly fixed nibble is a choice of its own: spelled out, the run stays flat.
+		f := flat(tokens, maxOptions)
+		if f == nil {
+			return out, fmt.Errorf("%s: a run needs more than %d alternatives", a.ID, maxOptions)
+		}
+		options = append(options, f...)
+		if out.asm[0] == nil {
+			out.asm[0] = code
+		}
+		if !r.Again {
+			out.asm[1] = code
+		}
+	}
+	if len(options) == 0 {
+		return out, SkipError(fmt.Sprintf("%s has no instruction that carries the value %#x in this form, skipped", a.ID, val))
+	}
+	out.tokens = alternation(options)
+	return out, nil
+}
+
+// plain encodes instructions that carry no part of the string: tokens and bytes.
+func (a *Arch) plain(off uint64, code ...string) (piece, error) {
+	sample := map[byte]uint64{'o': off}
+	for k, v := range a.Sample {
+		sample[k] = v
+	}
+	var out piece
+	for _, tmpl := range code {
+		v, mask, _, err := a.encode(tmpl, 0, 0, sample)
+		if err != nil {
+			return out, err
+		}
+		for i := range v {
+			out.tokens = append(out.tokens, LooseToken(v[i], mask[i], 0, true, a.ascii))
+		}
+		out.asm[0], out.asm[1] = append(out.asm[0], v...), append(out.asm[1], v...)
+	}
+	return out, nil
+}
+
+// rebase builds the form of Arch.Rebase: before each chunk the copy of the base register,
+// then a jump over the add that may follow it, the load, and a jump over the store. Only
+// the last store is spelled out. Jumps and not choices, because a choice between stores
+// after every load costs YARA-X thousands of atoms a pattern and most of its speed.
+func (a *Arch) rebase(chunks []chunk, o Options) (*Result, error) {
+	if o.Rev {
+		slices.Reverse(chunks)
+	}
+	rb := a.Rebase
+	stores := rb.Stores[o.Size]
+	var out piece
+	for i, c := range chunks {
+		off := uint64(sampleFrame + c.off)
+		val, known := a.value(c.bytes, len(c.bytes))
+		copyBase, err := a.plain(off, rb.Copy)
+		if err != nil {
+			return nil, err
+		}
+		add, err := a.plain(off, rb.Add)
+		if err != nil {
+			return nil, err
+		}
+		load, err := a.seq(a.Load[o.Size], val, known, o.Base, off)
+		if err != nil {
+			return nil, err
+		}
+		out.add(copyBase)
+		out.tokens = append(out.tokens, ir.HexToken{T: ir.TJump, Max: len(add.asm[0])})
+		out.asm[1] = append(out.asm[1], add.asm[1]...)
+		out.add(load)
+		var options [][]ir.HexToken
+		short, long := 1<<30, 0
+		for j, st := range stores {
+			p, err := a.plain(off, st...)
+			if err != nil {
+				return nil, err
+			}
+			options = append(options, p.tokens)
+			short, long = min(short, len(p.tokens)), max(long, len(p.tokens))
+			if j == 0 {
+				out.asm[0] = append(out.asm[0], p.asm[0]...)
+			}
+			if j == len(stores)-1 {
+				out.asm[1] = append(out.asm[1], p.asm[1]...)
+			}
+		}
+		if i == len(chunks)-1 {
+			out.tokens = append(out.tokens, alternation(options)...)
+			break
+		}
+		out.tokens = append(out.tokens, ir.HexToken{T: ir.TJump, Min: short + o.GapMin, Max: long + o.GapMax})
+		out.asm[0], out.asm[1] = append(out.asm[0], make([]byte, o.GapMin)...), append(out.asm[1], make([]byte, o.GapMax)...)
+	}
+	return result(out)
 }
 
 // loadSave encodes a chunk's load and its store. The store comes split after its first
@@ -249,7 +386,7 @@ func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 	}
 	data := append(append([]byte(nil), in...), make([]byte, o.Nul)...)
 	switch o.Form {
-	case "store", "load":
+	case "store", "load", "rebase":
 		ok := false
 		for _, n := range a.Sizes(o.Form) {
 			ok = ok || n == o.Size
@@ -260,6 +397,9 @@ func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 		chunks, err := fixedChunks(data, o.Size)
 		if err != nil {
 			return nil, err
+		}
+		if o.Form == "rebase" {
+			return a.rebase(chunks, o)
 		}
 		return a.chunked(o.Form, chunks, o)
 	case "mixed":
