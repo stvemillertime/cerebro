@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stvemillertime/cerebro/internal/ir"
@@ -103,55 +104,22 @@ var awkward = []string{"A", "ab", "abc", "cmd.exe", "kernel32.dll", "VirtualAllo
 // Self-consistency: bytes assembled from the instruction tables match their own pattern,
 // for every architecture, form, size and option, and the pattern is one YARA-X accepts.
 func TestSamplesMatchOwnPatterns(t *testing.T) {
+	var mu sync.Mutex // the architectures run side by side
 	emitted, refused := 0, map[string]int{}
-	for _, a := range All() {
-		for _, form := range a.Forms() {
-			sizes := a.Sizes(form)
-			if len(sizes) == 0 {
-				sizes = []int{0}
-			}
-			for _, size := range sizes {
-				for _, o := range []Options{{}, {Nul: 1}, {Nul: 2, Rev: true}, {GapMin: 0, GapMax: 8}, {GapMin: 4, GapMax: 4, Rev: true, Nul: 1}, {GapMin: 2, GapMax: 40}, {GapMin: 14, GapMax: 20, Nul: 1}} {
-					o.Form, o.Size = form, size
-					for _, in := range awkward {
-						r, err := a.Emit([]byte(in), o)
-						var skip SkipError
-						if errors.As(err, &skip) {
-							continue
-						}
-						what := a.ID + " " + form + " " + in
-						if o.GapMax > 30 && len(in) > 20 && err == nil {
-							continue // this test's own matcher is slow on many wide jumps
-						}
-						if err != nil && strings.Contains(err.Error(), "too wide") && o.GapMax-o.GapMin > a.MaxGapRange() {
-							refused[a.ID+" "+form]++
-							continue // alternative encodings next to a wide gap: see safe
-						}
-						if err != nil {
-							t.Fatalf("%s %+v: %v", what, o, err)
-						}
-						emitted++
-						if _, err := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render(); err != nil {
-							t.Fatalf("%s %+v: %v", what, o, err)
-						}
-						if unsafeForYaraX(r.Tokens) {
-							p, _ := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render()
-							t.Fatalf("%s %+v: an alternation and a long jump in one pattern: %s", what, o, p)
-						}
-						if len(r.Samples) == 0 {
-							t.Fatalf("%s: no samples", what)
-						}
-						for i, s := range r.Samples {
-							if ir.FindHex(r.Tokens, s) < 0 {
-								p, _ := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render()
-								t.Fatalf("%s %+v: sample %d %x is not matched by %s", what, o, i, s, p)
-							}
-						}
-					}
+	t.Run("arch", func(t *testing.T) {
+		for _, a := range All() {
+			t.Run(a.ID, func(t *testing.T) {
+				t.Parallel()
+				n, r := samplesMatchOwnPatterns(t, a)
+				mu.Lock()
+				defer mu.Unlock()
+				emitted += n
+				for k, v := range r {
+					refused[k] += v
 				}
-			}
+			})
 		}
-	}
+	})
 	if emitted < 1000 {
 		t.Errorf("only %d patterns exercised", emitted)
 	}
@@ -160,6 +128,57 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 	if refused["arm64 load"] != 0 || refused["mips load"] != 0 || refused["dotnet load"] != 0 || refused["x86 store"] == 0 || refused["arm64 windowed"] == 0 {
 		t.Errorf("wide gaps refused: %v", refused)
 	}
+}
+
+func samplesMatchOwnPatterns(t *testing.T, a *Arch) (emitted int, refused map[string]int) {
+	refused = map[string]int{}
+	for _, form := range a.Forms() {
+		sizes := a.Sizes(form)
+		if len(sizes) == 0 {
+			sizes = []int{0}
+		}
+		for _, size := range sizes {
+			for _, o := range []Options{{}, {Nul: 1}, {Nul: 2, Rev: true}, {GapMin: 0, GapMax: 8}, {GapMin: 4, GapMax: 4, Rev: true, Nul: 1}, {GapMin: 2, GapMax: 40}, {GapMin: 14, GapMax: 20, Nul: 1}} {
+				o.Form, o.Size = form, size
+				for _, in := range awkward {
+					r, err := a.Emit([]byte(in), o)
+					var skip SkipError
+					if errors.As(err, &skip) {
+						continue
+					}
+					what := a.ID + " " + form + " " + in
+					if o.GapMax > 30 && len(in) > 20 && err == nil {
+						continue // this test's own matcher is slow on many wide jumps
+					}
+					if err != nil && strings.Contains(err.Error(), "too wide") && o.GapMax-o.GapMin > a.MaxGapRange() {
+						refused[a.ID+" "+form]++
+						continue // alternative encodings next to a wide gap: see safe
+					}
+					if err != nil {
+						t.Fatalf("%s %+v: %v", what, o, err)
+					}
+					emitted++
+					if _, err := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render(); err != nil {
+						t.Fatalf("%s %+v: %v", what, o, err)
+					}
+					if unsafeForYaraX(r.Tokens) {
+						p, _ := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render()
+						t.Fatalf("%s %+v: an alternation and a long jump in one pattern: %s", what, o, p)
+					}
+					if len(r.Samples) == 0 {
+						t.Fatalf("%s: no samples", what)
+					}
+					for i, s := range r.Samples {
+						if ir.FindHex(r.Tokens, s) < 0 {
+							p, _ := (ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}).Render()
+							t.Fatalf("%s %+v: sample %d %x is not matched by %s", what, o, i, s, p)
+						}
+					}
+				}
+			}
+		}
+	}
+	return emitted, refused
 }
 
 // YARA-X 1.25 misses valid matches of a pattern that has both an alternation and a jump

@@ -20,6 +20,8 @@ env:
   YARA_X_SHA256: "d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8"
   # The YARA-X tests skip themselves when yr is missing; here that must be a failure.
   CEREBRO_REQUIRE_YARA_X: "1"
+  # Plain `go test` runs a reduced slice of the long tests; here they run at full size.
+  CEREBRO_FULL_TESTS: "1"
 
 jobs:
   test:

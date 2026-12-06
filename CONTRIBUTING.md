@@ -34,8 +34,12 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 go build -o cerebro ./cmd/cerebro
 gofmt -l cmd internal lists          # must print nothing
 go vet ./...
-go test ./...
+go test ./...                                   # the quick run: seconds
+CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # the full run, before you open a pull request: minutes
 ```
+
+The quick run compiles and self-tests every mutation once, over one input. The full run,
+which CI and the release build use, covers every set, architecture and awkward input.
 
 Install YARA-X (`yr` on your `PATH`) before running the tests. Without it the tests that
 compile and scan are skipped, and those are the ones that matter most; set

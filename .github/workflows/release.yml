@@ -17,6 +17,8 @@ env:
   # sha256 of yara-x-v1.25.0-x86_64-unknown-linux-gnu.tar.gz; change it with the version.
   YARA_X_SHA256: "d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8"
   CEREBRO_REQUIRE_YARA_X: "1"
+  # Plain `go test` runs a reduced slice of the long tests; a release runs them at full size.
+  CEREBRO_FULL_TESTS: "1"
 
 jobs:
   release:

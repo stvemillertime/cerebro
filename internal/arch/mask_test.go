@@ -1,6 +1,7 @@
 package arch
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stvemillertime/cerebro/internal/ir"
@@ -8,19 +9,24 @@ import (
 
 // Every byte a bit mask allows, and no other, must match the nibble-mask form YARA-X gets.
 func TestByteTokenExhaustive(t *testing.T) {
-	for mask := 0; mask < 256; mask++ {
-		for v := 0; v < 256; v++ {
-			tok := ByteToken(byte(v), byte(mask))
-			if _, err := (ir.Pattern{Kind: ir.Hex, Tokens: []ir.HexToken{tok}}).Render(); err != nil {
-				t.Fatalf("v=%#02x mask=%#02x does not render: %v", v, mask, err)
-			}
-			for x := 0; x < 256; x++ {
-				want := x&mask == v&mask
-				if got := ir.FindHex([]ir.HexToken{tok}, []byte{byte(x)}) == 0; got != want {
-					t.Fatalf("v=%#02x mask=%#02x byte=%#02x: matched=%v, want %v", v, mask, x, got, want)
+	for hi := 0; hi < 256; hi += 16 { // sixteen masks to a subtest, side by side
+		t.Run(fmt.Sprintf("mask_%02x", hi), func(t *testing.T) {
+			t.Parallel()
+			for mask := hi; mask < hi+16; mask++ {
+				for v := 0; v < 256; v++ {
+					tok := ByteToken(byte(v), byte(mask))
+					if _, err := (ir.Pattern{Kind: ir.Hex, Tokens: []ir.HexToken{tok}}).Render(); err != nil {
+						t.Fatalf("v=%#02x mask=%#02x does not render: %v", v, mask, err)
+					}
+					for x := 0; x < 256; x++ {
+						want := x&mask == v&mask
+						if got := ir.FindHex([]ir.HexToken{tok}, []byte{byte(x)}) == 0; got != want {
+							t.Fatalf("v=%#02x mask=%#02x byte=%#02x: matched=%v, want %v", v, mask, x, got, want)
+						}
+					}
 				}
 			}
-		}
+		})
 	}
 }
 

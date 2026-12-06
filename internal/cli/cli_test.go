@@ -60,6 +60,18 @@ func needEngine(t *testing.T) {
 	}
 }
 
+// fullTests reports whether the long tests run at full size. Plain `go test` runs a slice
+// of them that takes seconds; CI and the release build set CEREBRO_FULL_TESTS, and so
+// should anyone about to merge.
+func fullTests(t *testing.T) bool {
+	t.Helper()
+	if os.Getenv("CEREBRO_FULL_TESTS") != "" {
+		return true
+	}
+	t.Log("reduced run; set CEREBRO_FULL_TESTS=1 for the full one")
+	return false
+}
+
 func TestGenYarIsDeterministic(t *testing.T) {
 	args := []string{"gen", "-s", "VirtualAlloc", "-s", "kernel32.dll", "--date", "2026-01-01", "--validate", "none", "-q"}
 	c1, a, _ := run("", args...)
@@ -134,10 +146,19 @@ func TestListDescribeEstimate(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &l); err != nil || code != 0 || len(l.Transforms) < 40 || len(l.Sets) < 5 || len(l.Lists) < 20 {
 		t.Fatalf("list --json: %v, %d transforms, %d sets, %d lists", err, len(l.Transforms), len(l.Sets), len(l.Lists))
 	}
+	full := fullTests(t)
 	for _, s := range l.Sets { // every pipeline in every set must resolve and produce something
 		args := []string{"gen", "-s", "VirtualAlloc", "--validate", "none", "--format", "json", "--max-patterns", "0", "-q"}
+		n := 0
 		for _, p := range s.Pipelines {
+			if !full && s.Name == "tight" && !strings.Contains(p, "stack_x64(") {
+				continue // every key for every architecture takes a quarter of a minute; internal/pipeline resolves them all
+			}
 			args = append(args, "-t", p)
+			n++
+		}
+		if n == 0 {
+			t.Errorf("set %s: no pipelines to run", s.Name)
 		}
 		if code, out, _ := run("", args...); code != 0 {
 			t.Errorf("set %s: exit %d: %+v", s.Name, code, parse(t, out).Diagnostics)
@@ -176,18 +197,37 @@ func TestListsAndFilesAndOutput(t *testing.T) {
 	}
 }
 
+// The least the reduced kitchen sink should produce: about half of what it does today.
+const fastMinPatterns, fastMinSamples = 6000, 11000
+
 // Everything the tool can generate must compile under YARA-X and match its own planted samples.
 func TestKitchenSinkAgainstYaraX(t *testing.T) {
 	needEngine(t)
 	long := strings.Repeat("The quick brown fox jumps over the lazy dog 0123456789 ", 2)
 	stdin := "A\nab\nabc\nkernel32.dll\nna\xc3\xafve caf\xc3\xa9 \"q\\x\" `t\n" + long + "\nCreateRemoteThread\naaaaaaaa\n"
+	hexes := []string{"--hex", "00ff10203040", "--hex", "0000000041424344"}
+	minPatterns, minSamples := 40000, 80000
+	// The reduced run keeps every set but the two big ones and every pipeline below, over one
+	// string and one hex input: each mutation still compiles and finds its planted samples.
+	// The stack set is compiled in TestStackRulesAgainstCompiledFixtures.
+	full := fullTests(t)
+	skipSet := map[string]bool{"tight": true} // every key for every architecture is too much for one run; a narrow slice of it follows
+	someArch := map[string]bool{"x64": true, "arm64": true, "mipsel": true, "wasm": true}
+	if !full {
+		stdin, hexes = "kernel32.dll\n", hexes[:2]
+		minPatterns, minSamples = fastMinPatterns, fastMinSamples
+		skipSet["stack"] = true
+	}
 	var names, tight []string
 	for _, s := range sets.All() {
-		if s.Name != "tight" { // every key for every architecture is too much for one run; a narrow slice of it follows
+		if !skipSet[s.Name] {
 			names = append(names, s.Name)
 		}
 	}
 	for _, a := range arch.All() {
+		if !full && !someArch[a.ID] {
+			continue
+		}
 		id, forms := a.ID, " "+strings.Join(a.Forms(), " ")+" "
 		main := "load"
 		if !strings.Contains(forms, " load ") {
@@ -218,7 +258,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		`aes(pad=all,keys=default),aes(offset=0-15,bits=128),des(offset=0-7,pad=all),des3(keys=seq,mode=cbc,pad=all),blowfish(key=hex:00ff,pad=nul),tea(mode=cbc,endian=big,pad=zero),xtea(keys=ascii,pad=pkcs7),` +
 		`rc4(key=Secret,offset=0-9),rc4(keys=common,drop=768),chacha20(counter=1,offset=3-5),salsa20(counter=2),xxtea(length=true,endian=big),aes|base64,rc4(keys=seq)|xor,des(pad=pkcs7)|hex|nocase,` +
 		`hash(ror13,endian=big),hash(fnv64a,xor=0xff)|imm_x86,hash(blockapi,module=ntdll.dll)|imm_x86,utf16le|hash(crc32),hash(murmur3,seed=0xdeadc0de,nul=true,wide=true),hash(joaat)|hex|nocase`
-	code, out, _ := run(stdin, "gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0", "--hex", "00ff10203040", "--hex", "0000000041424344")
+	code, out, _ := run(stdin, append([]string{"gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0"}, hexes...)...)
 	r := parse(t, out)
 	if !r.Validation.Compiled || r.Validation.SelfTest == nil {
 		t.Fatalf("exit %d, validation %+v", code, r.Validation)
@@ -229,7 +269,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		atoms += f.Atoms
 	}
 	t.Logf("%d rules, %d patterns, about %d atoms in %d file(s), %d planted samples, %d passed", len(r.Rules), len(r.Patterns), atoms, len(r.Files), st.Samples, st.Passed)
-	if len(r.Patterns) < 2500 || st.Samples < 4000 {
+	if len(r.Patterns) < minPatterns || st.Samples < minSamples {
 		t.Errorf("suspiciously small run: %d patterns, %d samples", len(r.Patterns), st.Samples)
 	}
 	for i, m := range st.Failed {
@@ -377,8 +417,10 @@ func TestArchFlags(t *testing.T) {
 	if json.Unmarshal([]byte(out), &est); code != 0 || est.Patterns < 1000 || est.Patterns > 1020 || !est.WithinBudget {
 		t.Errorf("estimate tight x64: %d\n%s", code, out)
 	}
-	if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {
-		t.Errorf("tight for every architecture should exceed the default budget, exit %d", code)
+	if fullTests(t) { // the budget is checked after everything is generated, which takes a quarter of a minute
+		if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {
+			t.Errorf("tight for every architecture should exceed the default budget, exit %d", code)
+		}
 	}
 	if code, out, _ := run("", "describe", "stack_arm64"); code != 0 || !strings.Contains(out, "literal pool") || !strings.Contains(out, "notareverser") {
 		t.Errorf("describe stack_arm64: %d\n%s", code, out)
@@ -395,7 +437,11 @@ func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
 	eng, _ := validate.Find("")
 	dir := t.TempDir()
 	rules := filepath.Join(dir, "stack.yar")
-	code, _, e := run("", "gen", "-s", "kernel32.dll", "-s", "VirtualAllocEx", "--set", "stack", "--arch-gate", "-t", "utf16le|stack_mips(load,size=2),utf16be|stack_mips(load,size=2)", "-o", rules, "-q", "--max-patterns", "0")
+	args := []string{"gen", "-s", "kernel32.dll", "-s", "VirtualAllocEx", "--set", "stack", "--arch-gate", "-t", "utf16le|stack_mips(load,size=2),utf16be|stack_mips(load,size=2)", "-o", rules, "-q", "--max-patterns", "0"}
+	if !fullTests(t) {
+		args = append(args, "--validate", "none") // the scan below still compiles the rules; the planted samples wait for the full run
+	}
+	code, _, e := run("", args...)
 	if code != 0 {
 		t.Fatalf("gen: exit %d %s", code, e)
 	}

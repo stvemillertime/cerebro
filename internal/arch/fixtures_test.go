@@ -170,29 +170,36 @@ func TestPatternsMatchCompilerOutput(t *testing.T) {
 // is not a stack string: those objects match nothing.
 func TestPatternsDoNotMatchOtherCode(t *testing.T) {
 	for _, dir := range fixtureDirs() {
-		a := fixtureArch(t, dir)
-		for _, path := range objects(t, a, dir) {
-			data, _ := os.ReadFile(path)
-			object := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-			inputs := []string{"LoadLibraryA", utf16("ntdll", a.DataBE)}
-			if (strings.HasPrefix(dir, "arm64") || strings.HasPrefix(dir, "sh4")) && strings.HasSuffix(object, ".O2") && !strings.HasPrefix(object, "wide") {
-				inputs = append(inputs, fixtureInput(a, object))
-			}
-			if a.ID == "dalvik" {
-				inputs = append(inputs, "VirtualAllocEx")
-			}
-			for _, in := range inputs {
-				for _, form := range a.Forms() {
-					sizes := a.Sizes(form)
-					if len(sizes) == 0 {
-						sizes = []int{0}
-					}
-					for _, size := range sizes {
-						for _, o := range []Options{{}, {Rev: true, Nul: 1}, {GapMax: 8}} {
-							o.Form, o.Size = form, size
-							if r, err := a.Emit([]byte(in), o); err == nil && ir.FindHex(r.Tokens, data) >= 0 {
-								t.Errorf("%s %q %+v matches %s", a.ID, in, o, object)
-							}
+		t.Run(dir, func(t *testing.T) {
+			t.Parallel()
+			patternsDoNotMatchOtherCode(t, dir)
+		})
+	}
+}
+
+func patternsDoNotMatchOtherCode(t *testing.T, dir string) {
+	a := fixtureArch(t, dir)
+	for _, path := range objects(t, a, dir) {
+		data, _ := os.ReadFile(path)
+		object := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		inputs := []string{"LoadLibraryA", utf16("ntdll", a.DataBE)}
+		if (strings.HasPrefix(dir, "arm64") || strings.HasPrefix(dir, "sh4")) && strings.HasSuffix(object, ".O2") && !strings.HasPrefix(object, "wide") {
+			inputs = append(inputs, fixtureInput(a, object))
+		}
+		if a.ID == "dalvik" {
+			inputs = append(inputs, "VirtualAllocEx")
+		}
+		for _, in := range inputs {
+			for _, form := range a.Forms() {
+				sizes := a.Sizes(form)
+				if len(sizes) == 0 {
+					sizes = []int{0}
+				}
+				for _, size := range sizes {
+					for _, o := range []Options{{}, {Rev: true, Nul: 1}, {GapMax: 8}} {
+						o.Form, o.Size = form, size
+						if r, err := a.Emit([]byte(in), o); err == nil && ir.FindHex(r.Tokens, data) >= 0 {
+							t.Errorf("%s %q %+v matches %s", a.ID, in, o, object)
 						}
 					}
 				}
