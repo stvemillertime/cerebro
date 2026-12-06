@@ -23,7 +23,8 @@ func familyAlphabets() map[string]transform.Alphabet {
 	return out
 }
 
-// Family data is opt-in. No set but families reaches a family alphabet, a family key or a
+// Family data is opt-in. No set but families (and all, which is
+// every set together) reaches a family alphabet, a family key or a
 // family transform, and the key set all holds no family key.
 func TestFamilyDataIsOptIn(t *testing.T) {
 	alpha := familyAlphabets()
@@ -32,6 +33,9 @@ func TestFamilyDataIsOptIn(t *testing.T) {
 	}
 	used := map[string]bool{}
 	for _, s := range sets.All() {
+		if s.Name == "all" { // every other set together, families included
+			continue
+		}
 		for _, text := range s.Pipelines {
 			pl, err := Resolve(text)
 			if err != nil {

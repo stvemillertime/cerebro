@@ -211,7 +211,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 	// string and one hex input: each mutation still compiles and finds its planted samples.
 	// The stack set is compiled in TestStackRulesAgainstCompiledFixtures.
 	full := fullTests(t)
-	skipSet := map[string]bool{"tight": true} // every key for every architecture is too much for one run; a narrow slice of it follows
+	skipSet := map[string]bool{"tight": true, "all": true} // all holds tight; every key for every architecture is too much for one run; a narrow slice of it follows
 	someArch := map[string]bool{"x64": true, "arm64": true, "mipsel": true, "wasm": true}
 	if !full {
 		stdin, hexes = "kernel32.dll\n", hexes[:2]

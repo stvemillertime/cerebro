@@ -29,3 +29,25 @@ func TestNoisyRearrangements(t *testing.T) {
 		t.Error("decoded lacks plain single-byte XOR")
 	}
 }
+
+// The set all holds every pipeline of every other set, and each only once.
+func TestAllSet(t *testing.T) {
+	ps, err := Expand("all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, p := range ps {
+		if have[p] {
+			t.Errorf("all holds %s twice", p)
+		}
+		have[p] = true
+	}
+	for _, s := range all {
+		for _, p := range s.Pipelines {
+			if !have[p] {
+				t.Errorf("all lacks %s of set %s", p, s.Name)
+			}
+		}
+	}
+}

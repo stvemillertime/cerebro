@@ -125,6 +125,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries | about 60; use `--condition N` |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 255 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 24,800 for all 27, so use `--arch` |
+| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. Raise `--max-patterns` (0 = no limit), narrow with `--arch`, and write with `-o`: the rules are divided over several files | about 30,000 for all 27 architectures |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex

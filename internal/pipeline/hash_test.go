@@ -107,13 +107,17 @@ func TestSeededHashes(t *testing.T) {
 	}
 }
 
-// API hashing is opt-in: only the hash set and the families set hold a hash step, and a
+// API hashing is opt-in: only the hash set and the families set (and all, which is every
+// set together) hold a hash step, and a
 // seed or a final XOR, which come from samples, only in families. No set holds imm_x86:
 // the bare value already matches inside an instruction, and two patterns for one value
 // would let a single constant satisfy --condition 2.
 func TestHashSetsAreOptIn(t *testing.T) {
 	n := map[string]int{}
 	for _, s := range sets.All() {
+		if s.Name == "all" { // every other set together, the opt-in ones included
+			continue
+		}
 		for _, p := range s.Pipelines {
 			pl, err := Resolve(p)
 			if err != nil {
