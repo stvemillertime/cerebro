@@ -140,7 +140,7 @@ func EscapeText(b []byte) string {
 			sb.WriteString(`\n`)
 		case c == '\r':
 			sb.WriteString(`\r`)
-		case c >= 0x20 && c <= 0x7e:
+		case printable(c):
 			sb.WriteByte(c)
 		default:
 			fmt.Fprintf(&sb, `\x%02x`, c)
@@ -209,6 +209,58 @@ func renderTokens(tokens []HexToken) (string, error) {
 	return strings.Join(parts, " "), nil
 }
 
+func printable(c byte) bool { return c >= 0x20 && c <= 0x7e }
+
+// WrittenAsHex reports whether Render writes the pattern in hex. A hex pattern always is.
+// A text pattern is when it has a byte that a text literal would need a \x escape for,
+// since a row of escapes is harder to read than hex; unless it carries a modifier that hex
+// patterns can't (all but private), and then it stays text. A text pattern of printable
+// bytes, tabs and line ends is never written in hex: YARA-X warns that such a pattern
+// should be text.
+func (p Pattern) WrittenAsHex() bool {
+	if p.Kind == Hex {
+		return true
+	}
+	for _, m := range p.Mods {
+		if m.Kind != Private {
+			return false
+		}
+	}
+	for _, c := range p.Value {
+		if !printable(c) && c != '\t' && c != '\n' && c != '\r' {
+			return true
+		}
+	}
+	return false
+}
+
+// Gloss returns the bytes of a text pattern that is written in hex as they read in ASCII,
+// with a dot for each byte that isn't printable, when they hold a run of six or more
+// letters and digits: a word that the hex hides, and seldom chance. Otherwise it is empty.
+func (p Pattern) Gloss() string {
+	if p.Kind != Text || !p.WrittenAsHex() {
+		return ""
+	}
+	out := make([]byte, len(p.Value))
+	run, word := 0, false
+	for i, c := range p.Value {
+		out[i] = '.'
+		if printable(c) {
+			out[i] = c
+		}
+		if c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
+			run++
+			word = word || run >= 6
+		} else {
+			run = 0
+		}
+	}
+	if !word {
+		return ""
+	}
+	return string(out)
+}
+
 // Render returns the pattern as YARA-X source: the literal followed by its modifiers.
 func (p Pattern) Render() (string, error) {
 	var body string
@@ -224,6 +276,12 @@ func (p Pattern) Render() (string, error) {
 			return "", err
 		}
 		body = "{ " + s + " }"
+	} else if p.WrittenAsHex() {
+		parts := make([]string, len(p.Value))
+		for i, c := range p.Value {
+			parts[i] = fmt.Sprintf("%02x", c)
+		}
+		body = "{ " + strings.Join(parts, " ") + " }"
 	} else {
 		body = `"` + EscapeText(p.Value) + `"`
 	}

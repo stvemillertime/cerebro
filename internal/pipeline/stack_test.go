@@ -24,6 +24,8 @@ func TestStackEmitters(t *testing.T) {
 		// Tight strings are composition: an encoding step, then a stack form.
 		{"xorb(1) | stack_x86(push)", "kernel32", "xorb1_stack_x86_push", "x86", `"hdm23hjdso"`},
 		{"add(1) | stack_x86(push)", "HAL!", "add1_stack_x86_push", "x86", `"hIBM\""`},
+		// Fixed bytes that aren't all printable are hex, though the pattern is kept as text.
+		{"stack_x86(push,nul=1)", "cmd.exe!", "stack_x86_push_nul1", "x86", "{ 6a 00 68 65 78 65 21 68 63 6d 64 2e }"},
 		// Wide strings are composition too.
 		{"utf16le | stack_x86(store,size=2,base=bp)", "cm", "utf16le_stack_x86_store_2_bp", "x86", "{ 66 c7 (45 ?? | 85 ?? ?? ?? ??) 63 00 66 c7 (45 ?? | 85 ?? ?? ?? ??) 6d 00 }"},
 		{"utf32le | stack_x86(store,size=4,base=bp)", "c", "utf32le_stack_x86_store_4_bp", "x86", "{ c7 (45 ?? | 85 ?? ?? ?? ??) 63 00 00 00 }"},
@@ -42,8 +44,8 @@ func TestStackEmitters(t *testing.T) {
 		if pl.Ident != c.ident || pl.Arch != c.arch || pl.Family != "stack_"+c.arch {
 			t.Errorf("%s: ident %q arch %q family %q", c.text, pl.Ident, pl.Arch, pl.Family)
 		}
-		if hex := strings.HasPrefix(got, "{"); (outs[0].Pattern.Kind == ir.Hex) != hex || len(outs[0].Samples) == 0 {
-			t.Errorf("%s: want samples, and a hex pattern unless every byte is fixed", c.text)
+		if hex := strings.HasPrefix(got, "{"); outs[0].Pattern.WrittenAsHex() != hex || len(outs[0].Samples) == 0 {
+			t.Errorf("%s: want samples, and a hex pattern unless every byte is fixed and printable", c.text)
 		}
 		for _, s := range outs[0].Samples {
 			if outs[0].Pattern.Kind == ir.Hex && ir.FindHex(outs[0].Pattern.Tokens, s) < 0 {

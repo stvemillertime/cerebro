@@ -103,7 +103,7 @@ func stackEmitter(a *arch.Arch) *Transform {
 			}
 			pat := ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}
 			if text := fixedBytes(r.Tokens); text != nil {
-				pat = ir.Pattern{Kind: ir.Text, Value: text} // YARA-X wants a pattern with no wildcards written as text
+				pat = ir.Pattern{Kind: ir.Text, Value: text} // written as text if all of it is printable, as YARA-X wants, and in hex if not
 			}
 			return []Emitted{{Pattern: pat, Samples: r.Samples}}, nil
 		}}

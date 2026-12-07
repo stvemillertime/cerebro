@@ -135,8 +135,8 @@ rule cerebro_decoded {
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "xorprev"
   strings:
-    $VirtualAlloc_xorprev = "?\x1b\x06\x01\x14\r--\x00\x03\x0c" // VirtualAlloc | xorprev [good]
-    $kernel32_dll_xorprev = "\x0e\x17\x1c\x0b\t_\x01\x1cJ\x08\x00" // kernel32.dll | xorprev [good]
+    $VirtualAlloc_xorprev = { 3f 1b 06 01 14 0d 2d 2d 00 03 0c } // VirtualAlloc | xorprev [good]
+    $kernel32_dll_xorprev = { 0e 17 1c 0b 09 5f 01 1c 4a 08 00 } // kernel32.dll | xorprev [good]
   condition:
     any of them
 }
@@ -164,13 +164,13 @@ rule cerebro_arith {
     $VirtualAlloc_sub1_8_k06 = "Pclno[f;ffi]" // VirtualAlloc | sub(k=1-8) [good]
     $VirtualAlloc_sub1_8_k07 = "ObkmnZe:eeh\\" // VirtualAlloc | sub(k=1-8) [good]
     $VirtualAlloc_sub1_8_k08 = "NajlmYd9ddg[" // VirtualAlloc | sub(k=1-8) [good]
-    $VirtualAlloc_rol1_7_n01 = "\xac\xd2\xe4\xe8\xea\xc2\xd8\x82\xd8\xd8\xde\xc6" // VirtualAlloc | rol(n=1-7) [good]
-    $VirtualAlloc_rol1_7_n02 = "Y\xa5\xc9\xd1\xd5\x85\xb1\x05\xb1\xb1\xbd\x8d" // VirtualAlloc | rol(n=1-7) [good]
-    $VirtualAlloc_rol1_7_n03 = "\xb2K\x93\xa3\xab\x0bc\ncc{\x1b" // VirtualAlloc | rol(n=1-7) [good]
-    $VirtualAlloc_rol1_7_n04 = "e\x96'GW\x16\xc6\x14\xc6\xc6\xf66" // VirtualAlloc | rol(n=1-7) [good]
-    $VirtualAlloc_rol1_7_n05 = "\xca-N\x8e\xae,\x8d(\x8d\x8d\xedl" // VirtualAlloc | rol(n=1-7) [good]
-    $VirtualAlloc_rol1_7_n06 = "\x95Z\x9c\x1d]X\x1bP\x1b\x1b\xdb\xd8" // VirtualAlloc | rol(n=1-7) [good]
-    $VirtualAlloc_rol1_7_n07 = "+\xb49:\xba\xb06\xa066\xb7\xb1" // VirtualAlloc | rol(n=1-7) [good]
+    $VirtualAlloc_rol1_7_n01 = { ac d2 e4 e8 ea c2 d8 82 d8 d8 de c6 } // VirtualAlloc | rol(n=1-7) [good]
+    $VirtualAlloc_rol1_7_n02 = { 59 a5 c9 d1 d5 85 b1 05 b1 b1 bd 8d } // VirtualAlloc | rol(n=1-7) [good]
+    $VirtualAlloc_rol1_7_n03 = { b2 4b 93 a3 ab 0b 63 0a 63 63 7b 1b } // VirtualAlloc | rol(n=1-7) [good]
+    $VirtualAlloc_rol1_7_n04 = { 65 96 27 47 57 16 c6 14 c6 c6 f6 36 } // VirtualAlloc | rol(n=1-7) [good]
+    $VirtualAlloc_rol1_7_n05 = { ca 2d 4e 8e ae 2c 8d 28 8d 8d ed 6c } // VirtualAlloc | rol(n=1-7) [good]
+    $VirtualAlloc_rol1_7_n06 = { 95 5a 9c 1d 5d 58 1b 50 1b 1b db d8 } // VirtualAlloc | rol(n=1-7) [good]
+    $VirtualAlloc_rol1_7_n07 = { 2b b4 39 3a ba b0 36 a0 36 36 b7 b1 } // VirtualAlloc | rol(n=1-7) [good]
     $kernel32_dll_add1_8_k01 = "lfsofm43/emm" // kernel32.dll | add(k=1-8) [good]
     $kernel32_dll_add1_8_k02 = "mgtpgn540fnn" // kernel32.dll | add(k=1-8) [good]
     $kernel32_dll_add1_8_k03 = "nhuqho651goo" // kernel32.dll | add(k=1-8) [good]
@@ -187,13 +187,13 @@ rule cerebro_arith {
     $kernel32_dll_sub1_8_k06 = "e_lh_f-,(^ff" // kernel32.dll | sub(k=1-8) [good]
     $kernel32_dll_sub1_8_k07 = "d^kg^e,+']ee" // kernel32.dll | sub(k=1-8) [good]
     $kernel32_dll_sub1_8_k08 = "c]jf]d+*&\\dd" // kernel32.dll | sub(k=1-8) [good]
-    $kernel32_dll_rol1_7_n01 = "\xd6\xca\xe4\xdc\xca\xd8fd\\\xc8\xd8\xd8" // kernel32.dll | rol(n=1-7) [good]
-    $kernel32_dll_rol1_7_n02 = "\xad\x95\xc9\xb9\x95\xb1\xcc\xc8\xb8\x91\xb1\xb1" // kernel32.dll | rol(n=1-7) [good]
-    $kernel32_dll_rol1_7_n03 = "[+\x93s+c\x99\x91q#cc" // kernel32.dll | rol(n=1-7) [good]
-    $kernel32_dll_rol1_7_n04 = "\xb6V'\xe6V\xc63#\xe2F\xc6\xc6" // kernel32.dll | rol(n=1-7) [good]
-    $kernel32_dll_rol1_7_n05 = "m\xacN\xcd\xac\x8dfF\xc5\x8c\x8d\x8d" // kernel32.dll | rol(n=1-7) [good]
-    $kernel32_dll_rol1_7_n06 = "\xdaY\x9c\x9bY\x1b\xcc\x8c\x8b\x19\x1b\x1b" // kernel32.dll | rol(n=1-7) [good]
-    $kernel32_dll_rol1_7_n07 = "\xb5\xb297\xb26\x99\x19\x17266" // kernel32.dll | rol(n=1-7) [good]
+    $kernel32_dll_rol1_7_n01 = { d6 ca e4 dc ca d8 66 64 5c c8 d8 d8 } // kernel32.dll | rol(n=1-7) [good]
+    $kernel32_dll_rol1_7_n02 = { ad 95 c9 b9 95 b1 cc c8 b8 91 b1 b1 } // kernel32.dll | rol(n=1-7) [good]
+    $kernel32_dll_rol1_7_n03 = { 5b 2b 93 73 2b 63 99 91 71 23 63 63 } // kernel32.dll | rol(n=1-7) [good]
+    $kernel32_dll_rol1_7_n04 = { b6 56 27 e6 56 c6 33 23 e2 46 c6 c6 } // kernel32.dll | rol(n=1-7) [good]
+    $kernel32_dll_rol1_7_n05 = { 6d ac 4e cd ac 8d 66 46 c5 8c 8d 8d } // kernel32.dll | rol(n=1-7) [good]
+    $kernel32_dll_rol1_7_n06 = { da 59 9c 9b 59 1b cc 8c 8b 19 1b 1b } // kernel32.dll | rol(n=1-7) [good]
+    $kernel32_dll_rol1_7_n07 = { b5 b2 39 37 b2 36 99 19 17 32 36 36 } // kernel32.dll | rol(n=1-7) [good]
   condition:
     any of them
 }

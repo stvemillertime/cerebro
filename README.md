@@ -82,6 +82,10 @@ cerebro describe aes                                   # parameters, limits, exa
 cerebro check rules.yar                                # compile rule files with YARA-X
 ```
 
+A pattern with bytes that a text string would need `\x` escapes for is written as a hex
+string, with the text it holds, if any, at the end of its comment. One with a modifier
+(`xor`, `base64`, `wide`, `nocase`) stays a text string, since a hex string takes none.
+
 `cerebro help` prints every flag. Every mutation, with its parameters, limits, examples and
 sources, is in [docs/transforms.md](docs/transforms.md), which is generated from the tool.
 

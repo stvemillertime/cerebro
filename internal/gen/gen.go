@@ -308,8 +308,12 @@ func Generate(o Options) *Result {
 						limit = "only on a cipher block boundary"
 					}
 				}
+				kind := out.Pattern.Kind
+				if out.Pattern.WrittenAsHex() { // the form in the rule, which for text with unprintable bytes is hex
+					kind = ir.Hex
+				}
 				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
-					Kind: out.Pattern.Kind, Arch: pl.Arch, Align: align(pl), Limit: limit, Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
+					Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limit, Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
 					IR: out.Pattern, Samples: out.Samples}
 				b.seen[key] = p
 				b.rule.Patterns = append(b.rule.Patterns, p)
