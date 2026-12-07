@@ -195,7 +195,9 @@ func TestListsAndFilesAndOutput(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	in := filepath.Join(dir, "in.txt")
-	os.WriteFile(in, []byte("CreatePipe\n#x\nPeekNamedPipe\n"), 0o600)
+	if err := os.WriteFile(in, []byte("CreatePipe\n#x\nPeekNamedPipe\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	out := filepath.Join(dir, "out.yar")
 	code, stdout, _ := run("", "gen", "-f", in, "--list", "windows_pipe_functions", "--hex", "4d 5a 90 00 03", "-t", "reverse", "--validate", "none", "-o", out, "--no-comments")
 	b, _ := os.ReadFile(out)
@@ -300,8 +302,12 @@ func TestCheckCommand(t *testing.T) {
 	needEngine(t)
 	dir := t.TempDir()
 	good, bad := filepath.Join(dir, "good.yar"), filepath.Join(dir, "bad.yar")
-	os.WriteFile(good, []byte("rule a { strings: $a = \"abcdefgh\" condition: $a }\n"), 0o600)
-	os.WriteFile(bad, []byte("rule b { strings: $a = \"abcdefgh\" nocase xor condition: $a }\n"), 0o600)
+	if err := os.WriteFile(good, []byte("rule a { strings: $a = \"abcdefgh\" condition: $a }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bad, []byte("rule b { strings: $a = \"abcdefgh\" nocase xor condition: $a }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if code, out, _ := run("", "check", good); code != 0 || !strings.Contains(out, "[ PASS ]") {
 		t.Errorf("good: %d %s", code, out)
 	}
@@ -343,8 +349,12 @@ func TestGolden(t *testing.T) {
 		}
 		path := filepath.Join("..", "..", "testdata", "golden", name+".yar")
 		if os.Getenv("UPDATE_GOLDEN") != "" {
-			os.MkdirAll(filepath.Dir(path), 0o755)
-			os.WriteFile(path, []byte(out), 0o644)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(out), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 		want, err := os.ReadFile(path)
 		if err != nil || string(want) != out {
@@ -452,7 +462,7 @@ func TestArchFlags(t *testing.T) {
 		Patterns     int
 		WithinBudget bool
 	} // 6 pipelines x 255 keys, less the few keys whose bytes coincide
-	if json.Unmarshal([]byte(out), &est); code != 0 || est.Patterns < 1500 || est.Patterns > 1530 || !est.WithinBudget {
+	if err := json.Unmarshal([]byte(out), &est); err != nil || code != 0 || est.Patterns < 1500 || est.Patterns > 1530 || !est.WithinBudget {
 		t.Errorf("estimate tight x64: %d\n%s", code, out)
 	}
 	if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {

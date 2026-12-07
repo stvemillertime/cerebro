@@ -85,9 +85,13 @@ func x86(id, label, notes string, x64 bool) *Arch {
 		a.Load[8] = Seq{one(movabs)}
 		a.Save[8] = Seq{one("01001?0? 10001001"), {Alts: x86addr("rrr")}}                                // mov [..], r64
 		a.Load[2][0].Alts = append(a.Load[2][0].Alts, Alt{Bits: "01100110 0100000! " + movR32 + imm(2)}) // mov r8w-r15w, imm16
-		// movabs then push of the register; a value that fits is pushed directly (sign-extended)
+		// movabs then push of the register; a value that fits is pushed directly (sign-extended).
+		// A push of r8 to r15 has a REX prefix of its own (49 ba .. 41 52 for r10): without
+		// it the byte after the movabs pushes one of the first eight registers, which do
+		// not hold the string.
 		a.Push = &PushSpec{Size: 8, Zero: Seq{one(pushI8 + "00000000")},
-			Op: Seq{{Alts: []Alt{{Bits: movabs + popRegAsPush}, {Bits: "01101000" + imm(4), Max: 0x7fffffff}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}}
+			Op: Seq{{Alts: []Alt{{Bits: "01001000 " + movR32 + imm(8) + popRegAsPush}, {Bits: "01001001 " + movR32 + imm(8) + "01000001 " + popRegAsPush},
+				{Bits: "01101000" + imm(4), Max: 0x7fffffff}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}}
 	}
 	return a
 }

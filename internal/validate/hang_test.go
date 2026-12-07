@@ -47,7 +47,7 @@ func stopped(t *testing.T, pids string) {
 		}
 		if syscall.Kill(pid, 0) == nil {
 			t.Errorf("yr (process %d) was left running", pid)
-			syscall.Kill(pid, syscall.SIGKILL)
+			_ = syscall.Kill(pid, syscall.SIGKILL)
 		}
 	}
 }

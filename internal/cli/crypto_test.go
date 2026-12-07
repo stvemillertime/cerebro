@@ -78,7 +78,9 @@ func TestKeysFileFlag(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	keys := filepath.Join(dir, "keys.txt")
-	os.WriteFile(keys, []byte("# keys seen in the samples\nhunter2\nhex:000102030405060708090a0b0c0d0e0f\n"), 0o644)
+	if err := os.WriteFile(keys, []byte("# keys seen in the samples\nhunter2\nhex:000102030405060708090a0b0c0d0e0f\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	gen := func(args ...string) (int, report) {
 		code, out, _ := run("", append([]string{"gen", "-s", "kernel32.dll", "--validate", "none", "--format", "json", "-q"}, args...)...)
 		return code, parse(t, out)
@@ -100,7 +102,9 @@ func TestKeysFileFlag(t *testing.T) {
 	if code, _, e := run("", "gen", "-s", "x", "-t", "rc4", "--keys-file", filepath.Join(dir, "missing")); code != ExitInvalid || !strings.Contains(e, "--keys-file") {
 		t.Errorf("missing keys file: exit %d %s", code, e)
 	}
-	os.WriteFile(keys, []byte("hex:xyz\n"), 0o644)
+	if err := os.WriteFile(keys, []byte("hex:xyz\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if code, _, e := run("", "gen", "-s", "x", "-t", "rc4", "--keys-file", keys); code != ExitInvalid || !strings.Contains(e, "line 1") {
 		t.Errorf("bad keys file: exit %d %s", code, e)
 	}
@@ -111,13 +115,13 @@ func TestKeysFileFlag(t *testing.T) {
 func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 	t.Parallel()
 	needEngine(t)
-	if _, err := exec.LookPath("openssl"); err != nil {
-		t.Skip("openssl is not installed")
-	}
+	needTool(t, "openssl")
 	eng, _ := validate.Find("")
 	dir := t.TempDir()
 	files := filepath.Join(dir, "files")
-	os.Mkdir(files, 0o755)
+	if err := os.Mkdir(files, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	str := "CreateRemoteThreadEx|VirtualAllocEx" // 35 bytes
 	zeros := func(n int) string { return strings.Repeat("0", n) }
 	legacy := []string{"-provider", "legacy", "-provider", "default"}
@@ -129,7 +133,9 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 		if err != nil {
 			t.Fatalf("openssl %v: %v", args, err)
 		}
-		os.WriteFile(filepath.Join(files, name), append(append([]byte("HEADER.."), out...), "..TRAILER"...), 0o644)
+		if err := os.WriteFile(filepath.Join(files, name), append(append([]byte("HEADER.."), out...), "..TRAILER"...), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	config := []byte(str + "\x00C:\\Windows\\System32\\cmd.exe\x00https://example.invalid/gate.php\x00")
 	inside := append([]byte("0123456789abcdef0123456789abcdef"), config...) // the string at byte 32: on a block boundary for AES and DES
@@ -185,8 +191,10 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 	}
 	// Keys derived from a password, as `openssl enc -nosalt -k` derives them: the set kdf finds
 	// the common passwords, in CBC under the IV of the same derivation, and nothing salted.
-	os.RemoveAll(files)
-	os.Mkdir(files, 0o755)
+	_ = os.RemoveAll(files)
+	if err := os.Mkdir(files, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	enc("aes256-cbc-evpmd5-start", config, "-aes-256-cbc", "-nosalt", "-md", "md5", "-k", "password")
 	enc("aes256-cbc-evpsha256-start", config, "-aes-256-cbc", "-nosalt", "-md", "sha256", "-k", "123456")
 	enc("aes128-ecb-evpsha256-boundary", inside, "-aes-128-ecb", "-nosalt", "-md", "sha256", "-k", "admin")
@@ -214,8 +222,10 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 	}
 	// Modes and IVs: the set iv finds CBC under the key as the IV and under a counting IV with
 	// a counting key, and CTR, OFB, CFB and CFB8 under a zero IV, each at the start only.
-	os.RemoveAll(files)
-	os.Mkdir(files, 0o755)
+	_ = os.RemoveAll(files)
+	if err := os.Mkdir(files, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	seq0, seq1 := "000102030405060708090a0b0c0d0e0f1011121314151617", "0102030405060708"
 	hexlc := hex.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
 	enc("aes128-cbc-seq0-ivkey", config, "-aes-128-cbc", "-K", seq0[:32], "-iv", seq0[:32])
@@ -253,8 +263,10 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 	// Key shapes: the set keyshape finds a wide password, one filled with spaces or with
 	// itself, a pointer-sized RC4 key, a password hashed as UTF-16 and a key from rand();
 	// the same password zero-filled is the set crypto's, not this one's.
-	os.RemoveAll(files)
-	os.Mkdir(files, 0o755)
+	_ = os.RemoveAll(files)
+	if err := os.Mkdir(files, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	hexOf := func(s string) string { return hex.EncodeToString([]byte(s)) }
 	enc("aes128-ecb-password-utf16", inside, "-aes-128-ecb", "-K", "700061007300730077006f0072006400")
 	enc("aes256-cbc-admin-space", config, "-aes-256-cbc", "-K", hexOf("admin                           "), "-iv", zeros(32))
@@ -276,8 +288,10 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 		t.Errorf("set crypto on files under shaped keys: %v", hit)
 	}
 	// A key the sets do not have, given by the caller.
-	os.RemoveAll(files)
-	os.Mkdir(files, 0o755)
+	_ = os.RemoveAll(files)
+	if err := os.Mkdir(files, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	enc("no-aes-otherkey", inside, "-aes-128-ecb", "-K", "a1b2c3d4e5f60718293a4b5c6d7e8f90")
 	if hit := scan("-t", "aes(key=hex:a1b2c3d4e5f60718293a4b5c6d7e8f90)"); !hit["no-aes-otherkey"] || len(hit) != 1 {
 		t.Errorf("aes(key=…): %v", hit)

@@ -141,7 +141,7 @@ func TestMissingEngineIsNotSilent(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("no yr, not strict: the rules are still written: %v", err)
 	}
-	os.Remove(path)
+	_ = os.Remove(path)
 
 	code, _, errOut = run("", append(args, "--strict")...)
 	if code != ExitInvalid || !strings.Contains(errOut, "validate/skipped") {
@@ -155,7 +155,7 @@ func TestMissingEngineIsNotSilent(t *testing.T) {
 	if code, _, errOut = run("", append(args, "--strict", "--validate", "none")...); code != ExitOK || errOut != "" {
 		t.Errorf("--validate none: exit %d, stderr %q", code, errOut)
 	}
-	os.Remove(path)
+	_ = os.Remove(path)
 
 	// A tool that was named and cannot be used is an error, however it was named.
 	t.Setenv("CEREBRO_YARA_X", "/nonexistent")

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -42,9 +41,7 @@ func TestModePublishedVectors(t *testing.T) {
 // Every mode OpenSSL has, under a zero IV, the key as the IV, and a typed-in IV, over
 // strings shorter and longer than a block.
 func TestModesAgainstOpenSSL(t *testing.T) {
-	if _, err := exec.LookPath("openssl"); err != nil {
-		t.Skip("openssl is not installed")
-	}
+	needTool(t, "openssl")
 	legacy := []string{"-provider", "legacy", "-provider", "default"}
 	key := unhex(t, "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4")
 	type c struct {
@@ -124,9 +121,7 @@ func TestModesAgainstOpenSSL(t *testing.T) {
 // A little-endian counter: the keystream is the ECB encryption, by openssl, of the blocks
 // 00 00 …, 01 00 …, 02 00 ….
 func TestCTRLittleEndianCounter(t *testing.T) {
-	if _, err := exec.LookPath("openssl"); err != nil {
-		t.Skip("openssl is not installed")
-	}
+	needTool(t, "openssl")
 	key := "000102030405060708090a0b0c0d0e0f"
 	counters := make([]byte, 3*16)
 	counters[16], counters[32] = 1, 2

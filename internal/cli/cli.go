@@ -317,7 +317,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 			return g, fmt.Errorf("--keys-file: %v", err)
 		}
 		keys, err := transform.ReadKeys(fh)
-		fh.Close()
+		_ = fh.Close() // read, not written: nothing is lost with it
 		if err != nil {
 			return g, fmt.Errorf("--keys-file %s: %v", g.keysFile, err)
 		}
@@ -349,13 +349,13 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	}
 	stdinUsed := false
 	for _, f := range g.files {
-		var r io.Reader = e.stdin
+		r := e.stdin
 		if f != "-" {
 			fh, err := os.Open(f)
 			if err != nil {
 				return g, err
 			}
-			defer fh.Close()
+			defer func() { _ = fh.Close() }() // read, not written
 			r = fh
 		} else {
 			stdinUsed = true
@@ -374,7 +374,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 			return g, err
 		}
 		lines, err := readLines(r)
-		r.Close()
+		_ = r.Close() // read, not written
 		if err != nil {
 			return g, err
 		}
@@ -478,7 +478,9 @@ func (e env) gen(args []string, estimateOnly bool) int {
 		}
 		d := diag.New(diag.Error, "usage/invalid", "%v", err)
 		if jsonOut {
-			e.emit(g, render.NewReport(&gen.Result{Diagnostics: []diag.Diagnostic{d}}, validate.Report{Status: "skipped", Reason: "nothing generated"}, "", nil, ExitInvalid), nil)
+			if werr := e.emit(g, render.NewReport(&gen.Result{Diagnostics: []diag.Diagnostic{d}}, validate.Report{Status: "skipped", Reason: "nothing generated"}, "", nil, ExitInvalid), nil); werr != nil {
+				fmt.Fprintf(e.stderr, "cerebro: %v\n", werr)
+			}
 		} else {
 			fmt.Fprintf(e.stderr, "cerebro: %v\nRun `cerebro help` for usage.\n", err)
 		}
@@ -566,7 +568,7 @@ func (e env) gen(args []string, estimateOnly bool) int {
 				v = vr.Engine + ": FAILED to compile"
 			}
 			if vr.SelfTest != nil {
-				v += fmt.Sprintf(" · self-test %d/%d", vr.SelfTest.Passed, vr.SelfTest.Samples)
+				v += fmt.Sprintf(" · self-test %d/%d samples of %d pattern(s)", vr.SelfTest.Passed, vr.SelfTest.Samples, vr.SelfTest.Patterns)
 			}
 		}
 		n := ""
@@ -620,6 +622,24 @@ func (e env) build(g *genFlags) (*gen.Result, []render.File, string, validate.Re
 	return res, files, yar, vr
 }
 
+// report writes v, the JSON a command was asked for, to standard output and returns the
+// command's exit code. A report that could not be written is a failed run, whatever it said.
+func (e env) report(enc *json.Encoder, v any, code int) int {
+	if err := enc.Encode(v); err != nil {
+		fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+		return ExitInvalid
+	}
+	return code
+}
+
+func patternsOf(f *gen.File) int {
+	n := 0
+	for _, r := range f.Rules {
+		n += len(r.Patterns)
+	}
+	return n
+}
+
 func totalAtoms(res *gen.Result) int {
 	n := 0
 	for _, f := range res.Files {
@@ -658,16 +678,17 @@ func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validat
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			var targets []validate.Target
-			plain := true // every condition is `any of them`, as the self-test needs it
+			plain := true // every condition is `any of them` and no pattern is private, as the self-test needs it
 			for _, r := range f.Rules {
 				for _, p := range r.Patterns {
 					targets = append(targets, validate.Target{Rule: p.Rule, ID: p.ID, Pattern: p.IR, Samples: p.Samples})
+					plain = plain && !p.IR.Has(ir.Private)
 				}
 				plain = plain && r.Condition == "any of them"
 			}
 			anySrc := ""
 			if !plain {
-				anySrc = render.Yara(f.Rules, render.Options{NoComments: true, AnyCondition: true})
+				anySrc = render.Yara(f.Rules, render.Options{NoComments: true, SelfTest: true})
 			}
 			outcomes[i] = eng.CheckAndSelfTest(files[i].Yar, anySrc, targets)
 		}()
@@ -696,7 +717,13 @@ func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validat
 		}
 		st := o.SelfTest
 		if vr.SelfTest == nil {
-			vr.SelfTest = &validate.SelfTest{}
+			vr.SelfTest = &validate.SelfTest{Failed: []validate.Miss{}}
+		}
+		vr.SelfTest.Patterns += st.Patterns
+		if n := patternsOf(res.Files[i]) - st.Patterns; n > 0 {
+			// Not reached today: every pattern has a sample. A form of pattern that the
+			// self-test cannot build one for must not pass as tested.
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Warning, "selftest/untested", "%d pattern(s) had no sample to be scanned against: they are compiled, and not self-tested", n))
 		}
 		vr.SelfTest.Samples += st.Samples
 		vr.SelfTest.Passed += st.Passed
@@ -772,7 +799,7 @@ func writeFile(path string, write func(io.Writer) error) error {
 				return err
 			}
 			if err := write(f); err != nil {
-				f.Close()
+				_ = f.Close() // the write failed, and that is the error to give
 				return err
 			}
 			return f.Close()
@@ -799,7 +826,7 @@ func writeFile(path string, write func(io.Writer) error) error {
 		err = os.Rename(f.Name(), path)
 	}
 	if err != nil {
-		os.Remove(f.Name())
+		_ = os.Remove(f.Name()) // the error to give is the one that left it behind
 	}
 	return err
 }
@@ -837,9 +864,8 @@ func (e env) estimate(g *genFlags) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "inputs": len(g.o.Inputs), "patterns": len(res.Patterns), "rules": len(res.Rules),
-			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline})
-		return ExitOK
+		return e.report(enc, map[string]any{"version": gen.Version, "inputs": len(g.o.Inputs), "patterns": len(res.Patterns), "rules": len(res.Rules),
+			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline}, ExitOK)
 	}
 	verdict := fmt.Sprintf("budget %d: within", budget)
 	if !within {
@@ -888,8 +914,8 @@ func (e env) check(args []string) int {
 	eng, err := validate.Find(*yaraX)
 	if err != nil {
 		if *asJSON {
-			enc.Encode(map[string]any{"version": gen.Version, "exitCode": ExitInvalid, "files": []checkedFile{},
-				"diagnostics": []diag.Diagnostic{diag.New(diag.Error, "validate/skipped", "%v", err)}})
+			e.report(enc, map[string]any{"version": gen.Version, "exitCode": ExitInvalid, "files": []checkedFile{},
+				"diagnostics": []diag.Diagnostic{diag.New(diag.Error, "validate/skipped", "%v", err)}}, ExitInvalid)
 		} else {
 			fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
 		}
@@ -923,7 +949,7 @@ func (e env) check(args []string) int {
 		}
 	}
 	if *asJSON {
-		enc.Encode(map[string]any{"version": gen.Version, "engine": eng.Version, "exitCode": code, "files": files, "diagnostics": []diag.Diagnostic{}})
+		code = e.report(enc, map[string]any{"version": gen.Version, "engine": eng.Version, "exitCode": code, "files": files, "diagnostics": []diag.Diagnostic{}}, code)
 	}
 	return code
 }
@@ -934,8 +960,7 @@ func (e env) version(args []string) int {
 		engine = eng.Version + " (" + eng.Path + ")"
 	}
 	if len(args) > 0 && args[0] == "--json" {
-		json.NewEncoder(e.stdout).Encode(map[string]string{"version": gen.Version, "commit": gen.Commit, "date": gen.Date, "engine": engine})
-		return ExitOK
+		return e.report(json.NewEncoder(e.stdout), map[string]string{"version": gen.Version, "commit": gen.Commit, "date": gen.Date, "engine": engine}, ExitOK)
 	}
 	build := ""
 	switch {
@@ -1018,8 +1043,7 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "keyDerivations": transform.KDFs, "keyShapes": transform.KeyShapes, "ivs": transform.IVChoices, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
-		return ExitOK
+		return e.report(enc, map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "keyDerivations": transform.KDFs, "keyShapes": transform.KeyShapes, "ivs": transform.IVChoices, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()}, ExitOK)
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
 	for _, fam := range transform.Families {
@@ -1108,8 +1132,7 @@ func (e env) describe(args []string) int {
 	enc.SetIndent("", "  ")
 	if t, ok := transform.Get(strings.ToLower(id)); ok {
 		if asJSON {
-			enc.Encode(toJSON(t))
-			return ExitOK
+			return e.report(enc, toJSON(t), ExitOK)
 		}
 		fmt.Fprintf(e.stdout, "%s — %s\n\n%s\n\nFamily: %s · Kind: %s\n", signature(t), t.Label, t.Desc, t.Family, t.Kind)
 		if l := toJSON(t).Limits; l != "" {
@@ -1156,8 +1179,7 @@ func (e env) describe(args []string) int {
 	for _, s := range sets.All() {
 		if s.Name == id {
 			if asJSON {
-				enc.Encode(s)
-				return ExitOK
+				return e.report(enc, s, ExitOK)
 			}
 			fmt.Fprintf(e.stdout, "set %s — %s\n\n", s.Name, s.Desc)
 			for _, p := range s.Pipelines {

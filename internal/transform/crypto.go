@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -254,8 +255,7 @@ func encryptBlocks(blk cipher.Block, mode string, plain, iv []byte) []byte {
 func (c blockCipher) sizes(p Params) keySizes {
 	ks := c.ks
 	if b := p.Str("bits"); b != "" && b != "all" {
-		var n int
-		fmt.Sscan(b, &n)
+		n, _ := strconv.Atoi(b) // one of the sizes the parameter lists: checked when the step was resolved
 		ks.every, ks.fixed = ks.fixed, []int{n / 8}
 	}
 	if chained(p.Str("mode")) {

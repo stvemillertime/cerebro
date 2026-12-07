@@ -119,6 +119,12 @@ var genericDecoders = map[string]func(c []byte, k int) []byte{
 		}
 		return c
 	},
+	"subinc(step=2)": func(c []byte, k int) []byte {
+		for i := range c {
+			c[i] += byte(k + 2*i)
+		}
+		return c
+	},
 	"subinc(step=255)": func(c []byte, k int) []byte {
 		for i := range c {
 			c[i] += byte(k + 255*i)
@@ -239,7 +245,7 @@ func TestGenericAtAnyOffset(t *testing.T) {
 		}
 		for prefix := 0; prefix < 300; prefix += 37 {
 			buf := append(append(bytes.Repeat([]byte{0x5a, 0x13, 0x00}, prefix)[:prefix], 0), value...)
-			enc := values(t, withKey(id, "7"), append(buf, "tail"...))[0]
+			enc := encodedBy(t, withKey(id, "7"), 7, genericDecoders[id], append(buf, "tail"...))
 			found := false
 			for _, v := range all {
 				found = found || bytes.Contains(enc, v)
@@ -252,11 +258,23 @@ func TestGenericAtAnyOffset(t *testing.T) {
 
 	// Keyless schemes, and the ones whose seed is a constant the next step carries.
 	buf := []byte("xx" + string(value) + "yy")
-	if !bytes.Contains(values(t, "subprev", buf)[0], values(t, "subprev", value)[0]) {
-		t.Error("subprev does not match inside a longer buffer")
+	// Worked here byte by byte: the difference from the byte before, and the running sum
+	// from a seed of 0x99.
+	delta, sums, prev, sum := make([]byte, len(buf)), make([]byte, len(buf)), byte(0x5c), byte(0x99)
+	for i, b := range buf {
+		delta[i], prev = b-prev, b
+		sum += b
+		sums[i] = sum
+	}
+	want := make([]byte, len(value)-1)
+	for i := range want {
+		want[i] = value[i+1] - value[i]
+	}
+	if got := values(t, "subprev", value)[0]; !bytes.Equal(got, want) || !bytes.Contains(delta, got) {
+		t.Errorf("subprev = %x, want %x, which is in the encoding of a longer buffer", got, want)
 	}
 	seeded := false
-	enc := values(t, "addchain | add(0x99)", buf)[0]
+	enc := sums
 	for _, v := range append(values(t, "addchain | add(1-255)", value), values(t, "addchain", value)...) {
 		seeded = seeded || bytes.Contains(enc, v)
 	}
@@ -373,8 +391,10 @@ func TestDeflateFixedInsideRealStream(t *testing.T) {
 				}
 				var z bytes.Buffer
 				w, _ := flate.NewWriter(&z, flate.BestCompression)
-				w.Write(plain)
-				w.Close()
+				if _, err := w.Write(plain); err != nil {
+					t.Fatal(err)
+				}
+				_ = w.Close()
 				enc := z.Bytes()
 				if enc[0]>>1&3 != 1 {
 					t.Fatalf("flate did not write a fixed-Huffman block for %q: first byte %#x", plain, enc[0])

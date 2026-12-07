@@ -69,11 +69,8 @@ func TestKeyShapeDefinitions(t *testing.T) {
 // The shapes against tools that know nothing of this code: iconv writes the password as
 // UTF-16LE, openssl dgst hashes it, and openssl enc encrypts under the result.
 func TestKeyShapesAgainstOpenSSL(t *testing.T) {
-	for _, tool := range []string{"openssl", "iconv"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Skipf("%s is not installed", tool)
-		}
-	}
+	needTool(t, "openssl")
+	needTool(t, "iconv")
 	pipe := func(in []byte, name string, args ...string) []byte {
 		t.Helper()
 		cmd := exec.Command(name, args...)

@@ -51,20 +51,20 @@ func TestASignalStopsYRAndRemovesTheSamples(t *testing.T) {
 		running := func() []os.DirEntry { es, _ := os.ReadDir(pids); return es }
 		for start := time.Now(); len(running()) < 2; time.Sleep(20 * time.Millisecond) { // the check and the scan, side by side
 			if time.Since(start) > 20*time.Second {
-				cmd.Process.Kill()
+				_ = cmd.Process.Kill()
 				t.Fatalf("%v: yr was not run: %s", c.sig, stderr.String())
 			}
 		}
 		if es, _ := os.ReadDir(tmp); len(es) == 0 {
 			t.Errorf("%v: no samples were written before the signal: the test tests nothing", c.sig)
 		}
-		cmd.Process.Signal(c.sig)
+		_ = cmd.Process.Signal(c.sig)
 		done := make(chan error, 1)
 		go func() { done <- cmd.Wait() }()
 		select {
-		case <-done:
+		case <-done: //nolint:errcheck // a process stopped by a signal ends with an error: that it ended is what is tested
 		case <-time.After(10 * time.Second):
-			cmd.Process.Kill()
+			_ = cmd.Process.Kill()
 			t.Fatalf("%v: cerebro went on waiting for yr", c.sig)
 		}
 		if code := cmd.ProcessState.ExitCode(); code != c.code || !strings.Contains(stderr.String(), "cerebro: stopped by") {
@@ -78,7 +78,7 @@ func TestASignalStopsYRAndRemovesTheSamples(t *testing.T) {
 			}
 			if syscall.Kill(pid, 0) == nil {
 				t.Errorf("%v: yr (process %d) was left running", c.sig, pid)
-				syscall.Kill(pid, syscall.SIGKILL)
+				_ = syscall.Kill(pid, syscall.SIGKILL)
 			}
 		}
 		if es, _ := os.ReadDir(tmp); len(es) != 0 {

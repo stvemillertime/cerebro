@@ -114,9 +114,7 @@ func openssl(t *testing.T, in []byte, args ...string) ([]byte, bool) {
 
 // Every cipher OpenSSL has is compared with `openssl enc` over a spread of keys and inputs.
 func TestCiphersAgainstOpenSSL(t *testing.T) {
-	if _, err := exec.LookPath("openssl"); err != nil {
-		t.Skip("openssl is not installed")
-	}
+	needTool(t, "openssl")
 	legacy := []string{"-provider", "legacy", "-provider", "default"}
 	key := unhex(t, "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4")
 	inputs := [][]byte{[]byte("A"), []byte("kernel32.dll"), []byte("CreateRemoteThreadEx"), []byte("0123456789abcdef"), bytes.Repeat([]byte("VirtualAllocEx\x00"), 5)}

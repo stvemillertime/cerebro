@@ -1,0 +1,26 @@
+# golangci-lint v2. CI runs it at the version .github/workflows/ci.yml names.
+version: "2"
+
+linters:
+  # The default set: errcheck, govet, ineffassign, staticcheck, unused.
+  settings:
+    errcheck:
+      exclude-functions:
+        # Messages to the terminal and text into a hash or a buffer: there is nothing to
+        # do when such a write fails. What a run produces (rules, reports) is written
+        # with its error checked.
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+  exclusions:
+    rules:
+      # Malware uses these ciphers, so Cerebro has to: the packages are deprecated for
+      # new systems, not wrong.
+      - linters: [staticcheck]
+        path: internal/transform/crypto\.go
+        text: 'SA1019: golang.org/x/crypto/(blowfish|salsa20/salsa|tea|xtea) is deprecated'
+
+issues:
+  # Every issue, not the first three of a kind.
+  max-issues-per-linter: 0
+  max-same-issues: 0

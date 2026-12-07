@@ -67,7 +67,9 @@ func parseHex(t *testing.T, src string) []HexToken {
 			case f[0] == '[':
 				var lo, hi int
 				if n, _ := fmt.Sscanf(f, "[%d-%d]", &lo, &hi); n < 2 {
-					fmt.Sscanf(f, "[%d]", &lo)
+					if _, err := fmt.Sscanf(f, "[%d]", &lo); err != nil {
+						t.Fatal(err)
+					}
 					hi = lo
 				}
 				*cur = append(*cur, HexToken{T: TJump, Min: lo, Max: hi})

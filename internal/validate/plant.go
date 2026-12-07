@@ -24,11 +24,15 @@ type Report struct {
 	SelfTest *SelfTest `json:"selfTest,omitempty"`
 }
 
-// SelfTest is the result of scanning one planted sample per pattern form.
+// SelfTest is the result of scanning one planted sample per pattern form. A sample holds
+// the bytes its pattern was written from, so a hit says that the pattern as written, with
+// its modifiers, is one YARA-X finds; it does not say that the mutation behind the bytes
+// is the right one.
 type SelfTest struct {
-	Samples int    `json:"samples"`
-	Passed  int    `json:"passed"`
-	Failed  []Miss `json:"failed"`
+	Patterns int    `json:"patterns"` // how many patterns the samples were built for
+	Samples  int    `json:"samples"`
+	Passed   int    `json:"passed"`
+	Failed   []Miss `json:"failed"`
 }
 
 // Miss is a planted sample its own pattern did not match.
@@ -178,9 +182,6 @@ type planted struct {
 func plant(targets []Target) []planted {
 	var out []planted
 	for _, t := range targets {
-		if t.Pattern.Has(ir.Private) {
-			continue // private patterns are never reported, so they can't be checked this way
-		}
 		h := fnv.New64a()
 		h.Write([]byte(t.Rule + t.ID))
 		r := rand.New(rand.NewSource(int64(h.Sum64())))
@@ -250,8 +251,10 @@ func writeSamples(dir string, ps []planted) error {
 
 // cleanup removes the working directory and the n samples in it.
 func cleanup(dir string, n int) {
-	each(n, func(i int) error {
-		os.Remove(filepath.Join(dir, "samples", sampleName(i)))
+	// What cannot be removed here is left to the system's own clearing of its temporary
+	// directory: the run has its result either way.
+	_ = each(n, func(i int) error {
+		_ = os.Remove(filepath.Join(dir, "samples", sampleName(i)))
 		return nil
 	})
 	removeDir(dir)
@@ -260,7 +263,12 @@ func cleanup(dir string, n int) {
 // judge compares what the scan matched with what was planted.
 func judge(ps []planted, hits map[string]map[string]bool) *SelfTest {
 	st := &SelfTest{Samples: len(ps), Failed: []Miss{}}
+	seen := map[string]bool{}
 	for i, pl := range ps {
+		if k := pl.t.Rule + "\x00" + pl.t.ID; !seen[k] {
+			seen[k] = true
+			st.Patterns++
+		}
 		if hits[sampleName(i)][pl.t.Rule+"\x00"+pl.t.ID] {
 			st.Passed++
 			continue
@@ -275,7 +283,9 @@ func judge(ps []planted, hits map[string]map[string]bool) *SelfTest {
 }
 
 // SelfTest writes one sample per pattern form and scans them all in one YARA-X run.
-// rulesSrc must be the rule set with every condition replaced by `any of them`.
+// rulesSrc must be the rule set with every condition replaced by `any of them` and with no
+// pattern private: a scan does not report a private pattern, and its sample would count as
+// missed.
 func (e *Engine) SelfTest(rulesSrc string, targets []Target) (*SelfTest, error) {
 	ps := plant(targets)
 	if len(ps) == 0 {
@@ -325,9 +335,9 @@ func failed(ds []diag.Diagnostic) bool {
 // targets) do, in less time: compiling is most of the work of either, and here it is done
 // once, or twice side by side.
 //
-// anySrc is src with every condition replaced by `any of them`. Pass "" when the conditions
-// of src are that already: the scan of the planted samples then runs on src itself and its
-// compiler output is the check.
+// anySrc is src with every condition replaced by `any of them` and no pattern private.
+// Pass "" when src is that already: the scan of the planted samples then runs on src
+// itself and its compiler output is the check.
 func (e *Engine) CheckAndSelfTest(src, anySrc string, targets []Target) Outcome {
 	dir, err := tempDir("cerebro-")
 	if err != nil {

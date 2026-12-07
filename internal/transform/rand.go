@@ -2,12 +2,9 @@ package transform
 
 // Keys from rand() with no srand(). A C program that never seeds the generator gets the
 // sequence of seed 1 on every run, so a key filled from it is as fixed as a typed-in one.
-// Both generators are written here from their published definitions.
-
-const (
-	refMSVCRand  = "https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/rand"
-	refGlibcRand = "https://www.mathstat.dal.ca/~selinger/random/"
-)
+// Both generators are written here from their published definitions:
+// https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/rand for the Microsoft
+// C runtime and https://www.mathstat.dal.ca/~selinger/random/ for the GNU C library.
 
 // msvcRand is rand() of the Microsoft C runtime, seeded with 1: a linear congruential
 // generator that returns bits 16 to 30 of its state.

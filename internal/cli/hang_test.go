@@ -33,7 +33,9 @@ func TestAHungYRFailsTheRun(t *testing.T) {
 		t.Errorf("%d entries left in the temporary directory, the first %s", len(es), es[0].Name())
 	}
 	rules := filepath.Join(dir, "in.yar")
-	os.WriteFile(rules, []byte("rule r { condition: true }\n"), 0o600)
+	if err := os.WriteFile(rules, []byte("rule r { condition: true }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if code, stdout, errOut := run("", "check", "--yara-x", yr, rules); code == ExitOK || !strings.Contains(errOut, "did not finish within 300ms") || strings.Contains(stdout, "PASS") {
 		t.Errorf("check: exit %d, out %q, stderr %q", code, stdout, errOut)
 	}

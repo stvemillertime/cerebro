@@ -1,4 +1,6 @@
-# Vet, test and run the tool end to end against the YARA-X command-line tool (yr).
+# Vet, lint, test (also under the race detector) and run the tool end to end against the
+# YARA-X command-line tool (yr) on Linux; build and test on macOS and Windows; and once a
+# week measure the atom estimate against YARA-X.
 name: CI
 
 on:
@@ -6,6 +8,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays: the slow atoms job, and a check that nothing has rotted
 
 permissions:
   contents: read
@@ -22,6 +26,12 @@ env:
   CEREBRO_REQUIRE_YARA_X: "1"
   # Plain `go test` runs a reduced slice of the long tests; here they run at full size.
   CEREBRO_FULL_TESTS: "1"
+  # The comparisons with OpenSSL and iconv skip themselves when a tool is missing; here that
+  # must be a failure too.
+  CEREBRO_REQUIRE_TOOLS: "1"
+  # The linter is built from source at this version, which the Go checksum database vouches
+  # for; .golangci.yml is its configuration.
+  GOLANGCI_LINT: "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
 
 jobs:
   test:
@@ -53,9 +63,22 @@ jobs:
           dirname "$yr" >> "$GITHUB_PATH"
           "$yr" --version
 
+      - name: The comparison tools are here
+        run: |
+          openssl version
+          openssl list -providers -provider legacy -provider default
+          iconv --version | head -n 1
+
       # Includes TestKitchenSinkAgainstYaraX: every mutation and set, compiled and self-tested.
       - name: go test
         run: go test -timeout 25m ./...
+
+      # The race detector makes the long tests several times slower, so it runs the reduced
+      # slice of them: the same code paths, over fewer inputs.
+      - name: go test -race
+        env:
+          CEREBRO_FULL_TESTS: ""
+        run: go test -race -timeout 25m ./...
 
       - name: End to end
         run: |
@@ -78,3 +101,94 @@ jobs:
           # Over budget must stop with exit code 2, not truncate.
           status=0; ./cerebro gen -s cmd.exe --set tight -q -o /dev/null || status=$?
           test "$status" -eq 2
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      - name: golangci-lint
+        run: go run "$GOLANGCI_LINT" run ./...
+
+      # The files built only for Windows are linted too.
+      - name: golangci-lint, as built for Windows
+        env:
+          GOOS: windows
+        run: go run "$GOLANGCI_LINT" run ./...
+
+  # The release ships binaries for macOS and Windows: they are built and tested there. YARA-X
+  # is not installed on these two, so the tests that need it skip themselves; the Linux job
+  # is the one that compiles and scans.
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CEREBRO_REQUIRE_YARA_X: ""
+      CEREBRO_REQUIRE_TOOLS: ""
+      CEREBRO_FULL_TESTS: ""
+    steps:
+      # The golden files are compared byte for byte: no line-ending conversion on checkout.
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test -timeout 25m ./...
+
+      - name: Build and run
+        shell: bash
+        run: |
+          go build -o cerebro-bin ./cmd/cerebro
+          ./cerebro-bin version
+          ./cerebro-bin gen -s VirtualAlloc --validate none -o default.yar
+          test -s default.yar
+          ./cerebro-bin docs | diff - docs/transforms.md
+
+  # TestAtomsAgainstYaraX compiles sixteen million atoms several times over to hold the atom
+  # estimate to what YARA-X counts. It takes too long for every push, so it runs weekly and
+  # on request.
+  atoms:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CEREBRO_ATOMS_TEST: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install YARA-X (yr)
+        run: |
+          url="https://github.com/VirusTotal/yara-x/releases/download/v${YARA_X_VERSION}/yara-x-v${YARA_X_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "$RUNNER_TEMP/yara-x"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/yara-x.tar.gz" "$url"
+          echo "${YARA_X_SHA256}  $RUNNER_TEMP/yara-x.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/yara-x.tar.gz" -C "$RUNNER_TEMP/yara-x"
+          yr="$(find "$RUNNER_TEMP/yara-x" -type f -name yr | head -n 1)"
+          test -n "$yr"
+          chmod +x "$yr"
+          dirname "$yr" >> "$GITHUB_PATH"
+          "$yr" --version
+
+      - name: Atom estimate against YARA-X
+        run: go test -run TestAtomsAgainstYaraX -timeout 80m -v ./internal/cli

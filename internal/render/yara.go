@@ -11,8 +11,11 @@ import (
 
 // Options controls the rule text.
 type Options struct {
-	NoComments   bool
-	AnyCondition bool // replace every condition with `any of them` (for the self-test)
+	NoComments bool
+	// SelfTest writes the rules as the self-test scans them: every condition is `any of
+	// them`, so that one pattern is enough for a hit, and no pattern is private, so that
+	// the scan says which pattern it was.
+	SelfTest bool
 }
 
 // costNote is the atom count above which a pattern's comment says what it costs a scan.
@@ -26,6 +29,22 @@ func preview(s string) string {
 		s = s[:57] + "..."
 	}
 	return string(ir.EscapeText([]byte(s)))
+}
+
+// public is the pattern written without its private modifier. A pattern that cannot be
+// written (none is: it was written once already) stays as it was.
+func public(p ir.Pattern, rendered string) string {
+	q := p
+	q.Mods = nil
+	for _, m := range p.Mods {
+		if m.Kind != ir.Private {
+			q.Mods = append(q.Mods, m)
+		}
+	}
+	if s, err := q.Render(); err == nil {
+		return s
+	}
+	return rendered
 }
 
 // Yara renders the rules as one YARA-X source file.
@@ -48,7 +67,11 @@ func Yara(rules []*gen.Rule, o Options) string {
 		}
 		sb.WriteString("  strings:\n")
 		for _, p := range r.Patterns {
-			fmt.Fprintf(&sb, "    %s = %s", p.ID, p.Rendered)
+			rendered := p.Rendered
+			if o.SelfTest && p.IR.Has(ir.Private) {
+				rendered = public(p.IR, rendered)
+			}
+			fmt.Fprintf(&sb, "    %s = %s", p.ID, rendered)
 			if !o.NoComments {
 				c := fmt.Sprintf(" // %s | %s", preview(p.Input), p.Pipeline)
 				if n := len(p.Sources) - 1; n > 0 {
@@ -78,7 +101,7 @@ func Yara(rules []*gen.Rule, o Options) string {
 			sb.WriteString("\n")
 		}
 		cond := r.Condition
-		if o.AnyCondition {
+		if o.SelfTest {
 			cond = "any of them"
 		}
 		sb.WriteString("  condition:\n    " + cond + "\n}\n\n")

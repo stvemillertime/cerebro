@@ -149,8 +149,12 @@ func TestCheckJSON(t *testing.T) {
 	needEngine(t)
 	dir := t.TempDir()
 	good, bad := filepath.Join(dir, "good.yar"), filepath.Join(dir, "bad.yar")
-	os.WriteFile(good, []byte("rule a { strings: $a = \"abcd\" condition: $a }\n"), 0o644)
-	os.WriteFile(bad, []byte("rule b { condition: nonsense }\n"), 0o644)
+	if err := os.WriteFile(good, []byte("rule a { strings: $a = \"abcd\" condition: $a }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bad, []byte("rule b { condition: nonsense }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	code, out, _ := run("", "check", "--json", good, bad)
 	var rep struct {
 		ExitCode int

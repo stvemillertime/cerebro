@@ -40,9 +40,10 @@ func railFence(in []byte, rails int) []byte {
 	r, step := 0, 1
 	for _, b := range in {
 		rows[r] = append(rows[r], b)
-		if r == 0 {
+		switch r {
+		case 0:
 			step = 1
-		} else if r == rails-1 {
+		case rails - 1:
 			step = -1
 		}
 		r += step

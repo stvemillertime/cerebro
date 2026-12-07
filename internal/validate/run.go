@@ -49,7 +49,7 @@ func Stop() {
 	for dir := range work.dirs {
 		// A sample that was being written when the directory went can bring it back.
 		for try := 0; try < 5; try++ {
-			os.RemoveAll(dir)
+			_ = os.RemoveAll(dir) // whether it went is looked at below
 			if _, err := os.Stat(dir); err != nil {
 				break
 			}
@@ -80,7 +80,7 @@ func tempDir(pattern string) (string, error) {
 }
 
 func removeDir(dir string) {
-	os.RemoveAll(dir)
+	_ = os.RemoveAll(dir) // what stays is in the system's temporary directory
 	work.Lock()
 	delete(work.dirs, dir)
 	work.Unlock()

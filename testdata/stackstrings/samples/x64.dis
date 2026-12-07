@@ -1,4 +1,4 @@
-# sha256 91ec0d8ced43947c89c292c60997234b291b0e541b0da00e40f85981c1b72ff7
+# sha256 c336988fadaafe3c469f8cdbde6f731469f151ca0c0e1a5a5c075392f3408241
 	.text
 	movb	$107, 8(%rbp)
 	movb	$101, 9(%rbp)
@@ -98,6 +98,8 @@
 	movq	%rax, (%rsp)
 	movabsq	$3617354108609127787, %rax      # imm = 0x32336C656E72656B
 	pushq	%rax
+	movabsq	$3617354108609127787, %r8
+	pushq	%r8
 	movabsq	$3617354108609127787, %rax      # imm = 0x32336C656E72656B
 	movq	%rax, 8(%rbp)
 	movabsq	$3617354108609127787, %rax      # imm = 0x32336C656E72656B

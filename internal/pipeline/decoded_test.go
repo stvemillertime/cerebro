@@ -30,35 +30,50 @@ func values(t *testing.T, text string, in []byte) [][]byte {
 
 // Each key-range scheme must give one distinct pattern per key, and each pattern must
 // decode back to the input with the loop the scheme stands for.
+// rollingDecoders are the loops the rising-key schemes stand for, written apart from the
+// transforms.
+var rollingDecoders = map[string]func(c []byte, k int) []byte{
+	"xorinc": func(c []byte, k int) []byte {
+		for i := range c {
+			c[i] ^= byte(k + i)
+		}
+		return c
+	},
+	"xordec": func(c []byte, k int) []byte {
+		for i := range c {
+			c[i] ^= byte(k - i)
+		}
+		return c
+	},
+	"addinc": func(c []byte, k int) []byte {
+		for i := range c {
+			c[i] -= byte(k + i)
+		}
+		return c
+	},
+	"subinc": func(c []byte, k int) []byte {
+		for i := range c {
+			c[i] += byte(k + i)
+		}
+		return c
+	},
+}
+
+// encodedBy returns buf as the tool encodes it with step, after the decoder written apart
+// from the transforms has read buf back from it: an encoding the test can vouch for, and
+// not only the tool's word for what its own patterns should be found in.
+func encodedBy(t *testing.T, step string, key int, dec func(c []byte, k int) []byte, buf []byte) []byte {
+	t.Helper()
+	enc := values(t, step, buf)[0]
+	if got := dec(append([]byte(nil), enc...), key); !bytes.Equal(got, buf) {
+		t.Fatalf("%s: the reference decoder reads %x back from the tool's encoding of %x", step, got, buf)
+	}
+	return enc
+}
+
 func TestDecodedRoundTrips(t *testing.T) {
 	in := []byte("IsDebuggerPresent\x00\xff")
-	decoders := map[string]func(c []byte, k int) []byte{
-		"xorinc": func(c []byte, k int) []byte {
-			for i := range c {
-				c[i] ^= byte(k + i)
-			}
-			return c
-		},
-		"xordec": func(c []byte, k int) []byte {
-			for i := range c {
-				c[i] ^= byte(k - i)
-			}
-			return c
-		},
-		"addinc": func(c []byte, k int) []byte {
-			for i := range c {
-				c[i] -= byte(k + i)
-			}
-			return c
-		},
-		"subinc": func(c []byte, k int) []byte {
-			for i := range c {
-				c[i] += byte(k + i)
-			}
-			return c
-		},
-	}
-	for id, dec := range decoders {
+	for id, dec := range rollingDecoders {
 		vs := values(t, id+"(0-255)", in)
 		seen := map[string]bool{}
 		for k, v := range vs {
@@ -85,7 +100,7 @@ func TestDecodedAtAnyOffset(t *testing.T) {
 	for _, id := range []string{"xorinc", "xordec", "addinc", "subinc"} {
 		for prefix := 0; prefix < 300; prefix += 37 {
 			buf := append(append(bytes.Repeat([]byte{0x5a, 0x13}, prefix)[:prefix], value...), "tail"...)
-			enc := values(t, id+"(7)", buf)[0]
+			enc := encodedBy(t, id+"(7)", 7, rollingDecoders[id], buf)
 			found := false
 			for _, v := range values(t, id+"(0-255)", value) {
 				found = found || bytes.Contains(enc, v)
@@ -95,9 +110,19 @@ func TestDecodedAtAnyOffset(t *testing.T) {
 			}
 		}
 	}
+	// xorprev, worked here byte by byte: the encoding of the buffer from a seed, and what
+	// of it depends on the string alone.
 	buf := []byte("xx" + string(value) + "yy")
-	if !bytes.Contains(values(t, "xorprev", buf)[0], values(t, "xorprev", value)[0]) {
-		t.Error("xorprev does not match inside a longer buffer")
+	enc, prev := make([]byte, len(buf)), byte(0x5c)
+	for i, b := range buf {
+		enc[i], prev = b^prev, b
+	}
+	want := make([]byte, len(value)-1)
+	for i := range want {
+		want[i] = value[i+1] ^ value[i]
+	}
+	if got := values(t, "xorprev", value)[0]; !bytes.Equal(got, want) || !bytes.Contains(enc, got) {
+		t.Errorf("xorprev = %x, want %x, which is in the encoding of a longer buffer", got, want)
 	}
 }
 
@@ -131,28 +156,10 @@ func TestKeyPhases(t *testing.T) {
 	}
 }
 
-// Offset variants of the new encodings must be found inside the encoding of a longer buffer.
-func TestNewOffsetsInsideRealEncoding(t *testing.T) {
+// The offset variants of the later encodings are in TestOffsetsInsideRealEncoding, with the
+// first ones: all of them are held to an encoder that is not the tool's.
+func TestStreamEncodingsMatchAtTheStart(t *testing.T) {
 	value := []byte("IsDebuggerPresent")
-	for _, step := range []string{"base32(alphabet=hex)", "base32(alphabet=zbase32)", "base32(alphabet=crockford)", "z85", "base85", "base45", "uuencode", "uuencode(zero=space)", "xxencode",
-		"base64x(alphabet=binhex)", "base64x(alphabet=atom128)"} {
-		outs := values(t, step, value)
-		whole := strings.Replace(strings.TrimSuffix(step, ")"), "(", "(mode=whole,", 1) + ")"
-		if !strings.Contains(step, "(") {
-			whole = step + "(mode=whole)"
-		}
-		for prefix := 0; prefix < 10; prefix++ {
-			data := append(append([]byte("\x01\xfe\x7f\x80\x33\x44\x55\x66\x77\x88"[:prefix]), value...), "\xaa\xbb\xcc\xdd\xee"...)
-			enc := values(t, whole, data)[0]
-			found := false
-			for _, o := range outs {
-				found = found || bytes.Contains(enc, o)
-			}
-			if !found {
-				t.Errorf("%s: no offset variant found with a %d-byte prefix", step, prefix)
-			}
-		}
-	}
 	// Stream encodings match at the start of longer data.
 	for _, step := range []string{"base91", "utf7"} {
 		long := values(t, step, append(append([]byte(nil), value...), "\xaa\xbb\xcc and more"...))[0]

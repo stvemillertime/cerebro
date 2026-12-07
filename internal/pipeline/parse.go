@@ -30,9 +30,10 @@ func splitTopLevel(s string, sep byte) ([]string, error) {
 		c := s[i]
 		switch {
 		case inQuote:
-			if c == '\\' {
+			switch c {
+			case '\\':
 				i++
-			} else if c == '"' {
+			case '"':
 				inQuote = false
 			}
 		case c == '"':

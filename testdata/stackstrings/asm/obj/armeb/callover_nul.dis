@@ -1,0 +1,5 @@
+
+obj/armeb/callover_nul.o:	file format elf32-bigarm
+Contents of section .text:
+ 0000 eb000003 6b65726e 656c3332 2e646c6c  ....kernel32.dll
+ 0010 000000a0 e1a0000e e12fff1e           ........./..

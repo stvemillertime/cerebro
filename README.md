@@ -4,7 +4,9 @@ Cerebro generates rules for **YARA-X**. Classic YARA is not supported. Give it s
 as `kernel32.dll` or `VirtualAlloc`; it works out the encoded, encrypted and obfuscated
 forms malware might carry instead of the plain text, and writes YARA-X rules that find those
 forms. When the YARA-X command-line tool (`yr`) is installed, every rule is compiled and
-every pattern is tested against a sample that contains it before you get the output.
+every pattern is scanned against a sample built from its own bytes before you get the
+output: a check that the rules are ones YARA-X accepts and finds, not a proof that each
+mutation is the right one (see [Validation](#validation)).
 
 It is one static binary, built for shell one-liners, pipelines and AI agents: it never
 prompts, its output is deterministic, and its reports, estimates and catalogue can be had
@@ -73,7 +75,7 @@ rule cerebro_str_VirtualAlloc_substitute {
   ...
 }
 
-cerebro: 2 rule(s), 3 pattern(s) · YARA-X 1.25.0: compiled · self-test 3/3 · 0 error(s), 0 warning(s) · exit 0
+cerebro: 2 rule(s), 3 pattern(s) · YARA-X 1.25.0: compiled · self-test 3/3 samples of 3 pattern(s) · 0 error(s), 0 warning(s) · exit 0
 ```
 
 The rules go to standard output and the summary line to standard error. More:
@@ -223,7 +225,7 @@ Cerebro is meant to be driven by programs.
       "status": "ok",
       "engine": "YARA-X 1.25.0",
       "compiled": true,
-      "selfTest": { "samples": 1, "passed": 1, "failed": [] }
+      "selfTest": { "patterns": 1, "samples": 1, "passed": 1, "failed": [] }
     },
     "rules": [
       { "name": "cerebro_str_VirtualAlloc_rearrange", "condition": "any of them", "atoms": 1,
@@ -262,7 +264,8 @@ Cerebro is meant to be driven by programs.
   `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
   `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
   `pipeline/xor-case`, `stack/partial`, `stack/parts-condition`, `rule/split`, `rule/split-count`, `output/split`,
-  `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed` and `selftest/miss`.
+  `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed`, `selftest/miss` and
+  `selftest/untested`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
   with a `reason` means YARA-X was not found and the rules are unchecked: a warning, which
   `--validate yara-x`, `--yara-x` or a set `CEREBRO_YARA_X` makes an error instead.
@@ -284,10 +287,23 @@ Cerebro is meant to be driven by programs.
 
 - **Compile.** The rules are written to a temporary file and compiled with `yr check`
   (each file separately, when the output is divided).
-- **Self-test.** For every pattern Cerebro builds a sample that contains the mutated string
-  among random bytes (a random XOR key for `xor`, each alignment for `base64`, real
-  instruction bytes for stack strings), scans the samples with `yr scan`, and reports any
-  pattern that did not find its own sample as `selftest/miss`.
+- **Self-test.** For every pattern Cerebro builds samples from the pattern's own bytes
+  among random bytes (both ends of the key range and one key of it for `xor`, each
+  alignment for `base64`, the instruction bytes its encoder wrote for stack strings),
+  scans them with `yr scan`, and reports any pattern that did not find its own sample as
+  `selftest/miss`. The summary line gives both counts, `self-test 6/6 samples of 4
+  pattern(s)`, and so does `validation.selfTest` in the JSON report.
+- **What the self-test proves, and what it does not.** It is a render and compile check:
+  the pattern as written, with its modifiers, compiles and is found by YARA-X. Because
+  the sample comes from the pattern, it cannot tell a wrong mutation from a right one,
+  and a string that was read wrongly (a stray byte in a wordlist, say) passes with the
+  rest. It scans with the condition `any of them` and with no pattern `private`, so that
+  each pattern is seen alone: the rule's own condition (`--pe`, `--condition`, the
+  architecture gates) is compiled and never scanned. There are no samples that must not
+  match, so a pattern that matches too much also passes; the quality rating and the
+  warnings are what speak to that. That the mutations are right is the work of the test
+  suite, which holds each transform to known answers from its references, OpenSSL, the
+  standard libraries and compiler output (`go test ./...`).
 - Classic YARA (`yara`, `yarac`) is never used. A binary named `yara` is accepted only if
   it identifies itself as YARA-X.
 
@@ -486,10 +502,13 @@ byte for byte. The Go packages are all under `internal/` and are not an API.
 go vet ./...
 go test ./...                                   # quick: with yr on PATH, compiles and self-tests every mutation once
 CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # full: every set, architecture and awkward input; about a minute
+go test -race ./...                             # the quick run under the race detector
+golangci-lint run ./...                         # .golangci.yml; CI runs v2.15.0
 ```
 
 Tests that need YARA-X or `openssl` are skipped when those are missing; set
-`CEREBRO_REQUIRE_YARA_X=1` to make a missing YARA-X a failure, as CI does. The stack-string
+`CEREBRO_REQUIRE_YARA_X=1` to make a missing YARA-X a failure and `CEREBRO_REQUIRE_TOOLS=1` a
+missing `openssl` (3 or later, with its legacy provider) or `iconv`, as CI does. The stack-string
 fixtures in `testdata/stackstrings/` are compiler output, rebuilt with `build.sh` only when
 the fixtures change.
 

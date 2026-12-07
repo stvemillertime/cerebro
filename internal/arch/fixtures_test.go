@@ -240,7 +240,7 @@ func sampleListing(a *Arch) string {
 func TestAssembledSamplesDisassemble(t *testing.T) {
 	mnemonics := map[string][]string{
 		"x86":     {"movb\t$107, 8(%ebp)", "movl\t$1852990827", "pushl\t$842230885", "movw\t$25963"},
-		"x64":     {"movabsq\t$3617354108609127787, %rax", "movq\t%rax, 8(%rbp)", "pushq\t%rax"},
+		"x64":     {"movabsq\t$3617354108609127787, %rax", "movq\t%rax, 8(%rbp)", "pushq\t%rax", "movabsq\t$3617354108609127787, %r8\n\tpushq\t%r8"},
 		"arm64":   {"mov\tw8, #107", "strb\tw8, [sp, #8]", "movk\tx8, #12851, lsl #48", "str\tx8, [sp, #64]"},
 		"arm":     {"movw\tr0, #107", "strb\tr0, [sp, #8]", "movt\tr0, #28274", "str\tr0, [sp, #8]"},
 		"thumb":   {"movs\tr0, #107", "strb.w\tr0, [sp, #8]", "movt\tr0, #28274", "str.w\tr0, [sp, #8]"},
@@ -266,8 +266,12 @@ func TestAssembledSamplesDisassemble(t *testing.T) {
 		hexPath := filepath.Join(fixtures, "samples", a.ID+".hex")
 		want := sampleListing(a)
 		if os.Getenv("UPDATE_SAMPLES") != "" {
-			os.MkdirAll(filepath.Dir(hexPath), 0o755)
-			os.WriteFile(hexPath, []byte(want), 0o644)
+			if err := os.MkdirAll(filepath.Dir(hexPath), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(hexPath, []byte(want), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if got, err := os.ReadFile(hexPath); err != nil || string(got) != want {
 			t.Errorf("%s is out of date (UPDATE_SAMPLES=1 go test ./internal/arch/, then build.sh --docker): %v", hexPath, err)

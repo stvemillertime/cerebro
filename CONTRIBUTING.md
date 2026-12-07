@@ -37,6 +37,7 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 go build -o cerebro ./cmd/cerebro
 gofmt -l cmd internal lists          # must print nothing
 go vet ./...
+golangci-lint run ./...              # must report no issues (.golangci.yml)
 go test ./...                                   # the quick run: seconds
 CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # the full run, before you open a pull request: about a minute
 ```
@@ -46,8 +47,16 @@ which CI and the release build use, covers every set, architecture and awkward i
 
 Install YARA-X (`yr` on your `PATH`) before running the tests. Without it the tests that
 compile and scan are skipped, and those are the ones that matter most; set
-`CEREBRO_REQUIRE_YARA_X=1` to turn a missing `yr` into a failure, as CI does. A few cipher
-tests also compare against `openssl` when it is installed.
+`CEREBRO_REQUIRE_YARA_X=1` to turn a missing `yr` into a failure, as CI does. The cipher
+tests compare against `openssl` (3 or later, with its legacy provider) and `iconv` when they
+are installed; `CEREBRO_REQUIRE_TOOLS=1` turns a missing one into a failure, as CI does. CI
+also runs the quick tests under the race detector (`go test -race ./...`), and the tests
+without YARA-X on macOS and Windows.
+
+A test that checks a mutation must take its expected bytes from somewhere other than the
+code under test: a published vector, the standard library, OpenSSL, Python, compiler or
+assembler output. Comparing a pattern with the transform that wrote it shows nothing; nor
+does the self-test, which scans each pattern against a sample built from its own bytes.
 
 ## Adding a mutation
 

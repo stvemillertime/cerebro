@@ -1,0 +1,10 @@
+
+obj/x64/push_tail.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: 49 ba 63 6d 64 2e 65 78 65 00	movabsq	$0x6578652e646d63, %r10 # imm = 0x6578652E646D63
+       a: 41 52                        	pushq	%r10
+       c: 48 89 e0                     	movq	%rsp, %rax
+       f: c3                           	retq

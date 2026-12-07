@@ -1,0 +1,11 @@
+
+obj/x64/push_nul.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: 68 2e 64 6c 6c               	pushq	$0x6c6c642e             # imm = 0x6C6C642E
+       5: 48 b8 6b 65 72 6e 65 6c 33 32	movabsq	$0x32336c656e72656b, %rax # imm = 0x32336C656E72656B
+       f: 50                           	pushq	%rax
+      10: 48 89 e0                     	movq	%rsp, %rax
+      13: c3                           	retq

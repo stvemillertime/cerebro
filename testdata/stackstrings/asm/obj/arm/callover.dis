@@ -1,0 +1,12 @@
+
+obj/arm/callover.o:	file format elf32-littlearm
+
+Disassembly of section .text:
+
+00000000 <.L0 >:
+       0: eb000002     	bl	0x10 <.L0 +0x10>        @ imm = #0x8
+       4: 6b 65 72 6e  	.word	0x6e72656b
+       8: 65 6c 33 32  	.word	0x32336c65
+       c: 2e 64 6c 6c  	.word	0x6c6c642e
+      10: e1a0000e     	mov	r0, lr
+      14: e12fff1e     	bx	lr

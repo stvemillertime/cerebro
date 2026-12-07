@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -89,9 +88,7 @@ func TestKDFCryptDeriveKeyAgainstWine(t *testing.T) {
 // EVP_BytesToKey without salt, against `openssl enc -nosalt -k`: the key, and in CBC the
 // IV that comes out of the same derivation.
 func TestKDFAgainstOpenSSL(t *testing.T) {
-	if _, err := exec.LookPath("openssl"); err != nil {
-		t.Skip("openssl is not installed")
-	}
+	needTool(t, "openssl")
 	legacy := []string{"-provider", "legacy", "-provider", "default"}
 	type c struct {
 		step, variant, name string
