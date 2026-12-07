@@ -29,7 +29,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 302 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
 | `tight` | 102 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 680 | Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. About 26,500 patterns per input for every architecture, far more than the default --max-patterns allows: raise it (--max-patterns 0 for no limit) and narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `all` | 680 | Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. About 26,500 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 

@@ -77,7 +77,8 @@ Rules:
   --max-filesize SIZE          e.g. 10MB
   --author TEXT  --description TEXT  --date YYYY-MM-DD  --tag TAG  --meta KEY=VALUE
   --min-quality Q  drop patterns scored below weak|ok|good
-  --max-patterns N stop with an error above N patterns (default 2000; 0 = no limit)
+  --max-patterns N stop with an error above N patterns (default 2000; 0 = no limit;
+                   --set all has no limit unless one is given)
   --max-atoms N    YARA-X compiles at most 16,777,215 atoms (the short literals it searches
                    for) at once. Above an estimated N per file (default 4000000) the rules
                    are divided: -o rules.yar writes rules_001.yar, rules_002.yar, …, to be
@@ -199,6 +200,7 @@ type genFlags struct {
 	set, format, out, validate, yaraX, archs      string
 	strict, quiet                                 bool
 	keysFile                                      string
+	noBudget                                      bool // --set all with no --max-patterns given
 	o                                             gen.Options
 }
 
@@ -388,6 +390,15 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	ps, err := sets.Expand(g.set)
 	if err != nil {
 		return g, err
+	}
+	// The all set is over the default budget for any input, and naming it asks for all of
+	// it: the default is for what was not asked for by name. A budget that is given holds.
+	budgetGiven := false
+	fl.Visit(func(f *flag.Flag) { budgetGiven = budgetGiven || f.Name == "max-patterns" })
+	for _, name := range strings.Split(g.set, ",") {
+		if strings.TrimSpace(name) == "all" && !budgetGiven {
+			g.noBudget, g.o.MaxPatterns = true, 0
+		}
 	}
 	g.o.Pipelines = ps
 	for _, t := range g.pipes {
@@ -756,8 +767,11 @@ func (e env) estimate(g *genFlags) int {
 			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline})
 		return ExitOK
 	}
-	fmt.Fprintf(e.stdout, "%d input(s) → %d pattern(s) in %d rule(s); budget %d: %s\n", len(g.o.Inputs), len(res.Patterns), len(res.Rules), budget,
-		map[bool]string{true: "within", false: "EXCEEDED (gen would exit 2; raise --max-patterns or narrow the sets)"}[within])
+	verdict := fmt.Sprintf("budget %d: %s", budget, map[bool]string{true: "within", false: "EXCEEDED (gen would exit 2; raise --max-patterns or narrow the sets)"}[within])
+	if g.noBudget {
+		verdict = "no budget (--set all)"
+	}
+	fmt.Fprintf(e.stdout, "%d input(s) → %d pattern(s) in %d rule(s); %s\n", len(g.o.Inputs), len(res.Patterns), len(res.Rules), verdict)
 	if len(res.Files) > 1 {
 		fmt.Fprintf(e.stdout, "About %d atoms: over --max-atoms %d for one file, so gen would write %d files (it needs -o)\n", totalAtoms(res), g.o.MaxAtoms, len(res.Files))
 	}

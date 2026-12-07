@@ -131,7 +131,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries | about 60; use `--condition N` |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 210 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 20,800 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. Raise `--max-patterns` (0 = no limit), narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 26,500 for all 27 architectures |
+| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 26,500 for all 27 architectures |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -144,7 +144,9 @@ and counted, and before anything is validated or written. Over it, Cerebro stops
 code 2 and the count, which is the number to give `--max-patterns`; it never truncates
 silently. If the output would also need several files and no `-o` was given, the same error
 says so, so that a run does not fail a second time once the budget is raised. `cerebro
-estimate` gives the count without generating rules to write.
+estimate` gives the count without generating rules to write. The default is there for what
+was not asked for by name: `--set all` is always over it, so naming that set runs without a
+budget unless `--max-patterns` is given, and then that number holds.
 
 **Very large outputs are divided into files.** YARA-X finds patterns by searching for short
 literal pieces of them, called atoms, and one compilation holds at most 16,777,215 atoms
