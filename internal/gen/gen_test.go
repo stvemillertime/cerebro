@@ -8,6 +8,7 @@ import (
 
 	"github.com/stvemillertime/cerebro/internal/arch"
 	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/ir"
 	"github.com/stvemillertime/cerebro/internal/sets"
 )
 
@@ -346,5 +347,18 @@ func TestTwinArchitecturesFold(t *testing.T) {
 	rs, _ = rules(Options{Pipelines: []string{"xorb(1-3) | stack_mips64(load)", "xorb(1-3) | stack_mips(load)"}})
 	if rs[twin] != nil || rs[base] == nil || len(rs[base].Patterns) != 3 {
 		t.Errorf("the same pipeline for both twins was not folded")
+	}
+}
+
+func TestGloss(t *testing.T) {
+	for _, c := range []struct{ value, input, want string }{
+		{"\x04\x00\x00\x94VirtualAlloc", "VirtualAlloc", "....VirtualAlloc"},
+		{"j\x00hllochualAhVirt", "VirtualAlloc", "j.hllochualAhVirt"},
+		{"s)B\x1c\x1dYUvUFI\x1d", "VirtualAlloc", ""}, // letters by chance
+		{"hllochualAhVirt", "VirtualAlloc", ""},       // written as text
+	} {
+		if got := gloss(ir.Pattern{Kind: ir.Text, Value: []byte(c.value)}, []byte(c.input)); got != c.want {
+			t.Errorf("%q: gloss %q, want %q", c.value, got, c.want)
+		}
 	}
 }

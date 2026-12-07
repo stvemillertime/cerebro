@@ -235,28 +235,17 @@ func (p Pattern) WrittenAsHex() bool {
 }
 
 // Gloss returns the bytes of a text pattern that is written in hex as they read in ASCII,
-// with a dot for each byte that isn't printable, when they hold a run of six or more
-// letters and digits: a word that the hex hides, and seldom chance. Otherwise it is empty.
+// with a dot for each byte that isn't printable. It is empty for any other pattern.
 func (p Pattern) Gloss() string {
 	if p.Kind != Text || !p.WrittenAsHex() {
 		return ""
 	}
 	out := make([]byte, len(p.Value))
-	run, word := 0, false
 	for i, c := range p.Value {
 		out[i] = '.'
 		if printable(c) {
 			out[i] = c
 		}
-		if c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
-			run++
-			word = word || run >= 6
-		} else {
-			run = 0
-		}
-	}
-	if !word {
-		return ""
 	}
 	return string(out)
 }

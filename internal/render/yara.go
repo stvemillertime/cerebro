@@ -62,8 +62,8 @@ func Yara(rules []*gen.Rule, o Options) string {
 				case align == "block":
 					c += " (only on a cipher block boundary)"
 				}
-				if g := p.IR.Gloss(); g != "" {
-					c += " ascii: " + g
+				if p.Gloss != "" {
+					c += " ascii: " + p.Gloss
 				}
 				sb.WriteString(c)
 			}

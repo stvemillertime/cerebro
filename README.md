@@ -83,7 +83,7 @@ cerebro check rules.yar                                # compile rule files with
 ```
 
 A pattern with bytes that a text string would need `\x` escapes for is written as a hex
-string, with the text it holds, if any, at the end of its comment. One with a modifier
+string, and its comment ends with its bytes as ASCII when part of the input reads in them. One with a modifier
 (`xor`, `base64`, `wide`, `nocase`) stays a text string, since a hex string takes none.
 A file format's magic number is read big-endian (`uint16be(0) == 0x4d5a` for `MZ`), so that
 the number reads as the bytes in the file.

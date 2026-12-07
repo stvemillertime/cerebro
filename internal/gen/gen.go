@@ -2,6 +2,7 @@
 package gen
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 
@@ -76,6 +77,7 @@ type Pattern struct {
 	Align    string     `json:"align"`
 	Limit    string     `json:"limit,omitempty"` // where the pattern can match, when narrower than align says
 	Rendered string     `json:"rendered"`
+	Gloss    string     `json:"-"` // a hex pattern's bytes as ASCII, when part of the input reads in them
 	Noise    Noise      `json:"noise"`
 	Sources  []Source   `json:"sources"`
 	IR       ir.Pattern `json:"-"`
@@ -133,6 +135,23 @@ func align(pl *pipeline.Pipeline) string {
 		}
 	}
 	return a
+}
+
+// gloss returns a pattern's bytes as ASCII for its comment, when the pattern is text that
+// is written in hex and four bytes in a row of the input stand in it unchanged: an
+// instruction in front of the string, or pushes of its pieces. Hex hides what a reader
+// could have read there. Encoded bytes that happen to be letters are not worth showing.
+func gloss(p ir.Pattern, input []byte) string {
+	g := p.Gloss()
+	if g == "" {
+		return ""
+	}
+	for i := 0; i+4 <= len(input); i++ {
+		if bytes.Contains(p.Value, input[i:i+4]) {
+			return g
+		}
+	}
+	return ""
 }
 
 // dedupeKey is equal for two patterns that match the same bytes. That is more than equal
@@ -314,7 +333,7 @@ func Generate(o Options) *Result {
 				}
 				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
 					Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limit, Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
-					IR: out.Pattern, Samples: out.Samples}
+					IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value)}
 				b.seen[key] = p
 				b.rule.Patterns = append(b.rule.Patterns, p)
 				b.rule.IDs = append(b.rule.IDs, p.ID)
