@@ -33,9 +33,20 @@ var KeySets = []KeySet{
 	{"seq", "Counting sequences. seq0: 00 01 02 …; seq1: 01 02 03 …; nib: 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10; rep: 00 11 22 … ff."},
 	{"ascii", "Typed-in text keys, each repeated or cut to the key size. hexlc: 0123456789abcdef; hexuc: 0123456789ABCDEF; dig1: 1234567890…; dig0: 0123456789…; alpha: abcdefgh…"},
 	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size. With kdf= the passwords and placeholder words of this set are the ones a key is derived from."},
+	{"rand", "Keys filled from the C library's rand() with no srand() before it, one byte from the low 8 bits of each call (key[i] = rand() % 256): the same bytes on every run. msvc: the Microsoft C runtime, 29 23 be 84 e1 6c d6 ae …; glibc: the GNU C library, 67 c6 69 73 51 ff 4a ec …. In neither default nor all: ask for it by name."},
 	{"default", "null, ff, seq and ascii together."},
 	{"all", "default and common together."},
 	{"file", "Only the keys read from --keys-file."},
+}
+
+// asciiTexts is the typed-in text of the set ascii, as somebody types it before it is
+// repeated or cut to a key size.
+var asciiTexts = []struct{ tag, text string }{
+	{"hexlc", "0123456789abcdef"},
+	{"hexuc", "0123456789ABCDEF"},
+	{"dig1", "1234567890"},
+	{"dig0", "0123456789"},
+	{"alpha", "abcdefghijklmnopqrstuvwxyz"},
 }
 
 func cycle(src string, n int) []byte {
@@ -69,12 +80,15 @@ func generated(set string, n int) []Key {
 			{Tag: "rep", Bytes: count(n, func(i int) byte { return byte(i%16) * 0x11 })},
 		}
 	case "ascii":
+		out := make([]Key, len(asciiTexts))
+		for i, a := range asciiTexts {
+			out[i] = Key{Tag: a.tag, Bytes: cycle(a.text, n)}
+		}
+		return out
+	case "rand":
 		return []Key{
-			{Tag: "hexlc", Bytes: cycle("0123456789abcdef", n)},
-			{Tag: "hexuc", Bytes: cycle("0123456789ABCDEF", n)},
-			{Tag: "dig1", Bytes: cycle("1234567890", n)},
-			{Tag: "dig0", Bytes: cycle("0123456789", n)},
-			{Tag: "alpha", Bytes: cycle("abcdefghijklmnopqrstuvwxyz", n)},
+			{Tag: "msvc", Bytes: randBytes(msvcRand(), n)},
+			{Tag: "glibc", Bytes: randBytes(glibcRand(), n)},
 		}
 	}
 	return nil
@@ -233,11 +247,16 @@ func (ks keySizes) fit(b []byte) (key []byte, ok bool) {
 var keyParams = []ParamSpec{
 	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does"},
 	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several",
-		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "file"}},
+		Values: []string{"null", "ff", "seq", "ascii", "common", "rand", "default", "all", "file"}},
 	{Name: "kdf", Type: "enum", Desc: "Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. " +
 		"evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in every mode that takes one. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; " +
 		"the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1)",
 		Default: "none", Values: kdfNames()},
+	{Name: "shape", Type: "enum", Desc: "Try text keys in the shapes a coding slip gives them, in place of the keys as they are (see `cerebro list`). utf16: the text as UTF-16LE. utf16nul, nul: with its terminating zero, as sizeof counts it. " +
+		"repeat, space: filled to the key size with the text over again or with spaces, where the step alone fills with zero bytes. ptr: cut to the 4 or 8 bytes of sizeof(pointer). all: every one. " +
+		"The text keys are the one given with key=, the passwords of the common set, the typed-in text of the set ascii, and the keys of --keys-file. With kdf= the shaped password is what gets hashed (utf16, utf16nul, nul, ptr). " +
+		"In a pattern identifier the shape follows the key (password_u16, hexlc_ptr4, password_sp_128, password_u16_md5)",
+		Default: "none", Values: shapeNames()},
 }
 
 // password is one password a key is derived from.
@@ -280,6 +299,14 @@ func derivedKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		}
 	}
 	kdf := p.Str("kdf")
+	if shape := p.Str("shape"); shape != "" && shape != "none" {
+		if shape == "repeat" || shape == "space" {
+			return nil, fmt.Errorf("shape=%s fills a key to its size, and with kdf= the password is hashed at its own length: the shapes of a password are utf16, utf16nul, nul and ptr", shape)
+		}
+		if pws = shapedPasswords(pws, shape); len(pws) == 0 {
+			return nil, fmt.Errorf("shape=%s changes none of the passwords: each is the password as it is, which the step without shape tries", shape)
+		}
+	}
 	several := len(ks.fixed) > 1
 	var out []Key
 	for _, pw := range pws {
@@ -319,6 +346,9 @@ func derivedKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 	if kdf := p.Str("kdf"); kdf != "" && kdf != "none" {
 		return derivedKeys(p, cipherID, ks)
+	}
+	if shape := p.Str("shape"); shape != "" && shape != "none" {
+		return shapedKeys(p, cipherID, ks)
 	}
 	if _, given := p["key"]; given {
 		s := p.Str("key")
@@ -404,13 +434,13 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 
 // XorKeySets lists the key sets an xorkey step takes: those of the ciphers that hold a
 // key of more than one byte value.
-var XorKeySets = []string{"seq", "ascii", "common", "default", "all", "file"}
+var XorKeySets = []string{"seq", "ascii", "common", "rand", "default", "all", "file"}
 
 // xorKeySizes are the lengths, in bytes, of the generated keys an xorkey step tries.
 var xorKeySizes = []int{4, 8, 16}
 
 // xorKeys lists the keys an xorkey step tries under a key set: the counting sequences and
-// typed-in text of the generated sets at 4, 8 and 16 bytes, the common keys at their own
+// typed-in text of the generated sets and the rand() keys at 4, 8 and 16 bytes, the common keys at their own
 // length (XOR repeats a key, so nothing is padded), and the keys of --keys-file under any
 // set. A key of one byte, or of one byte repeated, is left out: that is the xor modifier.
 func xorKeys(set string, fileKeys []Key) ([]Key, error) {

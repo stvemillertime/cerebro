@@ -81,6 +81,8 @@ cerebro gen -s kernel32.dll --set kdf                   # keys derived from comm
 cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,mode=cbc)'
 cerebro gen -s kernel32.dll --set iv                    # CBC with the key as IV; CTR, OFB, CFB with a zero IV
 cerebro gen -s kernel32.dll -t 'aes(keys=all,mode=ctr,offset=0-63)'
+cerebro gen -s kernel32.dll --set keyshape              # UTF-16, space-filled, pointer-sized and rand() keys
+cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,shape=utf16)'
 cerebro list                                           # every mutation, set, alphabet, key set, wordlist
 cerebro describe aes                                   # parameters, limits, examples, references
 cerebro check rules.yar                                # compile rule files with YARA-X
@@ -133,6 +135,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys; repeating XOR (`xorkey`) under the common keys, filler constants such as `DEADBEEF` and the counting sequences | 663; about 650 to 850 for other lengths |
 | `kdf` | Simple encryption under a key derived from a password: the empty password and the common ones through MD5, SHA-1, SHA-256, Windows `CryptDeriveKey` and OpenSSL `EVP_BytesToKey` without salt (`openssl enc -nosalt -k`), for RC4, AES, DES and Triple DES in ECB and CBC; ChaCha20 and Salsa20 under the SHA-256 | 854; about 700 to 1,000 for other lengths |
 | `iv` | Block ciphers in the modes and under the IVs `crypto` leaves out, for AES, DES, Triple DES and Blowfish: CBC with the key as the IV, CBC with a counting or typed-in IV under a key of the same kind, and CTR, OFB, CFB and CFB8 with a zero IV | 800 to 850 |
+| `keyshape` | Simple encryption under a key bent out of shape by a coding slip, for the common passwords and the typed-in text keys: as UTF-16LE, with the terminating zero, filled with spaces or with itself over again, cut to `sizeof(pointer)`; the common passwords hashed as UTF-16LE; and keys filled from `rand()` with no `srand()` on the Microsoft C runtime and glibc | 1,000 to 1,250 |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | about 65; use `--condition N` |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 210 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 20,800 for all 27, so use `--arch` |
@@ -288,8 +291,8 @@ mutation's limit, and rule comments repeat it per pattern.
   over MD5 and SHA-256 (`kdf=evp`), whose CBC patterns use the IV that derivation gives.
   The passwords are the empty one, the common ones (`keys=common`), yours from
   `--keys-file`, or one given with `key=`. A step with `kdf=` does not also try the keys
-  as they are: that is the step without it. A salt, an iteration count or a password in
-  UTF-16 gives other bytes.
+  as they are: that is the step without it. A salt or an iteration count gives other
+  bytes; a password hashed as UTF-16 or with its terminating zero is `shape=`, below.
 - **Modes and IVs** (`mode=`, `iv=`, the `iv` set) cover the IVs that never change: all
   zero, the key over again (`iv=key`), a counting sequence or typed-in text (`iv=seq`,
   `iv=ascii`), or one you know (`iv=hex:…`). CBC, CFB and CFB8 (`mode=cfb8`, what CryptoAPI
@@ -299,6 +302,17 @@ mutation's limit, and rule comments repeat it per pattern.
   `counter=little`. Inside the first block CTR, OFB and CFB give the same bytes. A random
   IV, a nonce-and-counter layout (GCM, RFC 3686) or a counter that starts at 1 gives other
   bytes.
+- **Key shapes** (`shape=`, `keys=rand`, the `keyshape` set) cover the slips between a
+  password and the bytes of a key: the text as UTF-16LE (`utf16`), with its terminating
+  zero (`nul`, `utf16nul`), filled to the key size with spaces or with itself where the
+  step alone fills with zero bytes (`space`, `repeat`), and cut to the 4 or 8 bytes of
+  `sizeof(pointer)` (`ptr`). They apply to text keys: `key=`, the passwords of the common
+  set, the typed-in text of `keys=ascii`, and `--keys-file`. A step with `shape=` does not
+  also try the keys as they are, and writes no pattern for a shape that leaves the key
+  unchanged. With `kdf=` the shaped password is what gets hashed. `keys=rand` is a key
+  filled as `key[i] = rand() % 256` with no `srand()` before it, on the Microsoft C runtime
+  and on glibc. A key cut short to fit, a seeded generator, another C library or another
+  way of drawing bytes from `rand()` gives other bytes.
 - **Stack strings.** Compilers reorder and interleave stores; the `gap` and `order` options
   cover the usual cases, not all of them. SuperH has one form for optimised code (`load`)
   and one for what GCC emits without optimisation (`rebase`), and matches nothing in between

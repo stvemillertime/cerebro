@@ -29,6 +29,18 @@ func TestCryptoListDescribe(t *testing.T) {
 	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"ivs"`) {
 		t.Errorf("list --json has no ivs")
 	}
+	if _, out, _ := run("", "list"); !strings.Contains(out, "\nKEY SHAPES (") || !strings.Contains(out, "  utf16      The text as UTF-16LE") || !strings.Contains(out, "\n  keyshape ") || !strings.Contains(out, "  rand       Keys filled from the C library's rand()") {
+		t.Errorf("list does not show the key shapes, the rand key set and the keyshape set")
+	}
+	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"keyShapes"`) {
+		t.Errorf("list --json has no keyShapes")
+	}
+	if code, out, _ := run("", "estimate", "-s", "CreateRemoteThreadExCreateRemoteThreadEx", "--set", "keyshape", "--format", "json"); code != 0 || !strings.Contains(out, `"withinBudget": true`) {
+		t.Errorf("set keyshape over one input is over the default budget:\n%s", out)
+	}
+	if _, out, _ := run("", "describe", "rc4"); !strings.Contains(out, "shape") || !strings.Contains(out, "sizeof(pointer)") {
+		t.Errorf("describe rc4 does not show the shape parameter:\n%s", out)
+	}
 	if code, out, _ := run("", "estimate", "-s", "CreateRemoteThreadExCreateRemoteThreadEx", "--set", "iv", "--format", "json"); code != 0 || !strings.Contains(out, `"withinBudget": true`) {
 		t.Errorf("set iv over one input is over the default budget:\n%s", out)
 	}
@@ -237,6 +249,31 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 	}
 	if hit := scan("--set", "crypto"); len(hit) != 0 {
 		t.Errorf("set crypto on files in other modes and under other IVs: %v", hit)
+	}
+	// Key shapes: the set keyshape finds a wide password, one filled with spaces or with
+	// itself, a pointer-sized RC4 key, a password hashed as UTF-16 and a key from rand();
+	// the same password zero-filled is the set crypto's, not this one's.
+	os.RemoveAll(files)
+	os.Mkdir(files, 0o755)
+	hexOf := func(s string) string { return hex.EncodeToString([]byte(s)) }
+	enc("aes128-ecb-password-utf16", inside, "-aes-128-ecb", "-K", "700061007300730077006f0072006400")
+	enc("aes256-cbc-admin-space", config, "-aes-256-cbc", "-K", hexOf("admin                           "), "-iv", zeros(32))
+	enc("aes192-ecb-letmein-repeat", inside, "-aes-192-ecb", "-K", hexOf("letmeinletmeinletmeinlet"))
+	enc("des3-ecb-hexlc-ptr8", inside, "-des-ede", "-K", hexOf("01234567")+zeros(16))             // sizeof(char *) bytes of "0123456789abcdef"
+	enc("aes128-ecb-md5-utf16", inside, "-aes-128-ecb", "-K", "b081dbe85e1ec3ffc3d4e7d0227400cd") // MD5 of "password" in UTF-16LE
+	enc("aes128-ecb-rand-msvc", inside, "-aes-128-ecb", "-K", "2923be84e16cd6ae529049f1f1bbe9eb")
+	enc("aes256-cbc-rand-glibc", config, "-aes-256-cbc", "-K", "67c6697351ff4aec29cdbaabf2fbe3467cc254f81be8e78d765a2e63339fc99a", "-iv", zeros(32))
+	enc("no-aes-password-zerofill", inside, "-aes-128-ecb", "-K", "70617373776f72640000000000000000")
+	enc("no-aes-otherkey", inside, "-aes-128-ecb", "-K", "a1b2c3d4e5f60718293a4b5c6d7e8f90")
+	hit = scan("--set", "keyshape")
+	entries, _ = os.ReadDir(files)
+	for _, e := range entries {
+		if want := !strings.HasPrefix(e.Name(), "no-"); hit[e.Name()] != want {
+			t.Errorf("set keyshape: %s matched=%v, want %v", e.Name(), hit[e.Name()], want)
+		}
+	}
+	if hit := scan("--set", "crypto"); len(hit) != 1 || !hit["no-aes-password-zerofill"] {
+		t.Errorf("set crypto on files under shaped keys: %v", hit)
 	}
 	// A key the sets do not have, given by the caller.
 	os.RemoveAll(files)

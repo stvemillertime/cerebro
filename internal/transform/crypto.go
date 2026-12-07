@@ -27,7 +27,7 @@ import (
 
 const modesNote = " Every mode but ECB takes an IV, and the ones tried are the ones that never change: all zero by default, and with iv= the key over again, a counting sequence or typed-in text (see `cerebro list`)."
 
-const keysNote = " Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey."
+const keysNote = " Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey. shape= tries the text keys as a coding slip leaves them: in UTF-16, with the terminating zero, filled with spaces or with the text over again, or cut to the size of a pointer."
 
 // raw turns hex digits into the bytes they stand for, for the examples.
 func raw(s string) string {
@@ -264,7 +264,7 @@ func (c blockCipher) transform() *Transform {
 			if err := checkMode(p, c.bs); err != nil {
 				return err
 			}
-			if _, given := p["key"]; given && p.Str("bits") != "" && p.Str("bits") != "all" && (p.Str("kdf") == "" || p.Str("kdf") == "none") {
+			if _, given := p["key"]; given && p.Str("bits") != "" && p.Str("bits") != "all" && (p.Str("kdf") == "" || p.Str("kdf") == "none") && (p.Str("shape") == "" || p.Str("shape") == "none") {
 				return fmt.Errorf("bits chooses the size of the keys of a key set; a key given with key= has the size of its own length")
 			}
 			_, err := resolveKeys(p, c.id, c.sizes(p))

@@ -203,6 +203,21 @@ func iv() []string {
 	return out
 }
 
+// keyshape is the ciphers under text keys in the shapes a coding slip gives them, under
+// passwords hashed as UTF-16, and under keys from rand() with no srand().
+func keyshape() []string {
+	out := []string{"rc4(keys=all,shape=all)", "rc4(keys=common,kdf=all,shape=utf16)"}
+	for _, c := range []string{"aes", "des", "des3", "blowfish"} {
+		out = append(out, c+"(keys=all,shape=all)", c+"(keys=all,shape=all,mode=cbc)")
+	}
+	out = append(out, "aes(keys=common,kdf=all,shape=utf16)", "des(keys=common,kdf=capi,shape=utf16)", "des3(keys=common,kdf=capi,shape=utf16)")
+	out = append(out, "rc4(keys=rand)", "chacha20(keys=rand)", "salsa20(keys=rand)")
+	for _, c := range []string{"aes", "des", "des3", "blowfish", "tea", "xtea"} {
+		out = append(out, c+"(keys=rand)", c+"(keys=rand,mode=cbc)")
+	}
+	return append(out, "xxtea(keys=rand)", "xorkey(keys=rand)")
+}
+
 func ciphers() []string {
 	out := cat(substitute, []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "railfence(2-5)"})
 	for _, a := range []int{3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25} { // a=1 is caesar, above
@@ -349,6 +364,10 @@ var all = []Set{
 		"and CTR, OFB, CFB and CFB8 with a zero IV. Narrow in the ways of the set crypto: exactly these keys and IVs, and only when the string is at the start of the encrypted data. " +
 		"CTR and OFB with a fixed IV are a stream cipher, so a string at another known position is found with -t 'aes(keys=all,mode=ctr,offset=…)'. A random IV, as it should be, gives no fixed pattern and is not covered. " +
 		"About 800 to 850 patterns per input, so two inputs fit the default --max-patterns. A known IV goes in -t 'aes(key=…,mode=cbc,iv=hex:…)'.", iv()},
+	{"keyshape", "Simple encryption under a key that a coding slip has bent out of shape, for the common passwords and the typed-in text keys: the text as UTF-16LE, with its terminating zero, filled with spaces or with itself over again where zero bytes were meant, " +
+		"and cut to the 4 or 8 bytes of sizeof(pointer), for RC4, AES, DES, Triple DES and Blowfish in ECB and CBC; the common passwords hashed as UTF-16LE, as CryptHashData over a wide string does, for RC4, AES, DES and Triple DES; " +
+		"and every cipher and repeating XOR under a key filled from rand() with no srand(), on the Microsoft C runtime and on glibc. Narrow in the ways of the set crypto: exactly these keys, at the start of the encrypted data or on a block boundary. " +
+		"About 1,000 to 1,250 patterns per input, so one input fits the default --max-patterns. Your own key in every shape is -t 'aes(key=…,shape=all)', your own password -t 'aes(key=…,kdf=all,shape=all)'.", keyshape()},
 	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +
 		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
 		"Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB.", apiHashes()},
