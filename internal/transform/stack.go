@@ -21,6 +21,8 @@ var formHelp = map[string]string{
 	"mixed":    "mixed: the largest chunks first, then smaller ones for the tail",
 	"windowed": "windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one",
 	"callover": "callover: a call or branch-and-link over the string, which sits inline in the code",
+	"parts": "parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; " +
+		"for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped",
 }
 
 func stackEmitter(a *arch.Arch) *Transform {
@@ -42,17 +44,19 @@ func stackEmitter(a *arch.Arch) *Transform {
 	}
 	params := []ParamSpec{
 		{Name: "form", Type: "enum", Desc: "How the string gets to the stack", Required: true, Values: forms},
-		enum("size", "Bytes per instruction, for store, load and rebase", "1", sizes...),
+		enum("size", "Bytes per instruction, for store, load, rebase and parts", "1", sizes...),
 	}
 	if a.Bases {
-		params = append(params, enum("base", "Register the stack is addressed through: bp (frame pointer), sp (stack pointer) or any", "any", "any", "bp", "sp"))
+		params = append(params, enum("base", "Register the stack is addressed through: bp (frame pointer), sp (stack pointer), or any for either; reg is another register that holds the buffer's address, as in size-optimised code, and is not part of any: its patterns have few fixed bytes and cost a scan more", "any", "any", "bp", "sp", "reg"))
 	}
 	params = append(params,
 		ParamSpec{Name: "gap", Type: "range", Desc: "Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump", Default: 0, Bounded: true, Min: 0, Max: 64},
 		enum("order", "fwd: first chunk first. rev: last chunk first, as optimising compilers often emit", "fwd", "fwd", "rev"),
 		ParamSpec{Name: "nul", Type: "int", Desc: "NUL terminator bytes built along with the string", Default: 0, Bounded: true, Min: 0, Max: 2},
 	)
-	sized := func(form string) bool { return form == "store" || form == "load" || form == "rebase" }
+	sized := func(form string) bool {
+		return form == "store" || form == "load" || form == "rebase" || form == "parts"
+	}
 	id := "stack_" + a.ID
 	return &Transform{ID: id, Family: id, Kind: Emitter, Arch: a.ID, NamedIdents: true, MinLen: 1,
 		Label: "stack string, " + a.Label,
@@ -68,6 +72,9 @@ func stackEmitter(a *arch.Arch) *Transform {
 			}
 			if (form == "push" || form == "callover") && a.Bases && p.Str("base") != "any" {
 				return fmt.Errorf("base does not apply to form=%s, which does not address the stack through a register", form)
+			}
+			if form == "parts" && (p.Str("order") == "rev" || p.Int("nul") != 0) {
+				return fmt.Errorf("order and nul do not apply to form=parts: the parts are loads, found in any order, and a terminator is stored from a zero register")
 			}
 			if !sized(form) {
 				if size != "1" {
@@ -97,6 +104,9 @@ func stackEmitter(a *arch.Arch) *Transform {
 			case Range:
 				o.GapMin, o.GapMax = g.Min, g.Max
 			}
+			if o.Form == "parts" {
+				return emitParts(a, in, o)
+			}
 			r, err := a.Emit(in, o)
 			if err != nil {
 				return nil, err
@@ -109,6 +119,26 @@ func stackEmitter(a *arch.Arch) *Transform {
 			e.Limit, e.Warning = partial(a, in, o, r)
 			return []Emitted{e}, nil
 		}}
+}
+
+// emitParts gives the parts form: one output for each load, tied together by their span.
+func emitParts(a *arch.Arch, in []byte, o arch.Options) ([]Emitted, error) {
+	g, err := a.Parts(in, o)
+	if err != nil {
+		return nil, err
+	}
+	var out []Emitted
+	for i, r := range g.Parts {
+		e := Emitted{Pattern: ir.Pattern{Kind: ir.Hex, Tokens: r.Tokens}, Samples: r.Samples, Span: g.Span,
+			Limit: fmt.Sprintf("part %d of %d: counts only with the others, within %d bytes", i+1, len(g.Parts), g.Span)}
+		if i == 0 && g.Left > 0 {
+			held := in[:len(in)-g.Left]
+			e.Warning = fmt.Sprintf("the loads hold only the first %d of %d bytes (%q): %s has no load for the %d at the end, so the parts also match code that builds any other string starting that way",
+				len(held), len(in), held, a.ID, g.Left)
+		}
+		out = append(out, e)
+	}
+	return out, nil
 }
 
 // partial says what a fixed-size form left out of its pattern: the bytes after the last

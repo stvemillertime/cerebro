@@ -1,0 +1,21 @@
+
+arm64/plain.Os.o:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+0000000000000000 <build>:
+       0: d10083ff     	sub	sp, sp, #0x20
+       4: a9017bfd     	stp	x29, x30, [sp, #0x10]
+       8: 910043fd     	add	x29, sp, #0x10
+       c: 90000008     	adrp	x8, 0x0 <build>
+      10: 90000009     	adrp	x9, 0x0 <build>
+      14: 910003e0     	mov	x0, sp
+      18: fd400100     	ldr	d0, [x8]
+      1c: fd400121     	ldr	d1, [x9]
+      20: 390033ff     	strb	wzr, [sp, #0xc]
+      24: fd0003e0     	str	d0, [sp]
+      28: bd000be1     	str	s1, [sp, #0x8]
+      2c: 94000000     	bl	0x2c <build+0x2c>
+      30: a9417bfd     	ldp	x29, x30, [sp, #0x10]
+      34: 910083ff     	add	sp, sp, #0x20
+      38: d65f03c0     	ret

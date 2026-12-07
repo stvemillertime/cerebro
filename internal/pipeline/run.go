@@ -18,6 +18,9 @@ type Output struct {
 	Limit       string // where the pattern can match, when a step said so for this output
 	Samples     [][]byte
 	Diagnostics []diag.Diagnostic
+	// Group is not zero for one part of a group: the outputs of a run with the same Group
+	// count only together, all found within Span bytes of one of them, in any order.
+	Group, Span int
 }
 
 type item struct {
@@ -149,6 +152,8 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 	said := !text
 	var emitted []transform.Emitted
 	var emittedVariants [][]string
+	var emittedGroup []int
+	groups := 0
 	var notes []diag.Diagnostic
 	// settle is called after a step has seen every variant: left of them went on. It
 	// reports the ones left out, and says whether the run ends here.
@@ -225,9 +230,15 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 					sk.add(err)
 					continue
 				}
+				groups++
 				for _, e := range es {
 					emitted = append(emitted, e)
 					emittedVariants = append(emittedVariants, join(c.variants, e.Name))
+					if e.Span > 0 {
+						emittedGroup = append(emittedGroup, groups)
+					} else {
+						emittedGroup = append(emittedGroup, 0)
+					}
 				}
 			}
 			if settle(st, sk, len(cur), len(emitted)-before) {
@@ -257,7 +268,7 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 			if e.Warning != "" {
 				ds = append(ds, diag.New(diag.Warning, "stack/partial", "%s", e.Warning))
 			}
-			outs = append(outs, Output{Pattern: p, Variant: strings.Join(emittedVariants[i], "_"), Limit: e.Limit, Samples: e.Samples, Diagnostics: ds})
+			outs = append(outs, Output{Pattern: p, Variant: strings.Join(emittedVariants[i], "_"), Limit: e.Limit, Samples: e.Samples, Diagnostics: ds, Group: emittedGroup[i], Span: e.Span})
 		}
 		return outs, notes
 	}

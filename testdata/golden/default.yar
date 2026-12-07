@@ -388,6 +388,48 @@ rule cerebro_set_2113e959_stack_arm64 {
     any of them
 }
 
+rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts {
+  meta:
+    description = "Looks for files containing 'VirtualAlloc' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    date = "2026-10-26"
+    reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
+    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://github.com/mandiant/flare-floss"
+    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    cerebro_version = "0.1.0-dev"
+    cerebro_pipeline = "stack_arm64(form=parts)"
+  strings:
+    $VirtualAlloc_stack_arm64_parts_p0 = { (c? | d?) 0a 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 1 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p1 = { (2? | 3?) 0d 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 2 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p2 = { (4? | 5?) 0e 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 3 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p3 = { (8? | 9?) 0e 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 4 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p4 = { (a? | b?) 0e 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 5 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p5 = { (2? | 3?) 0c 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 6 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p6 = { (8? | 9?) 0d 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 7 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p7 = { (2? | 3?) 08 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 8 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p8 = { (e? | f?) 0d 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 9 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p9 = { (6? | 7?) 0c 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 10 of 10: counts only with the others, within 192 bytes)
+  condition:
+    all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_p0[i] - 192..@VirtualAlloc_stack_arm64_parts_p0[i] + 192)))
+}
+
+rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts_8 {
+  meta:
+    description = "Looks for files containing 'VirtualAlloc' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    date = "2026-10-26"
+    reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
+    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://github.com/mandiant/flare-floss"
+    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    cerebro_version = "0.1.0-dev"
+    cerebro_pipeline = "stack_arm64(form=parts,size=8)"
+  strings:
+    $VirtualAlloc_stack_arm64_parts_8_p0 = { (c? | d?) 2a 8d d2 [0-8] (4? | 5?) 8e ae f2 [0-8] (a? | b?) 2e cc f2 [0-8] (8? | 9?) 2d e8 f2 } // VirtualAlloc | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 1 of 2: counts only with the others, within 80 bytes)
+    $VirtualAlloc_stack_arm64_parts_8_p1 = { (8? | 9?) 8d 8d 52 [0-8] (e? | f?) 6d ac 72 } // VirtualAlloc | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
+  condition:
+    all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_8_p0[i] - 80..@VirtualAlloc_stack_arm64_parts_8_p0[i] + 80)))
+}
+
 rule cerebro_set_2113e959_stack_arm {
   meta:
     description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
@@ -407,5 +449,46 @@ rule cerebro_set_2113e959_stack_arm {
     $kernel32_dll_stack_arm_load_4_rev = { 2e ?4 06 e3 6c ?c 46 e3 ?? ?? (0? | 8?) e5 65 ?c 06 e3 33 ?2 43 e3 ?? ?? (0? | 8?) e5 6b ?5 06 e3 72 ?e 46 e3 ?? ?? (0? | 8?) e5 } // kernel32.dll | stack_arm(form=load,size=4,order=rev) [ok]
   condition:
     any of them
+}
+
+rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts {
+  meta:
+    description = "Looks for files containing 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    date = "2026-10-26"
+    reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
+    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://github.com/mandiant/flare-floss"
+    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    cerebro_version = "0.1.0-dev"
+    cerebro_pipeline = "stack_arm64(form=parts)"
+  strings:
+    $kernel32_dll_stack_arm64_parts_p0 = { (6? | 7?) 0d 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 1 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p1 = { (a? | b?) 0c 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 2 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p2 = { (4? | 5?) 0e 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 3 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p3 = { (c? | d?) 0d 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 4 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p4 = { (8? | 9?) 0d 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 5 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p5 = { (6? | 7?) 06 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 6 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p6 = { (4? | 5?) 06 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 7 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p7 = { (c? | d?) 05 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 8 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p8 = { (8? | 9?) 0c 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 9 of 9: counts only with the others, within 192 bytes)
+  condition:
+    all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_p0[i] - 192..@kernel32_dll_stack_arm64_parts_p0[i] + 192)))
+}
+
+rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts_8 {
+  meta:
+    description = "Looks for files containing 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    date = "2026-10-26"
+    reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
+    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://github.com/mandiant/flare-floss"
+    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    cerebro_version = "0.1.0-dev"
+    cerebro_pipeline = "stack_arm64(form=parts,size=8)"
+  strings:
+    $kernel32_dll_stack_arm64_parts_8_p0 = { (6? | 7?) ad 8c d2 [0-8] (4? | 5?) ce ad f2 [0-8] (a? | b?) 8c cd f2 [0-8] (6? | 7?) 46 e6 f2 } // kernel32.dll | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 1 of 2: counts only with the others, within 80 bytes)
+    $kernel32_dll_stack_arm64_parts_8_p1 = { (c? | d?) 85 8c 52 [0-8] (8? | 9?) 8d ad 72 } // kernel32.dll | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
+  condition:
+    all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_8_p0[i] - 80..@kernel32_dll_stack_arm64_parts_8_p0[i] + 80)))
 }
 

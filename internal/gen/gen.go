@@ -87,6 +87,10 @@ type Pattern struct {
 	Sources  []Source   `json:"sources"`
 	IR       ir.Pattern `json:"-"`
 	Samples  [][]byte   `json:"-"`
+	// Group names the group a pattern is one part of: the identifier its parts share. The
+	// rule counts a group only when every part is found within Span bytes of one of them.
+	Group string `json:"group,omitempty"`
+	Span  int    `json:"span,omitempty"`
 }
 
 // Rule is one generated rule.
@@ -285,25 +289,88 @@ func Generate(o Options) *Result {
 			if len(outs) == 0 {
 				continue
 			}
-			key := base
-			if o.Grouping == PerInput {
-				key += "\x00" + in.Name // two inputs can sanitise to the same name
+			if _, known := refsOf[pl.Text]; !known {
+				refsOf[pl.Text] = nil
+				for _, s := range pl.Steps {
+					refsOf[pl.Text] = append(refsOf[pl.Text], s.T.RefsFor(s.Params)...)
+				}
 			}
-			b := builds[key]
-			if b == nil {
-				b = &ruleBuild{rule: &Rule{Name: names.allocate(RuleName(base)), Tags: o.Tags}, ids: allocator{}, seen: map[string]*Pattern{}}
-				builds[key] = b
-				order = append(order, b)
+			note := func(d diag.Diagnostic, rule string) {
+				d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, rule
+				res.Diagnostics = append(res.Diagnostics, d)
 			}
-			for _, out := range outs {
+			build := func(base, key string) *ruleBuild {
+				if o.Grouping == PerInput {
+					key += "\x00" + in.Name // two inputs can sanitise to the same name
+				}
+				b := builds[key]
+				if b == nil {
+					b = &ruleBuild{rule: &Rule{Name: names.allocate(RuleName(base)), Tags: o.Tags}, ids: allocator{}, seen: map[string]*Pattern{}}
+					builds[key] = b
+					order = append(order, b)
+				}
+				return b
+			}
+			limitOf := func(out pipeline.Output) string {
+				if out.Limit != "" {
+					return out.Limit
+				}
+				switch align(pl) { // the general statement, when the mutation gives no more exact one
+				case transform.AlignStart:
+					return "only at the start of the encoded data"
+				case transform.AlignBlock:
+					return "only on a cipher block boundary"
+				}
+				return ""
+			}
+			pattern := func(b *ruleBuild, id string, out pipeline.Output, rendered string, noise Noise) *Pattern {
+				kind := out.Pattern.Kind
+				if out.Pattern.WrittenAsHex() { // the form in the rule, which for text with unprintable bytes is hex
+					kind = ir.Hex
+				}
+				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
+					Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limitOf(out), Rendered: rendered, Noise: noise, Atoms: out.Pattern.Atoms(), Sources: []Source{{in.Name, pl.Text}},
+					IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value)}
+				b.rule.Patterns = append(b.rule.Patterns, p)
+				b.rule.IDs = append(b.rule.IDs, p.ID)
+				return p
+			}
+			var b *ruleBuild // made when the first pattern is: a run that gives none makes no rule
+			for i := 0; i < len(outs); i++ {
+				out := outs[i]
 				id := "$" + Sanitize(in.Name) + "_" + pl.Ident
 				if out.Variant != "" {
 					id += "_" + out.Variant
 				}
+				if out.Group != 0 {
+					// The parts of a group are one string: they go in together or not at all,
+					// into a rule of their own, whose condition ties them together.
+					j := i
+					for j < len(outs) && outs[j].Group == out.Group {
+						j++
+					}
+					// The rule is named for the input and the pipeline, whatever the grouping:
+					// cerebro_str_VirtualAlloc_stack_arm64_parts.
+					name := prefix
+					switch {
+					case o.Grouping == PerInput:
+						name = o.Prefix + "_" + Sanitize(in.Name)
+					case o.Grouping == Combined && o.Name != "":
+						name = o.Name + "_" + Sanitize(in.Name)
+					case len(o.Inputs) > 1:
+						name += "_" + Sanitize(in.Name)
+					}
+					name += strings.TrimPrefix(id, "$"+Sanitize(in.Name))
+					addGroup(o, build(name, name+"\x00group"), id, outs[i:j], pattern, note)
+					i = j - 1
+					continue
+				}
+				if b == nil {
+					b = build(base, base)
+				}
 				bad := false
 				for _, d := range out.Diagnostics {
-					d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, b.rule.Name
-					res.Diagnostics = append(res.Diagnostics, d)
+					note(d, b.rule.Name)
 					bad = bad || d.Severity == diag.Error
 				}
 				if bad {
@@ -311,51 +378,21 @@ func Generate(o Options) *Result {
 				}
 				rendered, err := out.Pattern.Render()
 				if err != nil {
-					d := diag.New(diag.Error, "pattern/render", "%v", err)
-					d.Input, d.Pipeline = in.Name, pl.Text
-					res.Diagnostics = append(res.Diagnostics, d)
+					note(diag.New(diag.Error, "pattern/render", "%v", err), "")
 					continue
 				}
 				noise := Score(out.Pattern)
 				if o.MinQuality != "" && qualityRank(noise.Quality) < qualityRank(o.MinQuality) {
-					d := diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; "))
-					d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, b.rule.Name
-					res.Diagnostics = append(res.Diagnostics, d)
+					note(diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; ")), b.rule.Name)
 					continue
 				}
 				key := dedupeKey(out.Pattern, rendered)
 				if first := b.seen[key]; first != nil && !o.NoDedupe {
 					first.Sources = append(first.Sources, Source{in.Name, pl.Text})
-					d := diag.New(diag.Info, "pattern/duplicate", "same pattern as %s, merged", first.ID)
-					d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, b.rule.Name
-					res.Diagnostics = append(res.Diagnostics, d)
+					note(diag.New(diag.Info, "pattern/duplicate", "same pattern as %s, merged", first.ID), b.rule.Name)
 					continue
 				}
-				limit := out.Limit
-				if limit == "" { // the general statement, when the mutation gives no more exact one
-					switch align(pl) {
-					case transform.AlignStart:
-						limit = "only at the start of the encoded data"
-					case transform.AlignBlock:
-						limit = "only on a cipher block boundary"
-					}
-				}
-				kind := out.Pattern.Kind
-				if out.Pattern.WrittenAsHex() { // the form in the rule, which for text with unprintable bytes is hex
-					kind = ir.Hex
-				}
-				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
-					Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limit, Rendered: rendered, Noise: noise, Atoms: out.Pattern.Atoms(), Sources: []Source{{in.Name, pl.Text}},
-					IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value)}
-				b.seen[key] = p
-				b.rule.Patterns = append(b.rule.Patterns, p)
-				b.rule.IDs = append(b.rule.IDs, p.ID)
-				if _, known := refsOf[pl.Text]; !known {
-					refsOf[pl.Text] = nil
-					for _, s := range pl.Steps {
-						refsOf[pl.Text] = append(refsOf[pl.Text], s.T.RefsFor(s.Params)...)
-					}
-				}
+				b.seen[key] = pattern(b, id, out, rendered, noise)
 			}
 		}
 	}
@@ -385,7 +422,7 @@ func Generate(o Options) *Result {
 			m := meta(o, r.Patterns, refsOf, folded)
 			gate, gd := archGate(o, r)
 			res.Diagnostics = append(res.Diagnostics, gd...)
-			cond, d := condition(o, len(r.Patterns), gate)
+			cond, d := condition(o, len(r.Patterns), gate, groupClause(r.Patterns))
 			if d != nil {
 				d.Rule = r.Name
 				res.Diagnostics = append(res.Diagnostics, *d)
@@ -402,6 +439,94 @@ func Generate(o Options) *Result {
 			"%d patterns exceed the budget of %d: add --max-patterns %d (or 0 for no limit), or narrow the sets or pipelines", len(res.Patterns), o.MaxPatterns, len(res.Patterns)))
 	}
 	return res
+}
+
+// anchorTries is how many places the first part of a group is looked at. The condition
+// can't loop over every match of a pattern without YARA-X calling the loop slow, so it
+// loops over a fixed number: a group is missed only in a file where the part chosen, the
+// one with the most fixed bytes, is found this many times before the string is built.
+const anchorTries = 1024
+
+// addGroup adds the outputs of one group to b, the rule made for it, as patterns named
+// id_p0, id_p1, … It adds all of them or none.
+func addGroup(o Options, b *ruleBuild, id string, outs []pipeline.Output, pattern func(*ruleBuild, string, pipeline.Output, string, Noise) *Pattern, note func(diag.Diagnostic, string)) {
+	if c := strings.TrimSpace(o.Condition); c != "" && c != "any" {
+		note(diag.New(diag.Warning, "stack/parts-condition",
+			"left out: its %d patterns are the parts of one string and count together, and --condition %s counts patterns one by one. Generate it in a run of its own without --condition", len(outs), c), "")
+		return
+	}
+	rendered := make([]string, len(outs))
+	var whole []ir.HexToken
+	for i, out := range outs {
+		bad := false
+		for _, d := range out.Diagnostics {
+			note(d, b.rule.Name)
+			bad = bad || d.Severity == diag.Error
+		}
+		r, err := out.Pattern.Render()
+		if err != nil {
+			note(diag.New(diag.Error, "pattern/render", "%v", err), "")
+			bad = true
+		}
+		if bad {
+			note(diag.New(diag.Info, "stack/parts-incomplete", "one part can't be written, so none of the %d is", len(outs)), b.rule.Name)
+			return
+		}
+		rendered[i] = r
+		whole = append(whole, out.Pattern.Tokens...)
+	}
+	// Rated as one pattern: a part alone is one instruction, and never counts alone.
+	noise := Score(ir.Pattern{Kind: ir.Hex, Tokens: whole})
+	if o.MinQuality != "" && qualityRank(noise.Quality) < qualityRank(o.MinQuality) {
+		note(diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; ")), b.rule.Name)
+		return
+	}
+	group := b.ids.allocate(id)
+	for i, out := range outs {
+		p := pattern(b, fmt.Sprintf("%s_p%d", group, i), out, rendered[i], noise)
+		p.Group, p.Span = group, out.Span
+	}
+}
+
+// fixedBytes counts the bytes of a hex pattern that are fixed in every alternative.
+func fixedBytes(tokens []ir.HexToken) int {
+	n := 0
+	for _, t := range tokens {
+		switch t.T {
+		case ir.TByte:
+			n++
+		case ir.TAlt:
+			least := -1
+			for _, o := range t.Options {
+				if c := fixedBytes(o); least < 0 || c < least {
+					least = c
+				}
+			}
+			n += max(least, 0)
+		}
+	}
+	return n
+}
+
+// groupClause gives the condition of a rule that holds one group, "" for any other rule:
+// every part found, and all of them within the span of one place the anchor part is found
+// at. A loop over all the patterns with `$ in (range)` holds when each has a match in the
+// range.
+func groupClause(patterns []*Pattern) string {
+	if len(patterns) == 0 || patterns[0].Group == "" {
+		return ""
+	}
+	anchor := patterns[0]
+	for _, p := range patterns {
+		if fixedBytes(p.IR.Tokens) > fixedBytes(anchor.IR.Tokens) {
+			anchor = p
+		}
+	}
+	if len(patterns) == 1 {
+		return "all of them"
+	}
+	at := "@" + anchor.ID[1:]
+	return fmt.Sprintf("all of them and for any i in (1..%d) : (for all of them : ($ in (%s[i] - %d..%s[i] + %d)))", anchorTries, at, anchor.Span, at, anchor.Span)
 }
 
 // setHash names a set of inputs: eight hex digits that are the same for the same values in
@@ -435,8 +560,8 @@ func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
 		r.Atoms += atoms[i]
 	}
 	overAtoms := maxAtoms > 0 && r.Atoms > maxAtoms
-	if !overAtoms && len(r.Patterns) <= MaxRulePatterns {
-		return []*Rule{r}
+	if (!overAtoms && len(r.Patterns) <= MaxRulePatterns) || r.Patterns[0].Group != "" {
+		return []*Rule{r} // a group stays whole: its condition names every part
 	}
 	var parts []*Rule
 	var cur *Rule
@@ -545,15 +670,18 @@ func archGate(o Options, r *Rule) (string, []diag.Diagnostic) {
 
 // ConditionOK reports whether c is a condition Options takes: any, all or a positive number.
 func ConditionOK(c string) bool {
-	_, d := condition(Options{Condition: c}, math.MaxInt, "")
+	_, d := condition(Options{Condition: c}, math.MaxInt, "", "")
 	return d == nil
 }
 
-func condition(o Options, n int, archGate string) (string, *diag.Diagnostic) {
+func condition(o Options, n int, archGate string, group string) (string, *diag.Diagnostic) {
 	var d *diag.Diagnostic
 	body := "any of them"
 	switch c := strings.TrimSpace(o.Condition); c {
 	case "", "any":
+		if group != "" { // a rule that holds one group: all its parts, near each other
+			body = group
+		}
 	case "all":
 		body = "all of them"
 	default:

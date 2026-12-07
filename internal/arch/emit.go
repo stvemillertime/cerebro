@@ -11,13 +11,17 @@ import (
 
 // Options selects a stack-string form and its variations.
 type Options struct {
-	Form   string // store | load | rebase | push | mixed | windowed | callover
+	Form   string // store | load | rebase | push | mixed | windowed | callover | parts
 	Size   int    // chunk size for store and load
-	Base   string // any | bp | sp, on architectures that distinguish them
+	Base   string // any | bp | sp | reg, on architectures that distinguish them
 	GapMin int    // bytes of unrelated code allowed between chunks, and between a load and its store
 	GapMax int
 	Rev    bool // chunks are written last first
 	Nul    int  // NUL terminator bytes that are part of the string as built
+	// whole keeps the instructions of a split load together whatever the gap: for the
+	// windowed form, whose loads are alternatives, and YARA-X does not match a jump inside
+	// an alternative reliably.
+	whole bool
 }
 
 // Result is one pattern and the concrete bytes it must match.
@@ -58,12 +62,17 @@ func (a *Arch) value(c []byte, nk int) (val, known uint64) {
 // op encodes moving one chunk to the stack. kind is "store" (immediate to memory), "load"
 // (immediate to register, register to memory) or "" for whichever the architecture has.
 // o supplies the base register and the gap. reuse makes the load optional: a compiler that already has the value in a register, or
-// has a zero register, emits only the store.
-func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (piece, error) {
+// has a zero register, emits only the store. often says the chunk's value comes often
+// enough in the string for a compiler that stores immediates to keep it in a register.
+func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse, often bool) (piece, error) {
 	base := o.Base
 	val, known := a.value(c, len(c))
 	if s := a.Store[len(c)]; s != nil && kind != "load" {
-		return a.seq(s, val, known, base, off)
+		st, err := a.seq(s, val, known, base, off)
+		if err != nil || !often {
+			return st, err
+		}
+		return a.viaRegister(st, c, o, off, reuse)
 	}
 	if kind == "store" {
 		return piece{}, fmt.Errorf("%s has no %d-byte %s form", a.ID, len(c), kind)
@@ -97,6 +106,44 @@ func (a *Arch) op(kind string, c []byte, o Options, off uint64, reuse bool) (pie
 	both.add(tail)
 	return both, nil
 }
+
+// viaRegister widens an immediate store to the choice a size-optimising compiler makes for
+// a value it stores three times or more: the immediate store, or the value loaded into a
+// register once (mov al, 'l') and stored from there each time. seen says an earlier chunk
+// has loaded it. Only with base=reg, the form for size-optimised code: the choice costs
+// YARA-X thousands of atoms on x64 (9,685 for "kernel32.dll", against 17 without it).
+// Without the tables for it, or next to a jump too long for YARA-X to match a choice
+// reliably (see safe), the immediate store stays as it is.
+func (a *Arch) viaRegister(st piece, c []byte, o Options, off uint64, seen bool) (piece, error) {
+	if j, _, _ := a.jump(o, a.Lead); o.Base != "reg" || a.Load[len(c)] == nil || a.Save[len(c)] == nil || j.Max > maxAltJump || o.GapMax > 0 {
+		return st, nil
+	}
+	l, head, tail, err := a.loadSave(c, o, off)
+	if err != nil {
+		return st, nil // no register route for this value
+	}
+	reg := head
+	reg.add(tail)
+	if !seen {
+		l.add(reg)
+		reg = l
+	}
+	// Written flat, or not at all: YARA-X counts the alternatives of nested alternations
+	// together, and takes 255.
+	imm, via := flat(st.tokens, maxVia), flat(reg.tokens, maxVia)
+	if imm == nil || via == nil || len(imm)+len(via) > maxVia {
+		return st, nil
+	}
+	return piece{tokens: factor(append(imm, via...)), asm: [2][]byte{st.asm[0], reg.asm[1]}}, nil
+}
+
+// often is how many times a chunk's value has to come in a string for viaRegister: at
+// three, the load and three register stores are shorter than three immediate stores.
+const often = 3
+
+// maxVia caps the alternatives of one chunk with a register route: the addressing forms of
+// the immediate store, and those of the register store times the ways to load.
+const maxVia = 96
 
 // runs encodes a chunk as a choice between the whole runs of instructions that move it.
 // head says the chunk is the first of the string.
@@ -239,8 +286,18 @@ func (a *Arch) loadSave(c []byte, o Options, off uint64) (l, head, tail piece, e
 	if load == nil || save == nil {
 		return l, head, tail, fmt.Errorf("%s has no %d-byte load form", a.ID, len(c))
 	}
-	if l, err = a.seq(load, val, known, o.Base, off); err != nil {
+	// A gap asked for also goes between the instructions of a split load: a scheduler
+	// puts other loads between movz and its movk.
+	parts, err := a.seqParts(load, val, known, o.Base, off)
+	if err != nil {
 		return
+	}
+	if o.GapMax > 0 && !o.whole {
+		l = a.join(parts, o, nil)
+	} else {
+		for _, p := range parts {
+			l.add(p)
+		}
 	}
 	if head, err = a.seq(save[:1], 0, 0, o.Base, off); err != nil {
 		return
@@ -441,6 +498,8 @@ func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 		return a.windowed(data, o)
 	case "callover":
 		return a.callOver(data, o)
+	case "parts":
+		return nil, fmt.Errorf("form parts gives several patterns: see Parts")
 	}
 	return nil, fmt.Errorf("unknown form %q", o.Form)
 }
@@ -451,10 +510,13 @@ func (a *Arch) chunked(kind string, chunks []chunk, o Options) (*Result, error) 
 			chunks[i], chunks[j] = chunks[j], chunks[i]
 		}
 	}
-	seen := map[string]bool{}
+	seen, count := map[string]bool{}, map[string]int{}
+	for _, c := range chunks {
+		count[string(c.bytes)]++
+	}
 	var pieces []piece
 	for _, c := range chunks {
-		p, err := a.op(kind, c.bytes, o, uint64(sampleFrame+c.off), seen[string(c.bytes)] || zero(c.bytes))
+		p, err := a.op(kind, c.bytes, o, uint64(sampleFrame+c.off), seen[string(c.bytes)] || zero(c.bytes), count[string(c.bytes)] >= often && !zero(c.bytes))
 		if err != nil {
 			return nil, err
 		}
@@ -527,7 +589,7 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 				continue
 			}
 			seen[string(w)] = true
-			p, err := a.op("", w, o, 0, false)
+			p, err := a.op("", w, o, 0, false, false)
 			if err != nil {
 				return nil, err
 			}
@@ -557,7 +619,9 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 					continue
 				}
 				seen[string(w)] = true
-				l, head, tail, err := a.loadSave(w, o, 0)
+				kept := o
+				kept.whole = true
+				l, head, tail, err := a.loadSave(w, kept, 0)
 				if err != nil {
 					return nil, err
 				}
@@ -604,11 +668,11 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	if at < 0 {
 		return nil, SkipError("no two windows with a byte other than zero, skipped")
 	}
-	head, err := a.op("", data[at:at+big], o, uint64(sampleFrame+at), false)
+	head, err := a.op("", data[at:at+big], o, uint64(sampleFrame+at), false, false)
 	if err != nil {
 		return nil, err
 	}
-	tail, err := a.op("", data[next:next+size], o, uint64(sampleFrame+next), false)
+	tail, err := a.op("", data[next:next+size], o, uint64(sampleFrame+next), false, false)
 	if err != nil {
 		return nil, err
 	}
@@ -684,4 +748,137 @@ func (a *Arch) callOver(data []byte, o Options) (*Result, error) {
 		p.add(after)
 	}
 	return result(p)
+}
+
+// Group is what the parts form gives: one pattern for every different chunk of the string,
+// each the instructions that load it into a register. An optimising compiler for a
+// processor that has to load before it stores schedules those loads as it likes: the next
+// character is loaded before the last one is stored, a character used twice is loaded
+// once and early, and the halves of two split loads are woven together. No one pattern
+// can say that. The parts say it together: all of them found within Span bytes of each
+// other, in any order.
+type Group struct {
+	Parts []*Result
+	Span  int // how far apart the code that builds the string can put two of its loads
+	Left  int // bytes at the end of the input that no load of the sizes on offer holds
+}
+
+// partsGap is how far apart the instructions of one split load may stand in a part, when
+// no wider gap is asked for: two instructions of another load in between.
+const partsGap = 8
+
+// minCarried is the least a group must hold of the string. Under that the parts are a few
+// instructions of the commonest kind, found near each other in any program.
+const minCarried = 6
+
+// minFixed is the fewest fixed bytes a part may have: with fewer, YARA-X has nothing to
+// search a file for, and the pattern slows every scan (Thumb's two-byte movs, SuperH's mov).
+const minFixed = 3
+
+// fixedCount is how many bytes of a pattern are fixed whatever alternative is taken.
+func fixedCount(tokens []ir.HexToken) int {
+	n := 0
+	for _, t := range tokens {
+		switch t.T {
+		case ir.TByte:
+			n++
+		case ir.TAlt:
+			least := -1
+			for _, o := range t.Options {
+				if c := fixedCount(o); least < 0 || c < least {
+					least = c
+				}
+			}
+			n += max(least, 0)
+		}
+	}
+	return n
+}
+
+// partSizes lists the chunk sizes the parts form takes: the loads of any value.
+func (a *Arch) partSizes() []int {
+	if len(a.Store) > 0 || a.Lead != nil || a.Mid != nil {
+		return nil // immediates stored directly, or bytecode: the code keeps the string's order
+	}
+	var out []int
+	for _, n := range []int{1, 2, 4, 8} {
+		if a.Load[n] == nil || a.Save[n] == nil || !a.General(n) {
+			continue
+		}
+		// A load with too few fixed bytes is no part: see minFixed.
+		val, known := a.value([]byte("AAAAAAAA")[:n], n)
+		if p, err := a.seq(a.Load[n], val, known, "", sampleFrame); err == nil && fixedCount(p.tokens) >= minFixed {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Parts builds the parts form for one input: see Group. The string is cut into chunks of
+// o.Size, and what is left over at the end into smaller ones.
+func (a *Arch) Parts(in []byte, o Options) (*Group, error) {
+	sizes := a.partSizes()
+	if len(sizes) == 0 {
+		return nil, fmt.Errorf("%s has no %q form; it has: %v", a.ID, "parts", a.Forms())
+	}
+	if !slices.Contains(sizes, o.Size) {
+		return nil, fmt.Errorf("%s parts takes size %v, not %d", a.ID, sizes, o.Size)
+	}
+	if o.GapMin < 0 || o.GapMax < o.GapMin {
+		return nil, fmt.Errorf("gap %d-%d is not a range", o.GapMin, o.GapMax)
+	}
+	if o.Rev || o.Nul != 0 || (o.Base != "" && o.Base != "any") {
+		return nil, fmt.Errorf("order, nul and base do not apply to form=parts: the parts are loads, found in any order, and a terminator is stored from a zero register")
+	}
+	if len(in) == 0 {
+		return nil, SkipError("empty input, skipped")
+	}
+	inner := o
+	inner.GapMax = max(o.GapMax, partsGap)
+	g := &Group{}
+	seen := map[string]bool{}
+	carried, at := 0, 0
+	for at < len(in) {
+		n := 0
+		for i := len(sizes) - 1; i >= 0; i-- {
+			if sizes[i] <= o.Size && sizes[i] <= len(in)-at {
+				n = sizes[i]
+				break
+			}
+		}
+		if n == 0 {
+			break
+		}
+		c := in[at : at+n]
+		at += n
+		val, known := a.value(c, n)
+		ps, err := a.seqParts(a.Load[n], val, known, "", uint64(sampleFrame+at-n))
+		if err != nil {
+			return nil, err
+		}
+		load := a.join(ps, inner, nil)
+		save, err := a.seq(a.Save[n], 0, 0, "", uint64(sampleFrame+at-n))
+		if err != nil {
+			return nil, err
+		}
+		g.Span += maxLen(load.tokens) + maxLen(save.tokens) + partsGap + o.GapMax
+		if seen[string(c)] || zero(c) {
+			continue // loaded once, or stored from a zero register
+		}
+		seen[string(c)] = true
+		r, err := result(load)
+		if err != nil {
+			return nil, err
+		}
+		if fixedCount(r.Tokens) < minFixed {
+			return nil, SkipError(fmt.Sprintf("a %d-byte load on %s has fewer than %d fixed bytes, too few to search a file for, skipped", n, a.ID, minFixed))
+		}
+		carried += n
+		g.Parts = append(g.Parts, r)
+	}
+	g.Left = len(in) - at
+	if carried < minCarried {
+		return nil, SkipError(fmt.Sprintf("its loads hold %d different bytes of the string, and under %d the parts are found near each other in any code, skipped", carried, minCarried))
+	}
+	return g, nil
 }

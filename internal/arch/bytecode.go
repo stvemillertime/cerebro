@@ -10,13 +10,26 @@ import "fmt"
 
 const fileNote = " A compiler given an array initialiser usually emits a data table instead, which holds the characters as plain (often UTF-16) text; the plain-text pattern finds that."
 
+// short lists the one-byte instructions that push the constants from to to: opcode op for
+// from, the next opcode for the next value. A compiler uses them where it can, so for these
+// values they are what the code holds, and the longer instruction is no alternative. A
+// byte of 0xff is the exception: -1 in a signed array, with a short form, and 255 in an
+// unsigned one, without.
+func short(op byte, from, to uint64) []Alt {
+	var out []Alt
+	for v := from; v <= to; v++ {
+		out = append(out, Alt{Bits: fmt.Sprintf("%08b", op+byte(v-from)), Min: v, Max: v})
+	}
+	return out
+}
+
 func dotnet() *Arch {
 	return &Arch{ID: "dotnet", Label: ".NET (CIL)", Unit: 1, ImmLE: true,
 		Refs:  []string{"https://ecma-international.org/publications-and-standards/standards/ecma-335/"},
-		Notes: "Models ldc.i4.s (ldc.i4 above 127, ldc.i4.0 for zero) followed by stelem.i1 or stelem.i2, once per element, with the array and index loads between elements skipped." + fileNote,
-		Load:  map[int]Seq{1: {{Alts: []Alt{{Bits: "00011111 aaaaaaaa", Max: 0x7f}, {Bits: "00100000 aaaaaaaa 00000000 00000000 00000000", Min: 0x80}, {Bits: "00010110", Zero: true}}}}}, // ldc.i4.s | ldc.i4 | ldc.i4.0
-		Save:  map[int]Seq{1: {one("1001110?")}},                                                                                                                                          // stelem.i1 | stelem.i2
-		Lead:  &Filler{Min: 2, Max: 7, Sample: [2]string{"0616", "11002000010000"}},                                                                                                       // ldloc.0; ldc.i4.0 | ldloc.s 0; ldc.i4 256
+		Notes: "Models ldc.i4.s (ldc.i4 above 127, ldc.i4.0 to ldc.i4.8 and ldc.i4.m1 for the values that have them) followed by stelem.i1 or stelem.i2, once per element, with the array and index loads between elements skipped." + fileNote,
+		Load:  map[int]Seq{1: {{Alts: append([]Alt{{Bits: "00011111 aaaaaaaa", Min: 9, Max: 0x7f}, {Bits: "00100000 aaaaaaaa 00000000 00000000 00000000", Min: 0x80}, {Bits: "00010110", Zero: true}, {Bits: "00010101", Min: 0xff, Max: 0xff}}, short(0x17, 1, 8)...)}}}, // ldc.i4.s | ldc.i4 | ldc.i4.0 | ldc.i4.1 to .8 | ldc.i4.m1 for an sbyte of -1
+		Save:  map[int]Seq{1: {one("1001110?")}},                                                                                                                                                                                                                          // stelem.i1 | stelem.i2
+		Lead:  &Filler{Min: 2, Max: 7, Sample: [2]string{"0616", "11002000010000"}},                                                                                                                                                                                       // ldloc.0; ldc.i4.0 | ldloc.s 0; ldc.i4 256
 		// A managed PE file: the CLR header data directory is present (PE32 or PE32+).
 		gate: gate{peOnly: "uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and " +
 			"((uint16(uint32(0x3c) + 24) == 0x10b and uint32(uint32(0x3c) + 232) != 0) or (uint16(uint32(0x3c) + 24) == 0x20b and uint32(uint32(0x3c) + 248) != 0))"},
@@ -26,23 +39,24 @@ func dotnet() *Arch {
 func jvm() *Arch {
 	return &Arch{ID: "jvm", Label: "JVM bytecode", Unit: 1, DataBE: true,
 		Refs:  []string{"https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-6.html"},
-		Notes: "Models bipush (sipush above 127) followed by bastore or castore, once per element, with the array and index pushes between elements skipped. This is what javac emits for an array initialiser. Class files inside a jar are compressed: scan them unpacked.",
-		Load:  map[int]Seq{1: {{Alts: []Alt{{Bits: "00010000 aaaaaaaa"}, {Bits: "00010001 00000000 aaaaaaaa", Min: 0x80}, {Bits: "00000011", Zero: true}}}}}, // bipush | sipush | iconst_0
-		Save:  map[int]Seq{1: {one("0101010?")}},                                                                                                             // bastore | castore
-		Lead:  &Filler{Min: 2, Max: 5, Sample: [2]string{"2a03", "1904110100"}},                                                                              // aload_0; iconst_0 | aload 4; sipush 256
-		gate:  gate{own: "uint32be(0) == 0xcafebabe and uint32be(4) >= 45"},                                                                                  // a class file: the version follows the magic
+		Notes: "Models bipush (sipush above 127, iconst_0 to iconst_5 and iconst_m1 for the values that have them) followed by bastore or castore, once per element, with the array and index pushes between elements skipped. This is what javac emits for an array initialiser. Class files inside a jar are compressed: scan them unpacked.",
+		Load:  map[int]Seq{1: {{Alts: append([]Alt{{Bits: "00010000 aaaaaaaa", Min: 6}, {Bits: "00010001 00000000 aaaaaaaa", Min: 0x80}, {Bits: "00000011", Zero: true}, {Bits: "00000010", Min: 0xff, Max: 0xff}}, short(0x04, 1, 5)...)}}}, // bipush | sipush | iconst_0 | iconst_1 to _5 | iconst_m1 for a byte of -1
+		Save:  map[int]Seq{1: {one("0101010?")}},                                                                                                                                                                                             // bastore | castore
+		Lead:  &Filler{Min: 2, Max: 5, Sample: [2]string{"2a03", "1904110100"}},                                                                                                                                                              // aload_0; iconst_0 | aload 4; sipush 256
+		gate:  gate{own: "uint32be(0) == 0xcafebabe and uint32be(4) >= 45"},                                                                                                                                                                  // a class file: the version follows the magic
 	}
 }
 
 func dalvik() *Arch {
 	return &Arch{ID: "dalvik", Label: "Dalvik bytecode (DEX)", Unit: 1, ImmLE: true, Sample: map[byte]uint64{'t': 1, 'n': 3},
 		Refs:  []string{"https://source.android.com/docs/core/runtime/dalvik-bytecode"},
-		Notes: "Models const/16 followed by aput-byte or aput-char, once per element, with the const that loads the index skipped." + fileNote + " A dex file inside an apk is compressed: scan it unpacked.",
-		Load:  map[int]Seq{1: {{Alts: []Alt{{Bits: "00010011 tttttttt aaaaaaaa ????????"}, {Bits: "00010010 0000 tttt", Zero: true}}}}}, // const/16 vAA, #imm (the high byte is the sign of a byte element) | const/4 vA, #0
-		Save:  map[int]Seq{1: {{Alts: []Alt{{Bits: "01001111"}, {Bits: "01010000"}}}, one("tttttttt nnnnnnnn ????????")}},               // aput-byte | aput-char, then vAA, vBB, vCC
-		Mid:   &Filler{Max: 4, Sample: [2]string{"", "13000900"}},                                                                       // const/16 v0, #9
-		Lead:  &Filler{Max: 4, Sample: [2]string{"", "1200"}},                                                                           // const/4 v0, #0
-		gate:  gate{own: "uint32be(0) == 0x6465780a"},                                                                                   // "dex\n"
+		Notes: "Models const/16 (const/4 for -8 to 7) followed by aput-byte or aput-char, once per element, with the const that loads the index skipped." + fileNote + " A dex file inside an apk is compressed: scan it unpacked.",
+		Load: map[int]Seq{1: {{Alts: []Alt{{Bits: "00010011 tttttttt aaaaaaaa ????????", Min: 8}, {Bits: "00010010 0000 tttt", Zero: true},
+			{Bits: "00010010 aaaa tttt", Min: 1, Max: 7}, {Bits: "00010010 aaaa tttt", Min: 0xf8, Max: 0xff}}}}}, // const/16 vAA, #imm (the high byte is the sign of a byte element) | const/4 vA, #0 | const/4 for 1 to 7 and for a byte of -8 to -1
+		Save: map[int]Seq{1: {{Alts: []Alt{{Bits: "01001111"}, {Bits: "01010000"}}}, one("tttttttt nnnnnnnn ????????")}}, // aput-byte | aput-char, then vAA, vBB, vCC
+		Mid:  &Filler{Max: 4, Sample: [2]string{"", "13000900"}},                                                         // const/16 v0, #9
+		Lead: &Filler{Max: 4, Sample: [2]string{"", "1200"}},                                                             // const/4 v0, #0
+		gate: gate{own: "uint32be(0) == 0x6465780a"},                                                                     // "dex\n"
 	}
 }
 

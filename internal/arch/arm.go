@@ -48,11 +48,13 @@ func bigEndianNote(be bool) string {
 func arm32(id, label string, be bool) *Arch {
 	const base = "1!?1" // sp (1101), r11 (1011), and their neighbours r9 and pc
 	return &Arch{ID: id, Label: label, Unit: 4, CodeBE: be, DataBE: be,
-		Notes: bigEndianNote(be) + "Models mov/movw with movt for 32-bit values, then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.",
+		Notes: bigEndianNote(be) + "Models mov/movw with movt for 32-bit values (mov alone for a low half that fits eight bits), then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.",
 		Load: map[int]Seq{
-			1: {one("1110 0011 ?0?0 0000 tttt 0000 aaaaaaaa")},                                                                                           // mov r, #imm8 or movw r, #imm8
-			2: {{Alts: []Alt{{Bits: "1110 0011 0000 aaaa tttt bbbbbbbbbbbb"}, {Bits: "1110 0011 1010 0000 tttt 0000 aaaaaaaa", Max: 0xff}}}},             // movw r, #imm16 | mov r, #imm8 for a small value
-			4: {one("1110 0011 0000 aaaa tttt bbbbbbbbbbbb"), {Alts: []Alt{{Bits: "1110 0011 0100 aaaa tttt bbbbbbbbbbbb"}}, Shift: 16, ZeroSkip: true}}, // movw; movt
+			1: {one("1110 0011 ?0?0 0000 tttt 0000 aaaaaaaa")},                                                                               // mov r, #imm8 or movw r, #imm8
+			2: {{Alts: []Alt{{Bits: "1110 0011 0000 aaaa tttt bbbbbbbbbbbb"}, {Bits: "1110 0011 1010 0000 tttt 0000 aaaaaaaa", Max: 0xff}}}}, // movw r, #imm16 | mov r, #imm8 for a small value
+			// movw, or mov #imm8 for a low half that fits; movt
+			4: {{Alts: []Alt{{Bits: "1110 0011 0000 aaaa tttt bbbbbbbbbbbb"}, {Bits: "1110 0011 1010 0000 tttt 0000 aaaaaaaa"}}, Width: 16},
+				{Alts: []Alt{{Bits: "1110 0011 0100 aaaa tttt bbbbbbbbbbbb"}}, Shift: 16, ZeroSkip: true}},
 		},
 		Save: map[int]Seq{
 			1: {one("1110 0101 !100 " + base + " tttt oooooooooooo")},   // strb
@@ -90,8 +92,9 @@ func thumb(id, label string, be bool) *Arch {
 		Notes: bigEndianNote(be) + "Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.",
 		Load: map[int]Seq{
 			1: {{Alts: []Alt{{Bits: loads[0]}, {Bits: loads[1]}}}},
-			2: {{Alts: []Alt{{Bits: movw("0100")}, {Bits: "0010 ?ttt aaaaaaaa", Max: 0xff}}}},      // movw | movs for a small value
-			4: {one(movw("0100")), {Alts: []Alt{{Bits: movw("1100")}}, Shift: 16, ZeroSkip: true}}, // movw; movt
+			2: {{Alts: []Alt{{Bits: movw("0100")}, {Bits: "0010 ?ttt aaaaaaaa", Max: 0xff}}}}, // movw | movs for a small value
+			// movw, or movs for a low half that fits; movt
+			4: {{Alts: []Alt{{Bits: movw("0100")}, {Bits: "0010 ?ttt aaaaaaaa"}}, Width: 16}, {Alts: []Alt{{Bits: movw("1100")}}, Shift: 16, ZeroSkip: true}},
 		},
 		Save: map[int]Seq{
 			1: {{Alts: []Alt{{Bits: stores[0]}, {Bits: stores[1]}}}},

@@ -123,7 +123,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 
 | Set | What it covers | Patterns per input |
 |---|---|---|
-| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 120 |
+| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 130 |
 | `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
 | `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed, halves swapped | 6 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
@@ -139,9 +139,9 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `iv` | Block ciphers in the modes and under the IVs `crypto` leaves out, for AES, DES, Triple DES and Blowfish: CBC with the key as the IV, CBC with a counting or typed-in IV under a key of the same kind, and CTR, OFB, CFB and CFB8 with a zero IV | about 650 to 950 |
 | `keyshape` | Simple encryption under a key bent out of shape by a coding slip, for the common passwords and the typed-in text keys: as UTF-16LE, with the terminating zero, filled with spaces or with itself over again, cut to `sizeof(pointer)`; the common passwords hashed as UTF-16LE; and keys filled from `rand()` with no `srand()` on the Microsoft C runtime and glibc | 1,000 to 1,250 |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | about 65; use `--condition N` |
-| `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 210 for all 27 architectures, 21 for x64 |
-| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 20,800 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 26,600 for all 27 architectures |
+| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 590 for all 27 architectures, 41 for x64 |
+| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 29,400 for all 27, so use `--arch` |
+| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 37,700 for all 27 architectures |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -253,7 +253,7 @@ Cerebro is meant to be driven by programs.
   and `pipeline` (`line` and `column` for YARA-X compile errors). Codes include
   `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
   `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
-  `pipeline/xor-case`, `stack/partial`, `rule/split`, `rule/split-count`, `output/split`,
+  `pipeline/xor-case`, `stack/partial`, `stack/parts-condition`, `rule/split`, `rule/split-count`, `output/split`,
   `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed` and `selftest/miss`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
   with a `reason` means YARA-X was not found and the rules are unchecked: a warning, which
@@ -421,6 +421,27 @@ mutation's limit, and rule comments repeat it per pattern.
   string holds its first 8 bytes and so matches code that builds any string starting with
   them. The rule comment says which bytes are matched and the run warns (`stack/partial`,
   so `--strict` fails); `form=mixed` covers the whole string.
+- **Optimised code needs the `parts` form on load-then-store processors.** On arm64, ARM,
+  MIPS, PowerPC, RISC-V and SPARC a compiler at `-O1` and above schedules the loads of a
+  stack string as it likes: the next character is loaded before the last is stored, a
+  character used twice is loaded once and early, and the halves of two split loads are
+  woven together. No single pattern says that, so `stack_arm64(parts)` writes one pattern
+  for each different chunk and a rule of its own whose condition wants all of them within
+  a span of bytes of each other, in any order. Each part alone is one or a few
+  instructions and means nothing. The condition looks at the first 1,024 places its anchor
+  part is found, so a group can be missed in a file with more of them before the string;
+  a string under 6 bytes gets no parts, and `--condition all` or a number leaves parts out
+  (`stack/parts-condition`). In JSON each part carries `group` and `span`.
+- **Size-optimised x86 and x64 code needs `base=reg`.** At `-Os` clang takes the buffer's
+  address once (`lea rdi, [rsp+8]`) and stores through that register, and keeps a
+  character used three times in `al`. `base=any` is ebp or esp only: the any-register form
+  has few fixed bytes, so it is a variant of its own (`stack_x64(store,base=reg)`, in
+  `--set stack`), and it models the eight low registers and offsets up to 127.
+- **What no stack form finds.** A string copied from data or loaded from a literal pool
+  (most `char s[] = "…"` initialisers at `-O0`, and arm64 at `-O2`): the plain-text
+  pattern finds those. A 64-bit value built with shifts (MIPS64, PowerPC64). Every
+  compiler fixture is scanned with `--set stack` in the tests, and the ones that match
+  nothing are listed there with the reason.
 - **SPARC patterns leave the base register open.** A SPARC store through `%sp` or `%fp`
   differs in one bit of an ASCII byte, and written as a choice, `(23 | 27)`, it makes
   YARA-X expand the pattern into 16,384 atoms. Such a pattern is written with that nibble

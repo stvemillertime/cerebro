@@ -176,6 +176,9 @@ func (a *Arch) Forms() []string {
 	if a.Call != nil {
 		out = append(out, "callover")
 	}
+	if len(a.partSizes()) > 0 {
+		out = append(out, "parts")
+	}
 	return out
 }
 
@@ -193,6 +196,8 @@ func (a *Arch) Sizes(form string) []int {
 				out = append(out, n)
 			}
 		}
+	case "parts":
+		return a.partSizes()
 	case "rebase":
 		if a.Rebase == nil {
 			break

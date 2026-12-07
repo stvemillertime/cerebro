@@ -396,7 +396,7 @@ func TestArchFlags(t *testing.T) {
 	t.Parallel()
 	code, out, _ := run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "x64, arm64", "--format", "json", "--validate", "none")
 	r := parse(t, out)
-	if code != 0 || ruleNames(r) != "cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64" || len(r.Patterns) < 25 {
+	if code != 0 || ruleNames(r) != "cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64 cerebro_str_kernel32_dll_stack_arm64_parts cerebro_str_kernel32_dll_stack_arm64_parts_2 cerebro_str_kernel32_dll_stack_arm64_parts_4 cerebro_str_kernel32_dll_stack_arm64_parts_8" || len(r.Patterns) < 25 {
 		t.Fatalf("exit %d, rules %q, %d patterns: %+v", code, ruleNames(r), len(r.Patterns), r.Diagnostics)
 	}
 	// Without --arch the stack set covers every architecture; --arch all says the same.
@@ -411,16 +411,27 @@ func TestArchFlags(t *testing.T) {
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--format", "json", "--validate", "none")
 	bare := ruleNames(parse(t, out))
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "all", "--format", "json", "--validate", "none")
-	if r := parse(t, out); len(r.Rules) != len(arch.IDs())-twins || ruleNames(r) != bare {
-		t.Errorf("--arch all: %d rules, want %d and the rules of a run without --arch", len(r.Rules), len(arch.IDs())-twins)
+	// A parts form has a rule of its own for each input and chunk size, beside the
+	// architecture's rule.
+	whole := func(names string) int {
+		n := 0
+		for _, name := range strings.Fields(names) {
+			if !strings.Contains(name, "_parts") {
+				n++
+			}
+		}
+		return n
+	}
+	if r := parse(t, out); whole(ruleNames(r)) != len(arch.IDs())-twins || ruleNames(r) != bare || whole(bare) == len(r.Rules) {
+		t.Errorf("--arch all: %d rules for architectures, want %d and the rules of a run without --arch", whole(ruleNames(r)), len(arch.IDs())-twins)
 	}
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "all", "--arch-gate", "--format", "json", "--validate", "none")
-	if n := len(parse(t, out).Rules); n != len(arch.IDs()) {
-		t.Errorf("--arch all --arch-gate: %d rules, want %d", n, len(arch.IDs()))
+	if n := whole(ruleNames(parse(t, out))); n != len(arch.IDs()) {
+		t.Errorf("--arch all --arch-gate: %d rules for architectures, want %d", n, len(arch.IDs()))
 	}
 	// The default set carries the main forms for x86, x64, arm64 and arm, and --arch narrows it.
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--format", "json", "--validate", "none")
-	if got := ruleNames(parse(t, out)); !strings.HasSuffix(got, "cerebro_str_kernel32_dll_stack_x86 cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64 cerebro_str_kernel32_dll_stack_arm") {
+	if got := ruleNames(parse(t, out)); !strings.HasSuffix(got, "cerebro_str_kernel32_dll_stack_x86 cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64 cerebro_str_kernel32_dll_stack_arm64_parts cerebro_str_kernel32_dll_stack_arm64_parts_8 cerebro_str_kernel32_dll_stack_arm") {
 		t.Errorf("default set rules: %s", got)
 	}
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--arch", "arm", "--format", "json", "--validate", "none")
@@ -440,8 +451,8 @@ func TestArchFlags(t *testing.T) {
 	var est struct {
 		Patterns     int
 		WithinBudget bool
-	} // 4 pipelines x 255 keys, less the few keys whose bytes coincide
-	if json.Unmarshal([]byte(out), &est); code != 0 || est.Patterns < 1000 || est.Patterns > 1020 || !est.WithinBudget {
+	} // 6 pipelines x 255 keys, less the few keys whose bytes coincide
+	if json.Unmarshal([]byte(out), &est); code != 0 || est.Patterns < 1500 || est.Patterns > 1530 || !est.WithinBudget {
 		t.Errorf("estimate tight x64: %d\n%s", code, out)
 	}
 	if fullTests(t) { // every pattern is counted before the budget is checked, which takes a second or two
@@ -514,7 +525,8 @@ func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
 // stackRule returns the architecture a rule of several inputs is named for:
 // cerebro_set_1a2b3c4d_stack_mips gives mips.
 func stackRule(name string) string {
-	return regexp.MustCompile(`^cerebro_set_[0-9a-f]{8}_stack_`).ReplaceAllString(name, "")
+	name = regexp.MustCompile(`^cerebro_set_[0-9a-f]{8}_(kernel32_dll_|VirtualAllocEx_)?stack_`).ReplaceAllString(name, "")
+	return regexp.MustCompile(`_parts(_\d+)?$`).ReplaceAllString(name, "") // a parts form has a rule of its own
 }
 
 // Without a header gate an architecture that gives its twin's patterns has no rule of its

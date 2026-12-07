@@ -24,10 +24,19 @@ import (
 // Alt is one way to encode an instruction, or part of one.
 type Alt struct {
 	Bits string
-	Base string // "bp" or "sp" when the encoding addresses the stack through that register
-	Max  uint64 // when set, usable only for chunk values up to Max
-	Min  uint64 // usable only for chunk values from Min
-	Zero bool   // usable only for a zero chunk (a move from the zero register)
+	// Base is "bp" or "sp" when the encoding addresses the stack through that register, and
+	// "reg" when through any other register that holds the buffer's address. The last is
+	// used only when asked for by name: it has few fixed bits, and in a pattern of byte
+	// stores costs YARA-X hundreds of times the atoms of the other two (13,764 against 17
+	// for "kernel32.dll" on x64).
+	Base string
+	// Low marks an encoding that base=reg leaves out: a REX prefix, which the eight low
+	// registers do not need. Head marks one for the chunk at the start of the string only:
+	// a store with no displacement.
+	Low, Head bool
+	Max       uint64 // when set, usable only for chunk values up to Max
+	Min       uint64 // usable only for chunk values from Min
+	Zero      bool   // usable only for a zero chunk (a move from the zero register)
 }
 
 // Part is a run of bytes with one or more alternative encodings. Shift selects which bits
@@ -41,6 +50,11 @@ type Part struct {
 	// Min leaves the part out for chunk values below it: SPARC loads a value that fits 13
 	// bits with one instruction and has no use for sethi.
 	Min uint64
+	// Width is how many bits of the value the part stands for, when an alternative has a
+	// shorter immediate field than that: such an alternative is usable only when the bits
+	// it has no room for are zero. Thumb loads the low half of a 32-bit value with movw,
+	// or with the 8-bit movs when the half fits.
+	Width uint
 	// ZeroSkip marks an instruction that only adds bits to a value another instruction
 	// started (movk, movt, lui/ori): compilers leave it out when its bits are all zero.
 	ZeroSkip bool
@@ -266,27 +280,42 @@ func alternation(options [][]ir.HexToken) []ir.HexToken {
 // seq encodes a sequence for one chunk value. base narrows stack addressing to "bp" or
 // "sp" ("" or "any" keeps both); off is the sample stack offset.
 func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, error) {
+	parts, err := a.seqParts(s, val, known, base, off)
+	var out piece
+	for _, p := range parts {
+		out.add(p)
+	}
+	return out, err
+}
+
+// seqParts is seq with the instructions kept apart, for a caller that lets other code
+// stand between them.
+func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]piece, error) {
 	sample := map[byte]uint64{'o': off}
 	for k, v := range a.Sample {
 		sample[k] = v
 	}
-	var out piece
+	var all []piece
 	for i, part := range s {
+		var out piece
 		if val < part.Min {
 			continue
 		}
 		if w := immWidth(part.Alts[0].Bits); part.ZeroSkip && w > 0 && w < 64 && (val+part.Add)>>part.Shift&(1<<w-1) == 0 {
-			if i < len(s)-1 || len(out.tokens) > 0 {
+			if i < len(s)-1 || len(all) > 0 {
 				continue // nothing to add; an all-zero value keeps its last instruction
 			}
 		}
 		type encoded struct{ v, mask, imm []byte }
 		var encs []encoded
 		for _, alt := range part.Alts {
-			if (alt.Base != "" && base != "" && base != "any" && alt.Base != base) || (alt.Max != 0 && val > alt.Max) || val < alt.Min || (alt.Zero && val != 0) {
+			if (alt.Base != "" && base != "" && base != "any" && alt.Base != base) || (alt.Base == "reg" && base != "reg") || (alt.Low && base == "reg") || (alt.Head && off != sampleFrame) || (alt.Max != 0 && val > alt.Max) || val < alt.Min || (alt.Zero && val != 0) {
 				continue
 			}
 			w := immWidth(alt.Bits)
+			if uint(w) < part.Width && (val+part.Add)>>part.Shift&(1<<part.Width-1)>>uint(w) != 0 {
+				continue // the field is too short for this value
+			}
 			m := ^uint64(0)
 			if w < 64 {
 				m = 1<<w - 1
@@ -297,15 +326,15 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 			}
 			v, mask, imm, err := a.encode(alt.Bits, field, fieldKnown, sample)
 			if err != nil {
-				return out, err
+				return all, err
 			}
 			encs = append(encs, encoded{v, mask, imm})
 		}
 		if len(encs) == 0 {
 			if base == "" || base == "any" {
-				return out, SkipError(fmt.Sprintf("%s has no instruction that carries the value %#x in this form, skipped", a.ID, val))
+				return all, SkipError(fmt.Sprintf("%s has no instruction that carries the value %#x in this form, skipped", a.ID, val))
 			}
-			return out, fmt.Errorf("%s: no encoding for this value with base=%s", a.ID, base)
+			return all, fmt.Errorf("%s: no encoding for this value with base=%s", a.ID, base)
 		}
 		// With several alternatives, a byte that itself needs an alternation would nest.
 		// Spell the combinations out while they stay few; otherwise widen such bytes.
@@ -335,9 +364,10 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 			options = build(true)
 		}
 		if options == nil {
-			return out, fmt.Errorf("%s: an instruction needs more than %d alternatives", a.ID, maxOptions)
+			return all, fmt.Errorf("%s: an instruction needs more than %d alternatives", a.ID, maxOptions)
 		}
 		out.add(piece{tokens: alternation(options), asm: [2][]byte{encs[0].v, encs[len(encs)-1].v}})
+		all = append(all, out)
 	}
-	return out, nil
+	return all, nil
 }

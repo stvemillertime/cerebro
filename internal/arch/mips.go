@@ -19,7 +19,7 @@ func mips(id, label string, be, is64 bool) *Arch {
 		Load: map[int]Seq{
 			1: {one(li)},
 			2: {one(li)},
-			4: {{Alts: []Alt{{Bits: "001111 00000 ttttt" + rep("a", 16)}}, Shift: 16, ZeroSkip: true}, {Alts: []Alt{{Bits: "001101 sssss ttttt" + rep("a", 16)}}, ZeroSkip: true}}, // lui; ori
+			4: {{Alts: []Alt{{Bits: "001111 00000 ttttt" + rep("a", 16)}}, Shift: 16, ZeroSkip: true}, {Alts: []Alt{{Bits: "001101 sssss ttttt" + rep("a", 16)}, {Bits: "001001 00000 ttttt" + rep("a", 16), Max: 0x7fff}}, ZeroSkip: true}}, // lui; ori, or addiu from $zero alone for a value it does not sign-extend
 		},
 		Save: map[int]Seq{1: store("101000"), 2: store("101001"), 4: store("101011")}, // sb, sh, sw
 		// bal over the data: the branch field counts words from the delay slot.

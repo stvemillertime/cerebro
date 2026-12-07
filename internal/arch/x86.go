@@ -15,8 +15,14 @@ func x86addr(reg string) []Alt {
 		m8, m32, m0, reg = "?!", "!?", "??", "???"
 	}
 	return []Alt{
-		{Bits: m8 + reg + "101 oooooooo", Base: "bp"},           // [ebp + disp8]
-		{Bits: m32 + reg + "101" + disp32, Base: "bp"},          // [ebp + disp32]
+		{Bits: m8 + reg + "101 oooooooo", Base: "bp"},  // [ebp + disp8]
+		{Bits: m32 + reg + "101" + disp32, Base: "bp"}, // [ebp + disp32]
+		// Through any other register: size-optimised code takes the buffer's address once
+		// (lea rdi, [rsp+8]) and stores through that. Only with base=reg: see Alt.Base. The
+		// first chunk has no displacement and the others eight bits of it: a buffer past
+		// 127 bytes is not modelled, nor a base in r8 to r15 (see Alt.Low).
+		{Bits: m8 + reg + "nnn oooooooo", Base: "reg"},          // [reg + disp8]
+		{Bits: m0 + reg + "nnn", Base: "reg", Head: true},       // [reg]
 		{Bits: m8 + reg + "100 00100100 oooooooo", Base: "sp"},  // [esp + disp8]
 		{Bits: m32 + reg + "100 00100100" + disp32, Base: "sp"}, // [esp + disp32]
 		{Bits: m0 + reg + "100 00100100", Base: "sp"},           // [esp]
@@ -37,9 +43,9 @@ func x86(id, label, notes string, x64 bool) *Arch {
 	opcode := func(prefix, op string) Part {
 		p := Part{Alts: []Alt{{Bits: prefix + op}}}
 		if x64 && prefix == "" {
-			p.Alts = append(p.Alts, Alt{Bits: rex + op})
+			p.Alts = append(p.Alts, Alt{Bits: rex + op, Low: true})
 		} else if x64 {
-			p.Alts = append(p.Alts, Alt{Bits: prefix + "0100000? " + op}) // REX.W would undo the 16-bit prefix
+			p.Alts = append(p.Alts, Alt{Bits: prefix + "0100000? " + op, Low: true}) // REX.W would undo the 16-bit prefix
 		}
 		return p
 	}
@@ -50,11 +56,11 @@ func x86(id, label, notes string, x64 bool) *Arch {
 	save := func(prefix, op string) Seq {
 		p := Part{Alts: []Alt{{Bits: prefix + op}}}
 		if x64 {
-			p.Alts = append(p.Alts, Alt{Bits: prefix + "0100 0!0? " + op})
+			p.Alts = append(p.Alts, Alt{Bits: prefix + "0100 0!0? " + op, Low: true})
 		}
 		return Seq{p, {Alts: x86addr("rrr")}}
 	}
-	a := &Arch{ID: id, Label: label, Notes: notes, Unit: 1, ImmLE: true, Bases: true,
+	a := &Arch{ID: id, Label: label, Notes: notes, Unit: 1, ImmLE: true, Bases: true, Sample: map[byte]uint64{'n': 7},
 		Store: map[int]Seq{
 			1: store("", "11000110", 1),          // mov byte [..], imm8
 			2: store("01100110 ", "11000111", 2), // mov word [..], imm16
@@ -91,7 +97,7 @@ const popRegAsPush = "0101 0???" // push r64
 func x86Archs() {
 	register(
 		x86("x86", "x86 (32-bit)",
-			"Stores are matched through ebp or esp with an 8- or 32-bit displacement. A compiler may interleave other code or reorder the stores; gap and order cover the usual cases.", false),
+			"Stores are matched through ebp or esp with an 8- or 32-bit displacement, and with base=reg through another register that holds the buffer's address, as size-optimised code does (lea rdi, [rsp+8]; mov byte [rdi+1], 'i'). With base=reg a chunk that comes three times or more in the string may also be stored from a register that holds it (mov al, 'l'; mov [rdi+6], al). A compiler may interleave other code or reorder the stores; gap and order cover the usual cases.", false),
 		x86("x64", "x64 (64-bit x86)",
 			"As x86, plus REX-prefixed stores and movabs of eight bytes at a time followed by a store. The push form is movabs into a register followed by a push of it.", true),
 	)

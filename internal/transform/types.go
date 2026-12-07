@@ -96,6 +96,10 @@ type Emitted struct {
 	Samples [][]byte // concrete bytes the pattern must match, for the planted-sample test
 	Limit   string   // what of the input this output matches, when that is not all of it; shown in the rule comment
 	Warning string   // why the output matches more than its input, if it does; reported as a warning
+	// Span marks the output as one part of a group: every Emitted of the call with a Span
+	// belongs to it. The parts say nothing alone; they count when all of them are found
+	// within Span bytes of one of them. See arch.Group.
+	Span int
 }
 
 // Example is a known-answer vector: Step is pipeline text such as `hex(style=space)`.

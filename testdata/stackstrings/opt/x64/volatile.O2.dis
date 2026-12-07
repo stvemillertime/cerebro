@@ -1,0 +1,24 @@
+
+x64/volatile.O2.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <build>:
+       0: 48 83 ec 18                  	subq	$0x18, %rsp
+       4: c6 44 24 0b 56               	movb	$0x56, 0xb(%rsp)
+       9: c6 44 24 0c 69               	movb	$0x69, 0xc(%rsp)
+       e: c6 44 24 0d 72               	movb	$0x72, 0xd(%rsp)
+      13: c6 44 24 0e 74               	movb	$0x74, 0xe(%rsp)
+      18: c6 44 24 0f 75               	movb	$0x75, 0xf(%rsp)
+      1d: c6 44 24 10 61               	movb	$0x61, 0x10(%rsp)
+      22: c6 44 24 11 6c               	movb	$0x6c, 0x11(%rsp)
+      27: c6 44 24 12 41               	movb	$0x41, 0x12(%rsp)
+      2c: c6 44 24 13 6c               	movb	$0x6c, 0x13(%rsp)
+      31: c6 44 24 14 6c               	movb	$0x6c, 0x14(%rsp)
+      36: c6 44 24 15 6f               	movb	$0x6f, 0x15(%rsp)
+      3b: c6 44 24 16 63               	movb	$0x63, 0x16(%rsp)
+      40: c6 44 24 17 00               	movb	$0x0, 0x17(%rsp)
+      45: 48 8d 7c 24 0b               	leaq	0xb(%rsp), %rdi
+      4a: e8 00 00 00 00               	callq	0x4f <build+0x4f>
+      4f: 48 83 c4 18                  	addq	$0x18, %rsp
+      53: c3                           	retq

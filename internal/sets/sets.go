@@ -232,11 +232,12 @@ var script = []string{
 }
 
 // stackMain is the short list of stack-string forms in the default set: the forms
-// compilers emit most, for the four most common architectures.
+// compilers emit most, for the four most common architectures. On arm64 that includes
+// the parts form: optimised code there schedules the loads out of the string's order.
 var stackMain = []string{
 	"stack_x86(store)", "stack_x86(store,size=4)", "stack_x86(push)", "stack_x86(mixed)",
 	"stack_x64(store)", "stack_x64(mixed)", "stack_x64(load,size=8)",
-	"stack_arm64(load)", "stack_arm64(load,size=4)",
+	"stack_arm64(load)", "stack_arm64(load,size=4)", "stack_arm64(parts)", "stack_arm64(parts,size=8)",
 	"stack_arm(load)", "stack_arm(load,size=4)", "stack_arm(load,size=4,order=rev)",
 }
 
@@ -249,10 +250,18 @@ func has(list []int, n int) bool {
 	return false
 }
 
-// stackForms lists every stack-string form of one architecture.
+// stackGap is the gap of the stack set's variants with one: two instructions on the
+// fixed-width processors, a lea or a stack adjustment on x86. Compilers put that much
+// between a load and its store, or between two stores, at -O2.
+const stackGap = "gap=0-8"
+
+// stackForms lists the stack-string forms of one architecture that compilers are seen
+// to emit: each form at each chunk size, first chunk first and last chunk first, with and
+// without a gap for the sizes an optimiser uses, and the same over UTF-16.
 func stackForms(a *arch.Arch) []string {
 	id := "stack_" + a.ID
 	var out []string
+	add := func(format string, args ...any) { out = append(out, id+fmt.Sprintf(format, args...)) }
 	main := "load"
 	for _, form := range a.Forms() {
 		switch form {
@@ -264,19 +273,39 @@ func stackForms(a *arch.Arch) []string {
 				if !a.General(n) {
 					continue // only small values fit: of use for UTF-16 below, not for text
 				}
-				out = append(out, fmt.Sprintf("%s(%s,size=%d)", id, form, n))
-				if n >= 4 {
-					out = append(out, fmt.Sprintf("%s(%s,size=%d,order=rev)", id, form, n))
+				add("(%s,size=%d)", form, n)
+				add("(%s,size=%d,order=rev)", form, n)
+				if form == "store" && a.Bases && (n == 1 || n == 2) {
+					add("(%s,size=%d,base=reg)", form, n) // size-optimised code: through the register that holds the buffer's address
+				}
+				if n >= 4 && form != "rebase" {
+					add("(%s,size=%d,%s)", form, n, stackGap)
+					add("(%s,size=%d,order=rev,%s)", form, n, stackGap)
 				}
 			}
 		case "push":
-			out = append(out, id+"(push)", id+"(push,nul=1)", id+"(push,nul=2)")
+			add("(push)")
+			add("(push,nul=1)")
+			add("(push,nul=2)")
 		case "mixed":
-			out = append(out, id+"(mixed)", id+"(mixed,nul=1)", id+"(mixed,order=rev)")
+			add("(mixed)")
+			add("(mixed,nul=1)")
+			add("(mixed,order=rev)")
+			add("(mixed,order=rev,nul=1)")
+			add("(mixed,nul=1,%s)", stackGap)
+			add("(mixed,order=rev,nul=1,%s)", stackGap)
+			if a.Bases {
+				add("(mixed,nul=1,base=reg,%s)", stackGap)
+			}
 		case "windowed":
-			out = append(out, id+"(windowed)")
+			add("(windowed)")
 		case "callover":
-			out = append(out, id+"(callover)", id+"(callover,nul=1)")
+			add("(callover)")
+			add("(callover,nul=1)")
+		case "parts":
+			for _, n := range a.Sizes(form) {
+				add("(parts,size=%d)", n)
+			}
 		}
 	}
 	// UTF-16 strings: the same forms over two bytes per character.
@@ -284,10 +313,18 @@ func stackForms(a *arch.Arch) []string {
 	if a.DataBE {
 		wide = "utf16be"
 	}
-	for _, n := range []int{2, 4} {
+	for _, n := range []int{2, 4, 8} {
 		if has(a.Sizes(main), n) {
 			out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", wide, id, main, n))
+			if n >= 4 {
+				out = append(out, fmt.Sprintf("%s | %s(%s,size=%d,order=rev)", wide, id, main, n))
+				out = append(out, fmt.Sprintf("%s | %s(%s,size=%d,%s)", wide, id, main, n, stackGap))
+				out = append(out, fmt.Sprintf("%s | %s(%s,size=%d,order=rev,%s)", wide, id, main, n, stackGap))
+			}
 		}
+	}
+	if contains(a.Forms(), "mixed") {
+		out = append(out, fmt.Sprintf("%s | %s(mixed,nul=2)", wide, id), fmt.Sprintf("%s | %s(mixed,order=rev,nul=2)", wide, id))
 	}
 	if main == "store" && has(a.Sizes("load"), 2) {
 		out = append(out, fmt.Sprintf("%s | %s(load,size=2)", wide, id)) // a character per register
@@ -301,8 +338,18 @@ func stackForms(a *arch.Arch) []string {
 	return out
 }
 
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
 // tightForms lists the encoded stack strings of one architecture: single-byte XOR and
-// add under every key, over the byte-wise form and the 4-byte form.
+// add under every key, over the byte-wise form and the 4-byte form, the latter in both
+// orders: optimised code writes four bytes at a time, as often last chunk first.
 func tightForms(a *arch.Arch) []string {
 	id, main := "stack_"+a.ID, "load"
 	if has(a.Sizes("store"), 1) {
@@ -313,6 +360,9 @@ func tightForms(a *arch.Arch) []string {
 		for _, n := range []int{1, 4} {
 			if has(a.Sizes(main), n) && a.General(n) {
 				out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", enc, id, main, n))
+				if n == 4 {
+					out = append(out, fmt.Sprintf("%s | %s(%s,size=%d,order=rev)", enc, id, main, n))
+				}
 			}
 		}
 		if has(a.Sizes("rebase"), 1) {
@@ -372,8 +422,10 @@ var all = []Set{
 		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
 		"Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB.", apiHashes()},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
-	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
-	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
+	{"stack", "Stack strings for every architecture (narrow with --arch): each form at each chunk size, first chunk first and last chunk first, with a gap of up to 8 bytes between instructions for the chunk sizes optimised code uses, the same over UTF-16, " +
+		"and the parts form for code whose loads are scheduled out of order. The string is built on the stack by code, so these are hex patterns over instructions. Other gaps, a fixed base register and terminators beyond these go in -t: see `cerebro describe stack_x64`. " +
+		"Not found by any of it: a string copied from data or loaded from a literal pool (the plain-text pattern finds that), and a 64-bit value built with shifts (MIPS64, PowerPC64).", perArch(stackForms)},
+	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Over the byte-wise form and the 4-byte form in both orders: up to 1,530 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
 }
 
 // The set all is every pipeline of every other set, each once, in the order of the sets.
@@ -389,7 +441,7 @@ func init() {
 		}
 	}
 	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in hash set and tight strings included. " +
-		"About 26,600 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
+		"About 37,700 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 

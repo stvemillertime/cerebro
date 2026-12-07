@@ -13,7 +13,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 
 | Set | Pipelines | What it holds |
 |---|---|---|
-| `default` | 70 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm. |
+| `default` | 72 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm. |
 | `modifiers` | 5 | Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each. |
 | `rearrange` | 6 | The same bytes in a different order. |
 | `substitute` | 5 | Letter-substitution ciphers. |
@@ -29,9 +29,9 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `keyshape` | 30 | Simple encryption under a key that a coding slip has bent out of shape, for the common passwords and the typed-in text keys: the text as UTF-16LE, with its terminating zero, filled with spaces or with itself over again where zero bytes were meant, and cut to the 4 or 8 bytes of sizeof(pointer), for RC4, AES, DES, Triple DES and Blowfish in ECB and CBC; the common passwords hashed as UTF-16LE, as CryptHashData over a wide string does, for RC4, AES, DES and Triple DES; and every cipher and repeating XOR under a key filled from rand() with no srand(), on the Microsoft C runtime and on glibc. Narrow in the ways of the set crypto: exactly these keys, at the start of the encrypted data or on a block boundary. About 1,000 to 1,250 patterns per input, so one input fits the default --max-patterns. Your own key in every shape is -t 'aes(key=…,shape=all)', your own password -t 'aes(key=…,kdf=all,shape=all)'. |
 | `hash` | 55 | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) \| imm_x86' asks for the instruction itself. Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB. |
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
-| `stack` | 302 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
-| `tight` | 102 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 729 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 26,600 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `stack` | 644 | Stack strings for every architecture (narrow with --arch): each form at each chunk size, first chunk first and last chunk first, with a gap of up to 8 bytes between instructions for the chunk sizes optimised code uses, the same over UTF-16, and the parts form for code whose loads are scheduled out of order. The string is built on the stack by code, so these are hex patterns over instructions. Other gaps, a fixed base register and terminators beyond these go in -t: see `cerebro describe stack_x64`. Not found by any of it: a string copied from data or loaded from a literal pool (the plain-text pattern finds that), and a 64-bit value built with shifts (MIPS64, PowerPC64). |
+| `tight` | 146 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Over the byte-wise form and the 4-byte form in both orders: up to 1,530 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
+| `all` | 1116 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 37,700 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -2150,15 +2150,15 @@ References:
 
 `stack_x86(form,size?,base?,gap?,order?,nul?)` — stack string, x86 (32-bit)
 
-The string built on the stack by x86 (32-bit) code, as a hex pattern over the instructions that carry its bytes. Forms: store: each chunk stored straight to stack memory as an immediate; load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; push: chunks pushed last first, so the string reads forwards in memory; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_x86(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_x86(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Stores are matched through ebp or esp with an 8- or 32-bit displacement. A compiler may interleave other code or reorder the stores; gap and order cover the usual cases.
+The string built on the stack by x86 (32-bit) code, as a hex pattern over the instructions that carry its bytes. Forms: store: each chunk stored straight to stack memory as an immediate; load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; push: chunks pushed last first, so the string reads forwards in memory; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_x86(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_x86(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Stores are matched through ebp or esp with an 8- or 32-bit displacement, and with base=reg through another register that holds the buffer's address, as size-optimised code does (lea rdi, [rsp+8]; mov byte [rdi+1], 'i'). With base=reg a chunk that comes three times or more in the string may also be stored from a register that holds it (mov al, 'l'; mov [rdi+6], al). A compiler may interleave other code or reorder the stores; gap and order cover the usual cases.
 
 - Kind: `emitter` · Align: `any` · Architecture: `x86` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `store`, `load`, `push`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
-| `base` | enum | `any` | Register the stack is addressed through: bp (frame pointer), sp (stack pointer) or any One of: `any`, `bp`, `sp`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
+| `base` | enum | `any` | Register the stack is addressed through: bp (frame pointer), sp (stack pointer), or any for either; reg is another register that holds the buffer's address, as in size-optimised code, and is not part of any: its patterns have few fixed bytes and cost a scan more One of: `any`, `bp`, `sp`, `reg`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2183,8 +2183,8 @@ The string built on the stack by x64 (64-bit x86) code, as a hex pattern over th
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `store`, `load`, `push`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
-| `base` | enum | `any` | Register the stack is addressed through: bp (frame pointer), sp (stack pointer) or any One of: `any`, `bp`, `sp`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`, `8`. |
+| `base` | enum | `any` | Register the stack is addressed through: bp (frame pointer), sp (stack pointer), or any for either; reg is another register that holds the buffer's address, as in size-optimised code, and is not part of any: its patterns have few fixed bytes and cost a scan more One of: `any`, `bp`, `sp`, `reg`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2202,14 +2202,14 @@ References:
 
 `stack_arm64(form,size?,gap?,order?,nul?)` — stack string, AArch64
 
-The string built on the stack by AArch64 code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_arm64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_arm64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov (movz) with movk for wider values, then strb/strh/str through sp or x29. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.
+The string built on the stack by AArch64 code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_arm64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_arm64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov (movz) with movk for wider values, then strb/strh/str through sp or x29. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.
 
 - Kind: `emitter` · Align: `any` · Architecture: `arm64` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`, `8`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2227,14 +2227,14 @@ References:
 
 `stack_arm64be(form,size?,gap?,order?,nul?)` — stack string, AArch64, big-endian data
 
-The string built on the stack by AArch64, big-endian data code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_arm64be(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_arm64be(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov (movz) with movk for wider values, then strb/strh/str through sp or x29. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.
+The string built on the stack by AArch64, big-endian data code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_arm64be(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_arm64be(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov (movz) with movk for wider values, then strb/strh/str through sp or x29. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.
 
 - Kind: `emitter` · Align: `any` · Architecture: `arm64be` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`, `8`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2252,14 +2252,14 @@ References:
 
 `stack_arm(form,size?,gap?,order?,nul?)` — stack string, ARM (A32)
 
-The string built on the stack by ARM (A32) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_arm(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_arm(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov/movw with movt for 32-bit values, then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.
+The string built on the stack by ARM (A32) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_arm(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_arm(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov/movw with movt for 32-bit values (mov alone for a low half that fits eight bits), then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.
 
 - Kind: `emitter` · Align: `any` · Architecture: `arm` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2277,14 +2277,14 @@ References:
 
 `stack_armeb(form,size?,gap?,order?,nul?)` — stack string, ARM (A32), big-endian
 
-The string built on the stack by ARM (A32), big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_armeb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_armeb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Matches big-endian code: object files and old-style (BE32) images. Most linked big-endian ARMv6+ images are BE8, whose code is little-endian and only the data big-endian; this table does not match those. Models mov/movw with movt for 32-bit values, then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.
+The string built on the stack by ARM (A32), big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_armeb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_armeb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Matches big-endian code: object files and old-style (BE32) images. Most linked big-endian ARMv6+ images are BE8, whose code is little-endian and only the data big-endian; this table does not match those. Models mov/movw with movt for 32-bit values (mov alone for a low half that fits eight bits), then strb/strh/str through sp or r11. A value loaded from a literal pool sits in the file as plain bytes; the plain-text pattern finds it.
 
 - Kind: `emitter` · Align: `any` · Architecture: `armeb` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2302,14 +2302,14 @@ References:
 
 `stack_thumb(form,size?,gap?,order?,nul?)` — stack string, Thumb / Thumb-2
 
-The string built on the stack by Thumb / Thumb-2 code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one. For UTF-16 put utf16le first (utf16le | stack_thumb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_thumb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.
+The string built on the stack by Thumb / Thumb-2 code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_thumb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_thumb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.
 
 - Kind: `emitter` · Align: `any` · Architecture: `thumb` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2327,14 +2327,14 @@ References:
 
 `stack_thumbeb(form,size?,gap?,order?,nul?)` — stack string, Thumb / Thumb-2, big-endian
 
-The string built on the stack by Thumb / Thumb-2, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one. For UTF-16 put utf16le first (utf16le | stack_thumbeb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_thumbeb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Matches big-endian code: object files and old-style (BE32) images. Most linked big-endian ARMv6+ images are BE8, whose code is little-endian and only the data big-endian; this table does not match those. Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.
+The string built on the stack by Thumb / Thumb-2, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_thumbeb(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_thumbeb(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Matches big-endian code: object files and old-style (BE32) images. Most linked big-endian ARMv6+ images are BE8, whose code is little-endian and only the data big-endian; this table does not match those. Models movs and movw with movt, then the 16- and 32-bit strb/strh/str encodings. The 16-bit encodings have few fixed bits, so short strings give weak patterns.
 
 - Kind: `emitter` · Align: `any` · Architecture: `thumbeb` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2352,14 +2352,14 @@ References:
 
 `stack_mips(form,size?,gap?,order?,nul?)` — stack string, MIPS32, big-endian
 
-The string built on the stack by MIPS32, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_mips(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mips(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
+The string built on the stack by MIPS32, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_mips(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mips(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
 
 - Kind: `emitter` · Align: `any` · Architecture: `mips` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2377,14 +2377,14 @@ References:
 
 `stack_mipsel(form,size?,gap?,order?,nul?)` — stack string, MIPS32, little-endian
 
-The string built on the stack by MIPS32, little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_mipsel(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mipsel(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
+The string built on the stack by MIPS32, little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_mipsel(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mipsel(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
 
 - Kind: `emitter` · Align: `any` · Architecture: `mipsel` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2402,14 +2402,14 @@ References:
 
 `stack_mips64(form,size?,gap?,order?,nul?)` — stack string, MIPS64, big-endian
 
-The string built on the stack by MIPS64, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_mips64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mips64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
+The string built on the stack by MIPS64, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_mips64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mips64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
 
 - Kind: `emitter` · Align: `any` · Architecture: `mips64` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2427,14 +2427,14 @@ References:
 
 `stack_mips64el(form,size?,gap?,order?,nul?)` — stack string, MIPS64, little-endian
 
-The string built on the stack by MIPS64, little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_mips64el(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mips64el(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
+The string built on the stack by MIPS64, little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_mips64el(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_mips64el(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.
 
 - Kind: `emitter` · Align: `any` · Architecture: `mips64el` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2452,14 +2452,14 @@ References:
 
 `stack_ppc(form,size?,gap?,order?,nul?)` — stack string, PowerPC (32-bit), big-endian
 
-The string built on the stack by PowerPC (32-bit), big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_ppc(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppc(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31.
+The string built on the stack by PowerPC (32-bit), big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_ppc(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppc(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31.
 
 - Kind: `emitter` · Align: `any` · Architecture: `ppc` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2478,14 +2478,14 @@ References:
 
 `stack_ppcle(form,size?,gap?,order?,nul?)` — stack string, PowerPC (32-bit), little-endian
 
-The string built on the stack by PowerPC (32-bit), little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_ppcle(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppcle(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31.
+The string built on the stack by PowerPC (32-bit), little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_ppcle(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppcle(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31.
 
 - Kind: `emitter` · Align: `any` · Architecture: `ppcle` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2504,14 +2504,14 @@ References:
 
 `stack_ppc64(form,size?,gap?,order?,nul?)` — stack string, PowerPC64, big-endian
 
-The string built on the stack by PowerPC64, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_ppc64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppc64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31. Eight-byte values are built with shifts and rotates that hide the string's bytes, so there is no 8-byte form.
+The string built on the stack by PowerPC64, big-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_ppc64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppc64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31. Eight-byte values are built with shifts and rotates that hide the string's bytes, so there is no 8-byte form.
 
 - Kind: `emitter` · Align: `any` · Architecture: `ppc64` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2530,14 +2530,14 @@ References:
 
 `stack_ppc64le(form,size?,gap?,order?,nul?)` — stack string, PowerPC64, little-endian
 
-The string built on the stack by PowerPC64, little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_ppc64le(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppc64le(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31. Eight-byte values are built with shifts and rotates that hide the string's bytes, so there is no 8-byte form.
+The string built on the stack by PowerPC64, little-endian code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_ppc64le(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_ppc64le(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li and lis+ori, then stb/sth/stw through r1 or r31. Eight-byte values are built with shifts and rotates that hide the string's bytes, so there is no 8-byte form.
 
 - Kind: `emitter` · Align: `any` · Architecture: `ppc64le` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2556,14 +2556,14 @@ References:
 
 `stack_riscv32(form,size?,gap?,order?,nul?)` — stack string, RISC-V (RV32)
 
-The string built on the stack by RISC-V (RV32) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_riscv32(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_riscv32(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addi, c.li) and lui+addi (addiw on RV64, c.lui), where lui carries the upper 20 bits plus one when bit 11 is set, then sb/sh/sw (c.swsp) through sp or s0. The stores have few fixed bits, so short strings give weak patterns. Eight-byte values are loaded from a literal pool, which the plain-text pattern finds.
+The string built on the stack by RISC-V (RV32) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_riscv32(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_riscv32(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addi, c.li) and lui+addi (addiw on RV64, c.lui), where lui carries the upper 20 bits plus one when bit 11 is set, then sb/sh/sw (c.swsp) through sp or s0. The stores have few fixed bits, so short strings give weak patterns. Eight-byte values are loaded from a literal pool, which the plain-text pattern finds.
 
 - Kind: `emitter` · Align: `any` · Architecture: `riscv32` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2582,14 +2582,14 @@ References:
 
 `stack_riscv64(form,size?,gap?,order?,nul?)` — stack string, RISC-V (RV64)
 
-The string built on the stack by RISC-V (RV64) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_riscv64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_riscv64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addi, c.li) and lui+addi (addiw on RV64, c.lui), where lui carries the upper 20 bits plus one when bit 11 is set, then sb/sh/sw (c.swsp) through sp or s0. The stores have few fixed bits, so short strings give weak patterns. Eight-byte values are loaded from a literal pool, which the plain-text pattern finds.
+The string built on the stack by RISC-V (RV64) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_riscv64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_riscv64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models li (addi, c.li) and lui+addi (addiw on RV64, c.lui), where lui carries the upper 20 bits plus one when bit 11 is set, then sb/sh/sw (c.swsp) through sp or s0. The stores have few fixed bits, so short strings give weak patterns. Eight-byte values are loaded from a literal pool, which the plain-text pattern finds.
 
 - Kind: `emitter` · Align: `any` · Architecture: `riscv64` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2608,14 +2608,14 @@ References:
 
 `stack_sparc(form,size?,gap?,order?,nul?)` — stack string, SPARC (32-bit, V8)
 
-The string built on the stack by SPARC (32-bit, V8) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_sparc(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sparc(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov and sethi+or, then stb/sth/st through %sp or %fp. Compilers often copy longer strings from read-only data instead, which the plain-text pattern finds.
+The string built on the stack by SPARC (32-bit, V8) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_sparc(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sparc(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov and sethi+or, then stb/sth/st through %sp or %fp. Compilers often copy longer strings from read-only data instead, which the plain-text pattern finds.
 
 - Kind: `emitter` · Align: `any` · Architecture: `sparc` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2634,14 +2634,14 @@ References:
 
 `stack_sparc64(form,size?,gap?,order?,nul?)` — stack string, SPARC64 (V9)
 
-The string built on the stack by SPARC64 (V9) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code. For UTF-16 put utf16le first (utf16le | stack_sparc64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sparc64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov and sethi+or, then stb/sth/st through %sp or %fp. Compilers often copy longer strings from read-only data instead, which the plain-text pattern finds.
+The string built on the stack by SPARC64 (V9) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load; mixed: the largest chunks first, then smaller ones for the tail; windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one; callover: a call or branch-and-link over the string, which sits inline in the code; parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; for optimised code, where the loads are scheduled apart from their stores and out of the string's order. A string shorter than 6 bytes is skipped. For UTF-16 put utf16le first (utf16le | stack_sparc64(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_sparc64(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models mov and sethi+or, then stb/sth/st through %sp or %fp. Compilers often copy longer strings from read-only data instead, which the plain-text pattern finds.
 
 - Kind: `emitter` · Align: `any` · Architecture: `sparc64` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`, `callover`, `parts`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2667,7 +2667,7 @@ The string built on the stack by Motorola 68000 family code, as a hex pattern ov
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `store`, `push`, `mixed`, `windowed`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2693,7 +2693,7 @@ The string built on the stack by SuperH (SH-4), little-endian code, as a hex pat
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `rebase`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2718,7 +2718,7 @@ The string built on the stack by SuperH (SH-4), big-endian code, as a hex patter
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `rebase`, `callover`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2736,14 +2736,14 @@ References:
 
 `stack_dotnet(form,size?,gap?,order?,nul?)` — stack string, .NET (CIL)
 
-The string built on the stack by .NET (CIL) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load. For UTF-16 put utf16le first (utf16le | stack_dotnet(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_dotnet(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models ldc.i4.s (ldc.i4 above 127, ldc.i4.0 for zero) followed by stelem.i1 or stelem.i2, once per element, with the array and index loads between elements skipped. A compiler given an array initialiser usually emits a data table instead, which holds the characters as plain (often UTF-16) text; the plain-text pattern finds that.
+The string built on the stack by .NET (CIL) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load. For UTF-16 put utf16le first (utf16le | stack_dotnet(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_dotnet(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models ldc.i4.s (ldc.i4 above 127, ldc.i4.0 to ldc.i4.8 and ldc.i4.m1 for the values that have them) followed by stelem.i1 or stelem.i2, once per element, with the array and index loads between elements skipped. A compiler given an array initialiser usually emits a data table instead, which holds the characters as plain (often UTF-16) text; the plain-text pattern finds that.
 
 - Kind: `emitter` · Align: `any` · Architecture: `dotnet` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2762,14 +2762,14 @@ References:
 
 `stack_jvm(form,size?,gap?,order?,nul?)` — stack string, JVM bytecode
 
-The string built on the stack by JVM bytecode code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load. For UTF-16 put utf16le first (utf16le | stack_jvm(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_jvm(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models bipush (sipush above 127) followed by bastore or castore, once per element, with the array and index pushes between elements skipped. This is what javac emits for an array initialiser. Class files inside a jar are compressed: scan them unpacked.
+The string built on the stack by JVM bytecode code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load. For UTF-16 put utf16le first (utf16le | stack_jvm(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_jvm(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models bipush (sipush above 127, iconst_0 to iconst_5 and iconst_m1 for the values that have them) followed by bastore or castore, once per element, with the array and index pushes between elements skipped. This is what javac emits for an array initialiser. Class files inside a jar are compressed: scan them unpacked.
 
 - Kind: `emitter` · Align: `any` · Architecture: `jvm` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2788,14 +2788,14 @@ References:
 
 `stack_dalvik(form,size?,gap?,order?,nul?)` — stack string, Dalvik bytecode (DEX)
 
-The string built on the stack by Dalvik bytecode (DEX) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load. For UTF-16 put utf16le first (utf16le | stack_dalvik(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_dalvik(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models const/16 followed by aput-byte or aput-char, once per element, with the const that loads the index skipped. A compiler given an array initialiser usually emits a data table instead, which holds the characters as plain (often UTF-16) text; the plain-text pattern finds that. A dex file inside an apk is compressed: scan it unpacked.
+The string built on the stack by Dalvik bytecode (DEX) code, as a hex pattern over the instructions that carry its bytes. Forms: load: each chunk loaded into a register, then the register stored; a repeated or zero chunk may skip the load. For UTF-16 put utf16le first (utf16le | stack_dalvik(...)); for an encoded (tight) string put the encoding step first (xorb(1-255) | stack_dalvik(...)). The pattern is checked against bytes assembled from the same instruction table and, for the forms compilers emit, against compiled fixtures. Models const/16 (const/4 for -8 to 7) followed by aput-byte or aput-char, once per element, with the const that loads the index skipped. A compiler given an array initialiser usually emits a data table instead, which holds the characters as plain (often UTF-16) text; the plain-text pattern finds that. A dex file inside an apk is compressed: scan it unpacked.
 
 - Kind: `emitter` · Align: `any` · Architecture: `dalvik` · Needs at least 1 bytes of input
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |
@@ -2821,7 +2821,7 @@ The string built on the stack by WebAssembly code, as a hex pattern over the ins
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `form` | enum | required | How the string gets to the stack One of: `load`, `mixed`, `windowed`. |
-| `size` | enum | `1` | Bytes per instruction, for store, load and rebase One of: `1`, `2`, `4`, `8`. |
+| `size` | enum | `1` | Bytes per instruction, for store, load, rebase and parts One of: `1`, `2`, `4`, `8`. |
 | `gap` | range | `0` | Bytes of unrelated code allowed between instructions, e.g. 0-8. A range wider than 10 bytes is refused where instructions have alternative encodings: YARA-X does not match those reliably next to a long jump |
 | `order` | enum | `fwd` | fwd: first chunk first. rev: last chunk first, as optimising compilers often emit One of: `fwd`, `rev`. |
 | `nul` | int | `0` | NUL terminator bytes built along with the string |

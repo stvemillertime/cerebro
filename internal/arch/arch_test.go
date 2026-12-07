@@ -131,6 +131,36 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 	}
 }
 
+// partsMatchOwnSamples is the same check for the parts form, which gives several patterns
+// and takes neither order nor terminator.
+func partsMatchOwnSamples(t *testing.T, a *Arch, in string, o Options) int {
+	if o.Rev || o.Nul != 0 || o.GapMax > 30 {
+		return 0
+	}
+	g, err := a.Parts([]byte(in), o)
+	var skip SkipError
+	if errors.As(err, &skip) {
+		return 0
+	}
+	if err != nil {
+		t.Fatalf("%s parts %q %+v: %v", a.ID, in, o, err)
+	}
+	for _, p := range g.Parts {
+		if _, err := (ir.Pattern{Kind: ir.Hex, Tokens: p.Tokens}).Render(); err != nil {
+			t.Fatalf("%s parts %q %+v: %v", a.ID, in, o, err)
+		}
+		if unsafeForYaraX(p.Tokens) {
+			t.Errorf("%s parts %q %+v: a shape YARA-X does not match reliably", a.ID, in, o)
+		}
+		for _, s := range p.Samples {
+			if ir.FindHex(p.Tokens, s) < 0 {
+				t.Errorf("%s parts %q %+v: a part does not match its own bytes %x", a.ID, in, o, s)
+			}
+		}
+	}
+	return len(g.Parts)
+}
+
 func samplesMatchOwnPatterns(t *testing.T, a *Arch) (emitted int, refused map[string]int) {
 	refused = map[string]int{}
 	for _, form := range a.Forms() {
@@ -142,6 +172,10 @@ func samplesMatchOwnPatterns(t *testing.T, a *Arch) (emitted int, refused map[st
 			for _, o := range []Options{{}, {Nul: 1}, {Nul: 2, Rev: true}, {GapMin: 0, GapMax: 8}, {GapMin: 4, GapMax: 4, Rev: true, Nul: 1}, {GapMin: 2, GapMax: 40}, {GapMin: 14, GapMax: 20, Nul: 1}} {
 				o.Form, o.Size = form, size
 				for _, in := range awkward {
+					if form == "parts" {
+						emitted += partsMatchOwnSamples(t, a, in, o)
+						continue
+					}
 					r, err := a.Emit([]byte(in), o)
 					var skip SkipError
 					if errors.As(err, &skip) {
@@ -400,7 +434,7 @@ func TestSplitImmediates(t *testing.T) {
 func TestFormsFollowTheTables(t *testing.T) {
 	for id, want := range map[string]string{
 		"sh4": "load rebase callover", "jvm": "load", "dotnet": "load", "dalvik": "load",
-		"m68k": "store push mixed windowed callover", "wasm": "load mixed windowed", "riscv64": "load mixed windowed callover",
+		"m68k": "store push mixed windowed callover", "wasm": "load mixed windowed", "riscv64": "load mixed windowed callover parts", "arm64": "load mixed windowed callover parts", "x64": "store load push mixed windowed callover",
 	} {
 		if got := strings.Join(must(t, id).Forms(), " "); got != want {
 			t.Errorf("%s forms: %s, want %s", id, got, want)
