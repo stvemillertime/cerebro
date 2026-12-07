@@ -18,7 +18,7 @@ func b64Mod(kind, desc string) *Transform {
 func init() {
 	register(
 		plainMod(ir.Ascii, "Match the bytes as written (the default; give it with wide to match both)."),
-		plainMod(ir.Wide, "Match the UTF-16LE form: each byte followed by 00."),
+		plainMod(ir.Wide, "Match the UTF-16LE form: each byte followed by 00. For text with characters outside ASCII, where YARA-X would put a zero after each byte of UTF-8, the pattern is written as the UTF-16LE text itself, with no wide modifier; with ascii that makes two patterns."),
 		plainMod(ir.Nocase, "Match letters in either case."),
 		plainMod(ir.Fullword, "Match only when delimited by non-alphanumeric bytes."),
 		plainMod(ir.Private, "Match but never report the pattern in scan output."),

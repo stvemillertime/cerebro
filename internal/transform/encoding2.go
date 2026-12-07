@@ -83,14 +83,15 @@ const utf7Optional = "!\"#$%&*;<=>@[]^_`{|}\t\r\n"
 // it is, the rest in base64 runs. closeAll ends every run with -; without it a run is
 // ended only before a character that would otherwise be read as part of it, a base64
 // character or a -, and not at the end of the string, where what follows is not known.
-func utf7Text(in []byte, direct string, closeAll bool) []byte {
-	var out, run []byte
-	flush := func(next byte, more bool) {
+func utf7Text(in []uint16, direct string, closeAll bool) []byte {
+	var out []byte
+	var run []uint16
+	flush := func(next uint16, more bool) {
 		if len(run) == 0 {
 			return
 		}
 		out = append(append(out, '+'), utf7Run(run)...)
-		if closeAll || (more && (next == '-' || strings.IndexByte(ir.StdBase64, next) >= 0)) {
+		if closeAll || (more && (next == '-' || next < 0x80 && strings.IndexByte(ir.StdBase64, byte(next)) >= 0)) {
 			out = append(out, '-')
 		}
 		run = nil
@@ -100,9 +101,9 @@ func utf7Text(in []byte, direct string, closeAll bool) []byte {
 		case c == '+':
 			flush(c, true)
 			out = append(out, "+-"...)
-		case strings.IndexByte(direct, c) >= 0:
+		case c < 0x80 && strings.IndexByte(direct, byte(c)) >= 0:
 			flush(c, true)
-			out = append(out, c)
+			out = append(out, byte(c))
 		default:
 			run = append(run, c)
 		}
@@ -114,15 +115,15 @@ func utf7Text(in []byte, direct string, closeAll bool) []byte {
 // utf7Std lists the forms of the string in UTF-7 that differ between encoders, each with
 // the encoders that write it. A form that holds another one whole is left out: the
 // shorter pattern finds it.
-func utf7Std(in []byte) []Variant {
+func utf7Std(units []uint16, in []byte) []Variant {
 	forms := []struct {
 		name, who string
 		text      []byte
 	}{
-		{"iconv", "iconv", utf7Text(in, utf7Direct, false)},
-		{"python", "Python", utf7Text(in, utf7Direct+utf7Optional, false)},
-		{"perl", "Perl's Encode", utf7Text(in, utf7Direct+utf7Optional, true)},
-		{"closed", "an encoder that shifts all punctuation and ends every run with -", utf7Text(in, utf7Direct, true)},
+		{"iconv", "iconv", utf7Text(units, utf7Direct, false)},
+		{"python", "Python", utf7Text(units, utf7Direct+utf7Optional, false)},
+		{"perl", "Perl's Encode", utf7Text(units, utf7Direct+utf7Optional, true)},
+		{"closed", "an encoder that shifts all punctuation and ends every run with -", utf7Text(units, utf7Direct, true)},
 	}
 	type kept struct {
 		name string
@@ -168,12 +169,8 @@ func utf7Std(in []byte) []Variant {
 	return out
 }
 
-func utf7Run(run []byte) []byte {
-	wide := make([]byte, 0, 2*len(run))
-	for _, c := range run {
-		wide = append(wide, 0, c)
-	}
-	return bitChars(wide, 6, ir.StdBase64, 0, (16*len(run)+5)/6)
+func utf7Run(run []uint16) []byte {
+	return bitChars(utf16Bytes(run, true), 6, ir.StdBase64, 0, (16*len(run)+5)/6)
 }
 
 func decodeTable(h string) []byte {
@@ -286,19 +283,27 @@ func init() {
 				"A form that is the string itself gives no pattern, and a - that depends on what follows the string is left off.",
 			Params:   []ParamSpec{enum("mode", "shifted or std", "shifted", "shifted", "std")},
 			Examples: []Example{{"utf7", "ker", "+AGsAZQBy"}, {"utf7", "Hi", "+AEgAa"}, {"utf7(mode=std)", "a<b+c", "a+ADw-b+-c"}, {"utf7(mode=std)", "k\xe9", "k+AOk"}},
-			Apply: func(in []byte, p Params) ([]Variant, error) {
+			Chars: func(c Chars, p Params) ([]Variant, error) {
+				units := c.Units()
 				if p.Str("mode") == "shifted" {
-					return one(append([]byte("+"), utf7Run(in)[:16*len(in)/6]...))
+					return one(append([]byte("+"), utf7Run(units)[:16*len(units)/6]...))
 				}
-				return utf7Std(in), nil
+				return utf7Std(units, c.Bytes()), nil
 			}}),
 		enc(&Transform{ID: "ebcdic", Label: "EBCDIC", Refs: []string{"https://docs.python.org/3/library/codecs.html#standard-encodings"}, CaseSensitive: true,
-			Desc:     "The string in an EBCDIC code page, as on IBM mainframes: 037 (US) or 500 (international). The two differ only in a few punctuation marks ([ ] ! ^ |). Bytes above 0x7f are read as Latin-1.",
+			Desc:     "The string in an EBCDIC code page, as on IBM mainframes: 037 (US) or 500 (international). The two differ only in a few punctuation marks ([ ] ! ^ |). Characters up to U+00FF are those of Latin-1; a string with a character past that is skipped." + charsNote,
 			Params:   []ParamSpec{enum("cp", "Code page", "037", "037", "500")},
 			Examples: []Example{{"ebcdic", "Hi!", "\xc8\x89\x5a"}, {"ebcdic(cp=500)", "Hi!", "\xc8\x89\x4f"}},
-			Apply: func(in []byte, p Params) ([]Variant, error) {
+			Chars: func(c Chars, p Params) ([]Variant, error) {
 				t := ebcdicTables[p.Str("cp")]
-				return one(mapBytes(in, func(b byte) byte { return t[b] }))
+				out := make([]byte, c.Len())
+				for i, r := range c.Points() {
+					if r > 0xff {
+						return nil, SkipError(fmt.Sprintf("code page %s has no byte for %q (U+%04X), skipped", p.Str("cp"), r, r))
+					}
+					out[i] = t[r]
+				}
+				return one(out)
 			}}),
 		enc(&Transform{ID: "bcd", Label: "packed decimal (BCD)", CaseSensitive: true, Refs: []string{"https://en.wikipedia.org/wiki/Binary-coded_decimal"},
 			Desc:     "Each byte's decimal value as four binary-coded decimal digits in two bytes: 107 becomes 01 07. This is one layout of several; there is no single standard for text held as BCD.",
@@ -327,14 +332,8 @@ func init() {
 				}
 				return one(out)
 			}}),
-		&Transform{ID: "utf32be", Family: "rearrange", Kind: Bytes, Label: "UTF-32BE as bytes", Refs: []string{"https://www.unicode.org/faq/utf_bom.html#UTF32"}, Desc: "Each byte preceded by three 00 bytes.",
+		&Transform{ID: "utf32be", Family: "rearrange", Kind: Bytes, Label: "UTF-32BE as bytes", Refs: []string{"https://www.unicode.org/faq/utf_bom.html#UTF32"}, Desc: "The text as UTF-32BE: for ASCII, each byte preceded by three 00 bytes." + charsNote,
 			Examples: []Example{{"utf32be", "Hi", "\x00\x00\x00H\x00\x00\x00i"}},
-			Apply: func(in []byte, _ Params) ([]Variant, error) {
-				out := make([]byte, 4*len(in))
-				for i, b := range in {
-					out[4*i+3] = b
-				}
-				return one(out)
-			}},
+			Chars:    func(c Chars, _ Params) ([]Variant, error) { return one(utf32Bytes(c.Points(), true)) }},
 	)
 }

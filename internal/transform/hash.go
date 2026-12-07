@@ -79,7 +79,7 @@ func hashTransform() *Transform {
 		Params: []ParamSpec{
 			{Name: "alg", Type: "enum", Desc: "Hash algorithm", Required: true, Values: ids},
 			enum("case", "Case of the name when it is hashed. or20 sets bit 5 of every byte, as loaders do in place of lower-casing: it also changes _ and @", "asis", "asis", "lower", "upper", "or20"),
-			{Name: "wide", Type: "bool", Desc: "Hash the name as UTF-16LE, byte by byte: library names in the loader's module list are wide", Default: false},
+			{Name: "wide", Type: "bool", Desc: "Hash the name as UTF-16LE, byte by byte: library names in the loader's module list are wide. A name outside ASCII is read as UTF-8 and hashed by its UTF-16 code units", Default: false},
 			{Name: "nul", Type: "bool", Desc: "Hash the terminating NUL too (two bytes of it with wide)", Default: false},
 			{Name: "seed", Type: "string", Desc: "Value the hash starts from, in place of the algorithm's own, e.g. 0x1505"},
 			{Name: "xor", Type: "string", Desc: "Value XORed into the result"},
@@ -132,7 +132,9 @@ func hashTransform() *Transform {
 			{"hash(fnv64a,case=lower,xor=6605813339339102567)", "apimonitor-x64", raw("3f3be35669d70a24")},
 			{"hash(poly31,case=or20,seed=0x6c6c6a62)", "VirtualAlloc", raw("6c1aa791")},
 		},
-		Apply: func(in []byte, p Params) ([]Variant, error) {
+		CharsIf: func(p Params) bool { return p.Bool("wide") },
+		Chars: func(c Chars, p Params) ([]Variant, error) {
+			in := c.Bytes()
 			big := p.Str("endian") == "big"
 			var xor uint64
 			if s := p.Str("xor"); s != "" {
@@ -163,11 +165,19 @@ func hashTransform() *Transform {
 				data = append(data, 0)
 			}
 			if p.Bool("wide") {
-				w := make([]byte, 2*len(data))
-				for i, b := range data {
-					w[2*i] = b
+				// The case of the name is changed the way it is for bytes, in ASCII only.
+				units := c.Units()
+				for i, u := range units {
+					if u < 0x80 {
+						units[i] = uint16(hashCase([]byte{byte(u)}, p.Str("case"))[0])
+					} else if p.Str("case") == "or20" {
+						units[i] = u | 0x20
+					}
 				}
-				data = w
+				if p.Bool("nul") {
+					units = append(units, 0)
+				}
+				data = utf16Bytes(units, false)
 			}
 			return one(hashValue(a.Sum(data, seed)^xor, a.Bits, big))
 		}}

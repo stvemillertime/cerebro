@@ -43,24 +43,12 @@ func init() {
 				h := len(in) / 2
 				return one(append(append([]byte(nil), in[h:]...), in[:h]...))
 			}}),
-		rearr(&Transform{ID: "utf16be", Label: "UTF-16BE", Desc: "Each byte preceded by 00 (big-endian wide text). Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64.",
+		rearr(&Transform{ID: "utf16be", Label: "UTF-16BE", Desc: "The text as UTF-16, the high byte of each unit first (big-endian wide text): for ASCII, each byte preceded by 00. Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64." + charsNote,
 			Examples: []Example{{"utf16be", "Hi", "\x00H\x00i"}},
-			Apply: func(in []byte, _ Params) ([]Variant, error) {
-				out := make([]byte, 0, len(in)*2)
-				for _, b := range in {
-					out = append(out, 0, b)
-				}
-				return one(out)
-			}}),
-		rearr(&Transform{ID: "utf16le", Label: "UTF-16LE as bytes", Desc: "Each byte followed by 00, as a pipeline step. On its own, prefer the wide modifier.",
+			Chars:    func(c Chars, _ Params) ([]Variant, error) { return one(utf16Bytes(c.Units(), true)) }}),
+		rearr(&Transform{ID: "utf16le", Label: "UTF-16LE as bytes", Desc: "The text as UTF-16LE, as a pipeline step: for ASCII, each byte followed by 00. On its own, prefer the wide modifier." + charsNote,
 			Examples: []Example{{"utf16le", "Hi", "H\x00i\x00"}},
-			Apply: func(in []byte, _ Params) ([]Variant, error) {
-				out := make([]byte, 0, len(in)*2)
-				for _, b := range in {
-					out = append(out, b, 0)
-				}
-				return one(out)
-			}}),
+			Chars:    func(c Chars, _ Params) ([]Variant, error) { return one(utf16Bytes(c.Units(), false)) }}),
 		rearr(&Transform{ID: "utf16swap", Label: "UTF-16 byte order swapped", Desc: "Swaps the two bytes of each 16-bit unit; input must have even length.",
 			Examples: []Example{{"utf16swap", "H\x00i\x00", "\x00H\x00i"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {

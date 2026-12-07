@@ -171,15 +171,9 @@ func init() {
 	}
 	register(xorb,
 		&Transform{ID: "utf32le", Family: "rearrange", Kind: Bytes, Label: "UTF-32LE as bytes",
-			Desc:     "Each byte followed by three 00 bytes, as a pipeline step: a string held as an array of 32-bit characters, or of characters stored as ints.",
+			Desc:     "The text as UTF-32LE, as a pipeline step: for ASCII, each byte followed by three 00 bytes. A string held as an array of 32-bit characters, or of characters stored as ints." + charsNote,
 			Examples: []Example{{"utf32le", "Hi", "H\x00\x00\x00i\x00\x00\x00"}},
-			Apply: func(in []byte, _ Params) ([]Variant, error) {
-				out := make([]byte, 4*len(in))
-				for i, b := range in {
-					out[4*i] = b
-				}
-				return one(out)
-			}})
+			Chars:    func(c Chars, _ Params) ([]Variant, error) { return one(utf32Bytes(c.Points(), false)) }})
 	for _, a := range arch.All() {
 		register(stackEmitter(a))
 	}

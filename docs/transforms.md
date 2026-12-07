@@ -732,7 +732,7 @@ References:
 
 `utf32be` — UTF-32BE as bytes
 
-Each byte preceded by three 00 bytes.
+The text as UTF-32BE: for ASCII, each byte preceded by three 00 bytes. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -828,7 +828,7 @@ Examples:
 
 `utf16be` — UTF-16BE
 
-Each byte preceded by 00 (big-endian wide text). Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64.
+The text as UTF-16, the high byte of each unit first (big-endian wide text): for ASCII, each byte preceded by 00. Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -840,7 +840,7 @@ Examples:
 
 `utf16le` — UTF-16LE as bytes
 
-Each byte followed by 00, as a pipeline step. On its own, prefer the wide modifier.
+The text as UTF-16LE, as a pipeline step: for ASCII, each byte followed by 00. On its own, prefer the wide modifier. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -864,7 +864,7 @@ Examples:
 
 `utf32le` — UTF-32LE as bytes
 
-Each byte followed by three 00 bytes, as a pipeline step: a string held as an array of 32-bit characters, or of characters stored as ints.
+The text as UTF-32LE, as a pipeline step: for ASCII, each byte followed by three 00 bytes. A string held as an array of 32-bit characters, or of characters stored as ints. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1678,7 +1678,7 @@ Examples:
 
 `percentu(unit?,case?)` — %uXXXX escapes
 
-JavaScript escape()/unescape() %uXXXX form. unit byte: one %u00NN per byte. unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948); an odd last byte is %NN.
+JavaScript escape()/unescape() %uXXXX form. unit byte: one %uNNNN per character (%u00NN for ASCII). unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948); an odd last byte is %NN. For unit byte: Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1696,7 +1696,7 @@ Examples:
 
 `htmlent(radix?,case?)` — HTML numeric entities
 
-Each byte as &#N; or &#xN;.
+Each character as &#N; or &#xN;, N its code point. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1714,7 +1714,7 @@ Examples:
 
 `uesc(case?)` — \uXXXX escapes
 
-Each byte as \u00NN, as in JavaScript, JSON, Java and C# string literals.
+Each character as \uNNNN (\u00NN for ASCII, two for a character past U+FFFF), as in JavaScript, JSON, Java and C# string literals. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1776,7 +1776,7 @@ References:
 
 `ebcdic(cp?)` — EBCDIC
 
-The string in an EBCDIC code page, as on IBM mainframes: 037 (US) or 500 (international). The two differ only in a few punctuation marks ([ ] ! ^ |). Bytes above 0x7f are read as Latin-1.
+The string in an EBCDIC code page, as on IBM mainframes: 037 (US) or 500 (international). The two differ only in a few punctuation marks ([ ] ! ^ |). Characters up to U+00FF are those of Latin-1; a string with a character past that is skipped. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1838,7 +1838,7 @@ References:
 
 `fromcharcode(sep?)` — String.fromCharCode(…)
 
-JavaScript String.fromCharCode( with the character codes; the closing bracket is left off so longer calls still match.
+JavaScript String.fromCharCode( with the character codes; the closing bracket is left off so longer calls still match. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1855,7 +1855,7 @@ Examples:
 
 `vbachr(fn?,spaces?)` — VBA Chr() concatenation
 
-Chr(107) & Chr(101) …, as in VBA and VBScript.
+Chr(107) & Chr(101) …, as in VBA and VBScript. ChrW takes a UTF-16 code unit. Chr takes a byte of the ANSI code page: a character up to U+00FF is written by its number, as under Windows-1252, and a string with a character past that is skipped. ChrB writes the bytes as they are. For Chr and ChrW: Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1873,7 +1873,7 @@ Examples:
 
 `pschar(spaces?)` — PowerShell [char] concatenation
 
-[char]107+[char]101 …, as in PowerShell.
+[char]107+[char]101 …, as in PowerShell. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1949,7 +1949,7 @@ The hash of the input, as the 4 or 8 bytes of the value: what a program holds wh
 |---|---|---|---|
 | `alg` | enum | required | Hash algorithm One of: `ror13`, `rol7xor`, `djb2`, `djb2xor`, `sdbm`, `fnv1`, `fnv1a`, `fnv64`, `fnv64a`, `crc32`, `crc32c`, `joaat`, `adler32`, `murmur3`, `poly31`, `blockapi`. |
 | `case` | enum | `asis` | Case of the name when it is hashed. or20 sets bit 5 of every byte, as loaders do in place of lower-casing: it also changes _ and @ One of: `asis`, `lower`, `upper`, `or20`. |
-| `wide` | bool | `false` | Hash the name as UTF-16LE, byte by byte: library names in the loader's module list are wide |
+| `wide` | bool | `false` | Hash the name as UTF-16LE, byte by byte: library names in the loader's module list are wide. A name outside ASCII is read as UTF-8 and hashed by its UTF-16 code units |
 | `nul` | bool | `false` | Hash the terminating NUL too (two bytes of it with wide) |
 | `seed` | string |  | Value the hash starts from, in place of the algorithm's own, e.g. 0x1505 |
 | `xor` | string |  | Value XORed into the result |
@@ -2005,7 +2005,7 @@ References:
 
 `lenprefix(form?)` — length-prefixed string
 
-The string with its length in front, as a format stores it. pascal: one length byte. u16le, u16be, u32le, u32be: the byte count as a 2- or 4-byte integer. varint: the byte count in base 128 (Protocol Buffers, .NET BinaryWriter); for fewer than 128 bytes it is the pascal form. bstr: a COM BSTR, the byte count as 4 bytes, the string as UTF-16LE, and 00 00. dotnetus: a string of the #US heap of .NET metadata, the compressed length 2n+1, UTF-16LE, and the final flag byte. javautf8: a CONSTANT_Utf8 entry of a Java class file, 01, the length as 2 bytes big-endian, and the bytes. The integer forms count the bytes they are given: put utf16le first for a byte count of wide text.
+The string with its length in front, as a format stores it. pascal: one length byte. u16le, u16be, u32le, u32be: the byte count as a 2- or 4-byte integer. varint: the byte count in base 128 (Protocol Buffers, .NET BinaryWriter); for fewer than 128 bytes it is the pascal form. bstr: a COM BSTR, the byte count as 4 bytes, the string as UTF-16LE, and 00 00. dotnetus: a string of the #US heap of .NET metadata, the compressed length 2n+1, UTF-16LE, and the final flag byte. javautf8: a CONSTANT_Utf8 entry of a Java class file, 01, the length as 2 bytes big-endian, and the bytes. The integer forms count the bytes they are given: put utf16le first for a byte count of wide text. For bstr and dotnetus: Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `start` · Needs at least 1 bytes of input
 - Limit: Matches only when the input is the whole stored string: the length in front is the length of the input, so a longer string that contains it has another length and does not match. The pattern does not check what follows, so text that merely starts with the input matches when the right length byte happens to stand before it.
@@ -2052,7 +2052,7 @@ References:
 
 `wide` — wide modifier
 
-Match the UTF-16LE form: each byte followed by 00.
+Match the UTF-16LE form: each byte followed by 00. For text with characters outside ASCII, where YARA-X would put a zero after each byte of UTF-8, the pattern is written as the UTF-16LE text itself, with no wide modifier; with ascii that makes two patterns.
 
 - Kind: `modifier` · Align: `any`
 

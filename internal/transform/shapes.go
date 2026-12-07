@@ -3,7 +3,6 @@ package transform
 import (
 	"bytes"
 	"fmt"
-	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -43,19 +42,10 @@ func shapeNames() []string {
 // utf16le is text as UTF-16LE. Bytes that are not UTF-8 are widened one by one, as a
 // conversion from a single-byte code page does.
 func utf16le(b []byte) []byte {
-	var units []uint16
 	if utf8.Valid(b) {
-		units = utf16.Encode([]rune(string(b)))
-	} else {
-		for _, c := range b {
-			units = append(units, uint16(c))
-		}
+		return utf16Bytes(TextChars(b).Units(), false)
 	}
-	out := make([]byte, 0, 2*len(units))
-	for _, u := range units {
-		out = append(out, byte(u), byte(u>>8))
-	}
-	return out
+	return utf16Bytes(ByteChars(b).Units(), false)
 }
 
 // byteShapes lists the shapes of a text that do not depend on the size of the key.

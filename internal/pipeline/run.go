@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/stvemillertime/cerebro/internal/diag"
 	"github.com/stvemillertime/cerebro/internal/ir"
@@ -23,6 +24,7 @@ type item struct {
 	bytes    []byte
 	variants []string
 	limit    string
+	text     bool // the bytes are text in UTF-8: a step that works on characters reads them as such
 }
 
 func join(vs []string, v string) []string {
@@ -112,12 +114,39 @@ func (s *skips) add(err error) {
 	s.hard = s.hard || !errors.As(err, new(transform.SkipError))
 }
 
-// Run applies the pipeline to one input. A step that can't handle the input gives no
+// Run applies the pipeline to one input that is text: valid UTF-8 is read as its
+// characters by the steps that work on characters. See RunBytes.
+func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
+	return pl.run(input, utf8.Valid(input))
+}
+
+// RunBytes applies the pipeline to one input that is bytes and no text (--hex): every
+// step takes it byte by byte, whatever the bytes would read as.
+func (pl *Pipeline) RunBytes(input []byte) ([]Output, []diag.Diagnostic) {
+	return pl.run(input, false)
+}
+
+// asBytes is the remark for a step that works on characters and was given bytes outside
+// ASCII that are no text any more: it takes them one by one. said keeps it to one a run.
+func asBytes(st Step, said *bool) []diag.Diagnostic {
+	if *said {
+		return nil
+	}
+	*said = true
+	return []diag.Diagnostic{diag.New(diag.Info, "pipeline/bytes-as-characters",
+		"%s works on characters, and a step before it has changed the bytes of this text, which has characters outside ASCII: they are no longer UTF-8, so each byte is taken as one character", st.Text)}
+}
+
+// run applies the pipeline to one input. A step that can't handle the input gives no
 // outputs and one diagnostic. A step that can't handle some of the variants an earlier
 // step made leaves those out with one diagnostic, and the others go on: add(1-255) makes
 // one variant with a zero byte, and that is no reason to lose the other 254.
-func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
-	cur := []item{{bytes: input}}
+func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
+	cur := []item{{bytes: input, text: text}}
+	// A remark on bytes taken as characters is for text that stopped being text on the
+	// way. Bytes given as bytes, and text that never was UTF-8 (which the run reports
+	// once for the input), need none.
+	said := !text
 	var emitted []transform.Emitted
 	var emittedVariants [][]string
 	var notes []diag.Diagnostic
@@ -157,7 +186,13 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 					sk.add(tooShort(st))
 					continue
 				}
-				vs, err := st.T.Apply(c.bytes, st.Params)
+				apply := st.T.Apply
+				if c.text {
+					apply = st.T.ApplyText
+				} else if st.T.CharLevel(st.Params) && transform.NonASCII(c.bytes) {
+					notes = append(notes, asBytes(st, &said)...)
+				}
+				vs, err := apply(c.bytes, st.Params)
 				if err != nil {
 					sk.add(err)
 					continue
@@ -171,7 +206,7 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 					if v.Limit != "" {
 						limit = v.Limit
 					}
-					next = append(next, item{v.Bytes, join(c.variants, v.Name), limit})
+					next = append(next, item{v.Bytes, join(c.variants, v.Name), limit, c.text && st.T.KeepsText})
 				}
 			}
 			if settle(st, sk, len(cur), len(next)) {
@@ -227,7 +262,21 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 		return outs, notes
 	}
 	ds := notes
+	var wideStep Step
+	for _, st := range pl.Steps {
+		if st.T.ID == ir.Wide {
+			wideStep = st
+		}
+	}
 	for _, c := range cur {
+		if pl.has(ir.Wide) && transform.NonASCII(c.bytes) {
+			if c.text {
+				o, d := pl.wideText(c)
+				outs, ds = append(outs, o...), append(ds, d...)
+				continue
+			}
+			ds = append(ds, asBytes(wideStep, &said)...)
+		}
 		if pl.Family != "modifier" && string(c.bytes) == string(input) {
 			// e.g. rot5 of a string with no digits, or reverse of a palindrome: the pattern
 			// would be the string itself under the modifiers that follow, which those
@@ -264,5 +313,42 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 			outs = append(outs, Output{Pattern: q, Variant: strings.Join(v, "_"), Limit: c.limit, Diagnostics: checkValue(q)})
 		}
 	}
+	return outs, ds
+}
+
+// wideText gives the patterns for text outside ASCII under the wide modifier. YARA-X
+// widens a literal byte by byte, so "é" wide is c3 00 a9 00, which no program holds: the
+// pattern is the UTF-16LE text itself, with the modifiers that YARA-X applies after
+// widening. With ascii the text as it is makes a second pattern.
+func (pl *Pipeline) wideText(c item) ([]Output, []diag.Diagnostic) {
+	without := func(kinds ...string) []ir.Modifier {
+		var out []ir.Modifier
+		for _, m := range pl.Mods {
+			drop := false
+			for _, k := range kinds {
+				drop = drop || m.Kind == k
+			}
+			if !drop {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	var outs []Output
+	var ds []diag.Diagnostic
+	wide := ir.Pattern{Kind: ir.Text, Value: transform.UTF16LE(c.bytes), Mods: without(ir.Wide, ir.Ascii)}
+	variants := c.variants
+	if pl.has(ir.Ascii) {
+		// Without wide, ascii is what a pattern is anyway: left off, so that the pattern is
+		// the one the same pipeline without ascii | wide gives, and the two are merged.
+		ascii := ir.Pattern{Kind: ir.Text, Value: c.bytes, Mods: without(ir.Wide, ir.Ascii)}
+		outs = append(outs, Output{Pattern: ascii, Variant: strings.Join(c.variants, "_"), Limit: c.limit, Diagnostics: checkValue(ascii)})
+		variants = join(variants, "utf16")
+	}
+	if pl.has(ir.Fullword) {
+		ds = append(ds, diag.New(diag.Warning, "pipeline/wide-fullword",
+			"%s: the text has characters outside ASCII, so the pattern is its UTF-16LE bytes and not a literal with wide, and fullword then looks at single bytes: it checks the character after the text and not the one before it", pl.Text))
+	}
+	outs = append(outs, Output{Pattern: wide, Variant: strings.Join(variants, "_"), Limit: c.limit, Diagnostics: checkValue(wide)})
 	return outs, ds
 }

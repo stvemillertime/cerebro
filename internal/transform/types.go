@@ -127,6 +127,9 @@ type Transform struct {
 	NamedIdents     bool                 // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
 	Check           func(p Params) error // optional check across parameters, run when a pipeline is resolved
 	Apply           func(in []byte, p Params) ([]Variant, error)
+	Chars           func(c Chars, p Params) ([]Variant, error) // in place of Apply, for a step that works on characters; Apply then takes each byte as one
+	CharsIf         func(p Params) bool                        // the parameters under which Chars works on characters and not on the bytes; nil means all
+	KeepsText       bool                                       // changes ASCII characters only and one for one: text in UTF-8 is still text after it
 	Modifier        func(p Params) ir.Modifier
 	Emit            func(in []byte, p Params) ([]Emitted, error)
 	Examples        []Example
@@ -147,6 +150,13 @@ func register(ts ...*Transform) {
 		}
 		if t.Align == "" {
 			t.Align = AlignAny
+		}
+		if t.Chars != nil {
+			if t.Apply != nil {
+				panic("transform " + t.ID + " has both Apply and Chars")
+			}
+			chars := t.Chars
+			t.Apply = func(in []byte, p Params) ([]Variant, error) { return chars(ByteChars(in), p) }
 		}
 		registry[t.ID] = t
 		order = append(order, t.ID)

@@ -18,22 +18,13 @@ func varint(n int) []byte {
 
 // usFlag is the final byte of a string in the #US heap of .NET metadata: 1 when a
 // character has a non-zero high byte or is one of the listed low values (ECMA-335, II.24.2.4).
-// The input is one byte per character, so the high byte is always zero.
-func usFlag(in []byte) byte {
-	for _, b := range in {
-		if (b >= 0x01 && b <= 0x08) || (b >= 0x0e && b <= 0x1f) || b == 0x27 || b == 0x2d || b == 0x7f {
+func usFlag(units []uint16) byte {
+	for _, b := range units {
+		if b > 0xff || (b >= 0x01 && b <= 0x08) || (b >= 0x0e && b <= 0x1f) || b == 0x27 || b == 0x2d || b == 0x7f {
 			return 1
 		}
 	}
 	return 0
-}
-
-func widen(in []byte) []byte {
-	out := make([]byte, 0, 2*len(in)+3)
-	for _, b := range in {
-		out = append(out, b, 0)
-	}
-	return out
 }
 
 func init() {
@@ -47,13 +38,15 @@ func init() {
 			"varint: the byte count in base 128 (Protocol Buffers, .NET BinaryWriter); for fewer than 128 bytes it is the pascal form. " +
 			"bstr: a COM BSTR, the byte count as 4 bytes, the string as UTF-16LE, and 00 00. dotnetus: a string of the #US heap of .NET metadata, the compressed length 2n+1, UTF-16LE, and the final flag byte. " +
 			"javautf8: a CONSTANT_Utf8 entry of a Java class file, 01, the length as 2 bytes big-endian, and the bytes. " +
-			"The integer forms count the bytes they are given: put utf16le first for a byte count of wide text.",
+			"The integer forms count the bytes they are given: put utf16le first for a byte count of wide text. For bstr and dotnetus:" + charsNote,
 		Limits: "Matches only when the input is the whole stored string: the length in front is the length of the input, so a longer string that contains it has another length and does not match. The pattern does not check what follows, so text that merely starts with the input matches when the right length byte happens to stand before it.",
 		Params: []ParamSpec{enum("form", "How the length is written", "pascal", "pascal", "u16le", "u16be", "u32le", "u32be", "varint", "bstr", "dotnetus", "javautf8")},
 		Examples: []Example{{"lenprefix", "Hi!", "\x03Hi!"}, {"lenprefix(form=u16le)", "Hi!", "\x03\x00Hi!"}, {"lenprefix(form=u16be)", "Hi!", "\x00\x03Hi!"},
 			{"lenprefix(form=u32le)", "Hi!", "\x03\x00\x00\x00Hi!"}, {"lenprefix(form=u32be)", "Hi!", "\x00\x00\x00\x03Hi!"}, {"lenprefix(form=varint)", "Hi!", "\x03Hi!"},
 			{"lenprefix(form=bstr)", "Hi!", "\x06\x00\x00\x00H\x00i\x00!\x00\x00\x00"}, {"lenprefix(form=dotnetus)", "Hi!", "\x07H\x00i\x00!\x00\x00"}, {"lenprefix(form=javautf8)", "Hi!", "\x01\x00\x03Hi!"}},
-		Apply: func(in []byte, p Params) ([]Variant, error) {
+		CharsIf: func(p Params) bool { return p.Str("form") == "bstr" || p.Str("form") == "dotnetus" },
+		Chars: func(c Chars, p Params) ([]Variant, error) {
+			in := c.Bytes()
 			n := len(in)
 			le := func(v, size int) []byte {
 				b := make([]byte, size)
@@ -99,9 +92,11 @@ func init() {
 			case "varint":
 				return one(append(varint(n), in...))
 			case "bstr":
-				return one(append(append(le(2*n, 4), widen(in)...), 0, 0))
+				units := c.Units()
+				return one(append(append(le(2*len(units), 4), utf16Bytes(units, false)...), 0, 0))
 			default: // dotnetus
-				size := 2*n + 1
+				units := c.Units()
+				size := 2*len(units) + 1
 				var head []byte
 				switch { // the compressed unsigned integer of ECMA-335, II.23.2
 				case size < 0x80:
@@ -113,7 +108,7 @@ func init() {
 				default:
 					return nil, tooLong(form, 0x1fffffff/2)
 				}
-				return one(append(append(head, widen(in)...), usFlag(in)))
+				return one(append(append(head, utf16Bytes(units, false)...), usFlag(units)))
 			}
 		}})
 }

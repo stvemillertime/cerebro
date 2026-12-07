@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/stvemillertime/cerebro/internal/arch"
 	"github.com/stvemillertime/cerebro/internal/diag"
@@ -256,6 +257,7 @@ func Generate(o Options) *Result {
 	refsOf := map[string][]string{} // pipeline text → the sources its steps cite
 	var order []*ruleBuild
 	for _, in := range o.Inputs {
+		res.Diagnostics = append(res.Diagnostics, nonASCII(in)...)
 		for _, pl := range pls {
 			var base string
 			switch o.Grouping {
@@ -271,7 +273,11 @@ func Generate(o Options) *Result {
 			default:
 				base = prefix + "_" + pl.Family
 			}
-			outs, ds := pl.Run(in.Value)
+			run := pl.Run
+			if in.Hex {
+				run = pl.RunBytes
+			}
+			outs, ds := run(in.Value)
 			for _, d := range ds {
 				d.Input, d.Pipeline = in.Name, pl.Text
 				res.Diagnostics = append(res.Diagnostics, d)
@@ -717,4 +723,22 @@ func meta(o Options, patterns []*Pattern, refsOf map[string][]string, folded map
 		listed = fmt.Sprintf("%s; and %d more", strings.Join(pipes[:12], "; "), len(pipes)-12)
 	}
 	return append(m, [2]string{"cerebro_version", Version}, [2]string{"cerebro_pipeline", listed})
+}
+
+// nonASCII is the remark for a string with bytes outside ASCII: how the run reads it, and
+// what it does not cover. Bytes given with --hex are bytes and need none.
+func nonASCII(in Input) []diag.Diagnostic {
+	if in.Hex || !transform.NonASCII(in.Value) {
+		return nil
+	}
+	d := diag.New(diag.Info, "input/non-ascii",
+		"the string has characters outside ASCII and is read as UTF-8: mutations of bytes work on its UTF-8 bytes, and those of characters (wide, utf16le, uesc, vbachr and the like) on its characters. "+
+			"A program that holds it in a code page (é is the one byte e9 in Windows-1252) has other bytes: give those with --hex")
+	if !utf8.Valid(in.Value) {
+		d = diag.New(diag.Warning, "input/not-utf8",
+			"the string has bytes outside ASCII and is not valid UTF-8 (text saved in a code page reads like this): it is taken as bytes, and a mutation of characters (wide, utf16le, uesc, vbachr and the like) takes each byte as one character, as a conversion from Latin-1 does. "+
+				"For the characters it stands for, save the text as UTF-8")
+	}
+	d.Input = in.Name
+	return []diag.Diagnostic{d}
 }

@@ -62,7 +62,7 @@ func lettersOnly(name, s string) error {
 }
 
 func init() {
-	sub := func(t *Transform) *Transform { t.Family, t.Kind = "substitute", Bytes; return t }
+	sub := func(t *Transform) *Transform { t.Family, t.Kind, t.KeepsText = "substitute", Bytes, true; return t }
 	register(
 		sub(&Transform{ID: "rot5", Label: "ROT5", Desc: "Digits rotated 5 places; everything else unchanged, so a string with no digits comes out as it went in.",
 			Refs:     []string{"https://en.wikipedia.org/wiki/ROT13#Variants"},
