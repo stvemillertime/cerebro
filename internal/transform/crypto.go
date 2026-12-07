@@ -25,7 +25,7 @@ import (
 // pattern can match; none of them finds a string at an arbitrary place under an
 // arbitrary key.
 
-const keysNote = " Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own."
+const keysNote = " Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey."
 
 // raw turns hex digits into the bytes they stand for, for the examples.
 func raw(s string) string {
@@ -71,7 +71,8 @@ func (c streamCipher) limits() string {
 var offsetParam = ParamSpec{Name: "offset", Type: "range", Desc: "Position of the string in the encrypted data, or a range of positions (one pattern each)", Default: 0, Bounded: true, Min: 0, Max: 65535}
 
 func (c streamCipher) transform() *Transform {
-	return &Transform{ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: c.limits(), Align: AlignStart, CaseSensitive: true, NamedIdents: true,
+	c.ks.nonce = c.nonce
+	return &Transform{ValueRefs: kdfRefs(), ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: c.limits(), Align: AlignStart, CaseSensitive: true, NamedIdents: true,
 		Refs: c.refs, Examples: c.examples, MinLen: 4, // fewer bytes of ciphertext than that match everywhere
 		Params: append(append(append([]ParamSpec(nil), keyParams...), offsetParam), c.extra...),
 		Check:  func(p Params) error { _, err := resolveKeys(p, c.id, c.ks); return err },
@@ -209,10 +210,14 @@ func padForms(body []byte, bs int, pad string) []padForm {
 	return nil
 }
 
-func encryptBlocks(blk cipher.Block, mode string, plain []byte) []byte {
+// encryptBlocks encrypts whole blocks; in CBC a nil IV is the all-zero one.
+func encryptBlocks(blk cipher.Block, mode string, plain, iv []byte) []byte {
 	out := make([]byte, len(plain))
 	if mode == "cbc" {
-		cipher.NewCBCEncrypter(blk, make([]byte, blk.BlockSize())).CryptBlocks(out, plain)
+		if iv == nil {
+			iv = make([]byte, blk.BlockSize())
+		}
+		cipher.NewCBCEncrypter(blk, iv).CryptBlocks(out, plain)
 		return out
 	}
 	for i := 0; i < len(plain); i += blk.BlockSize() {
@@ -228,6 +233,9 @@ func (c blockCipher) sizes(p Params) keySizes {
 		fmt.Sscan(b, &n)
 		ks.fixed = []int{n / 8}
 	}
+	if p.Str("mode") == "cbc" {
+		ks.iv = c.bs
+	}
 	return ks
 }
 
@@ -239,13 +247,13 @@ func (c blockCipher) transform() *Transform {
 			"auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form", "auto", "auto", "none", "pkcs7", "zero", "nul", "all"),
 		ParamSpec{Name: "offset", Type: "range", Desc: fmt.Sprintf("Position of the string within a block, 0-%d, or a range (one pattern each). ECB only", c.bs-1), Default: 0, Bounded: true, Min: 0, Max: c.bs - 1})
 	params = append(params, c.extra...)
-	return &Transform{ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: blockLimits(c.bs), Align: AlignBlock, CaseSensitive: true, NamedIdents: true,
+	return &Transform{ValueRefs: kdfRefs(), ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: blockLimits(c.bs), Align: AlignBlock, CaseSensitive: true, NamedIdents: true,
 		Refs: c.refs, Examples: c.examples, MinLen: 1, Params: params,
 		Check: func(p Params) error {
 			if _, single := p["offset"].(int); p.Str("mode") == "cbc" && (!single || p.Int("offset") != 0) {
 				return fmt.Errorf("offset needs mode=ecb: in CBC every block depends on all the plaintext before it, so only a string at the start can be matched")
 			}
-			if _, given := p["key"]; given && p.Str("bits") != "" && p.Str("bits") != "all" {
+			if _, given := p["key"]; given && p.Str("bits") != "" && p.Str("bits") != "all" && (p.Str("kdf") == "" || p.Str("kdf") == "none") {
 				return fmt.Errorf("bits chooses the size of the keys of a key set; a key given with key= has the size of its own length")
 			}
 			_, err := resolveKeys(p, c.id, c.sizes(p))
@@ -272,11 +280,14 @@ func (c blockCipher) transform() *Transform {
 					switch {
 					case p.Str("mode") == "cbc":
 						where = "only at the very start of the plaintext, with a zero IV"
+						if k.IV != nil {
+							where = "only at the very start of the plaintext, with the IV OpenSSL derives with the key"
+						}
 					case o.V != 0:
 						where = fmt.Sprintf("only at position %d of a %d-byte block; its first %d bytes are not matched", o.V, c.bs, skip)
 					}
 					for _, f := range padForms(in[skip:], c.bs, p.Str("pad")) {
-						ct := encryptBlocks(blk, p.Str("mode"), f.plain)
+						ct := encryptBlocks(blk, p.Str("mode"), f.plain, k.IV)
 						if !seen[string(ct)] {
 							seen[string(ct)] = true
 							out = append(out, Variant{Bytes: ct, Name: tags(k.Tag, offsetTag(o), f.name), Limit: where + f.limit})
@@ -452,7 +463,7 @@ func init() {
 			new:  teaLike(func(key []byte) (cipher.Block, error) { return xtea.NewCipher(key) }),
 		}.transform(),
 
-		&Transform{ID: "xxtea", Family: "crypto", Kind: Bytes, Label: "XXTEA over the whole string", Align: AlignStart, CaseSensitive: true, NamedIdents: true, MinLen: 1, Refs: []string{refXXTEA},
+		&Transform{ValueRefs: kdfRefs(), ID: "xxtea", Family: "crypto", Kind: Bytes, Label: "XXTEA over the whole string", Align: AlignStart, CaseSensitive: true, NamedIdents: true, MinLen: 1, Refs: []string{refXXTEA},
 			Examples: []Example{{"xxtea", "kernel32.dll", raw("87ff7c2bb7c78eee337a9636")}, {"xxtea(length=true)", "kernel32.dll", raw("ee8f90f08fb7b72725f1e28bdeddc67d")}},
 			Desc: "The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats the whole message as one block, so the string must be the entire plaintext: " +
 				"it is padded with zero bytes to a multiple of 4, and with length=true its length is appended as one more word, which is what the widespread xxtea libraries do." + keysNote,

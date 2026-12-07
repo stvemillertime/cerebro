@@ -16,8 +16,18 @@ func TestCryptoListDescribe(t *testing.T) {
 	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY SETS") || !strings.Contains(out, "yellowsub   YELLOW SUBMARINE") || !strings.Contains(out, "seq0: 00 01 02") || !strings.Contains(out, "crypto") {
 		t.Errorf("list does not show the key sets, the common keys and the crypto set")
 	}
-	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"keySets"`) || !strings.Contains(out, `"commonKeys"`) {
-		t.Errorf("list --json has no keySets / commonKeys")
+	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY DERIVATIONS") || !strings.Contains(out, "  capi       Windows CryptDeriveKey") || !strings.Contains(out, "(password, p123456, ") || !strings.Contains(out, "\n  kdf ") {
+		t.Errorf("list does not show the key derivations, their passwords and the kdf set")
+	}
+	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"keySets"`) || !strings.Contains(out, `"commonKeys"`) || !strings.Contains(out, `"keyDerivations"`) {
+		t.Errorf("list --json has no keySets / commonKeys / keyDerivations")
+	}
+	// A rule from a derived key cites the derivation, and one input of the set kdf stays inside the default budget.
+	if _, out, _ := run("", "gen", "-s", "kernel32.dll", "-t", "aes(keys=common,kdf=capi)", "--validate", "none", "-q"); !strings.Contains(out, "nf-wincrypt-cryptderivekey") || !strings.Contains(out, "_password_capisha1_256_") {
+		t.Errorf("aes(keys=common,kdf=capi): no reference to CryptDeriveKey or no derived key in the identifiers:\n%.2000s", out)
+	}
+	if code, out, _ := run("", "estimate", "-s", "CreateRemoteThreadExCreateRemoteThreadEx", "--set", "kdf", "--format", "json"); code != 0 || !strings.Contains(out, `"withinBudget": true`) {
+		t.Errorf("set kdf over one input is over the default budget:\n%s", out)
 	}
 	for id, want := range map[string]string{"aes": "starts on a 16-byte block boundary", "des": "starts on a 8-byte block boundary", "rc4": "position of the keystream",
 		"chacha20": "position of the keystream", "xxtea": "entire plaintext"} {
@@ -148,7 +158,39 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 	if hit := scan("-t", "aes(offset=0-15,pad=all)"); !hit["aes128-ecb-null-offset5"] || !hit["aes128-ecb-null-boundary"] || hit["no-aes-otherkey"] {
 		t.Errorf("aes(offset=0-15): %v", hit)
 	}
+	// Keys derived from a password, as `openssl enc -nosalt -k` derives them: the set kdf finds
+	// the common passwords, in CBC under the IV of the same derivation, and nothing salted.
+	os.RemoveAll(files)
+	os.Mkdir(files, 0o755)
+	enc("aes256-cbc-evpmd5-start", config, "-aes-256-cbc", "-nosalt", "-md", "md5", "-k", "password")
+	enc("aes256-cbc-evpsha256-start", config, "-aes-256-cbc", "-nosalt", "-md", "sha256", "-k", "123456")
+	enc("aes128-ecb-evpsha256-boundary", inside, "-aes-128-ecb", "-nosalt", "-md", "sha256", "-k", "admin")
+	enc("aes192-ecb-evpmd5-empty", inside, "-aes-192-ecb", "-nosalt", "-md", "md5", "-k", "")
+	enc("des3-cbc-evpmd5-start", config, "-des-ede3-cbc", "-nosalt", "-md", "md5", "-k", "letmein")
+	enc("rc4-evpsha256-start", config, append([]string{"-rc4", "-nosalt", "-md", "sha256", "-k", "qwerty"}, legacy...)...)
+	enc("aes128-ecb-md5-boundary", inside, "-aes-128-ecb", "-K", "5f4dcc3b5aa765d61d8327deb882cf99") // MD5("password"), as `openssl dgst -md5` gives it
+	enc("no-aes-otherpassword", inside, "-aes-128-ecb", "-nosalt", "-md", "sha256", "-k", "correct horse battery staple")
+	enc("no-aes-salted", config, "-aes-256-cbc", "-S", "0102030405060708", "-md", "md5", "-k", "password")
+	enc("no-aes-pbkdf2", config, "-aes-256-cbc", "-nosalt", "-pbkdf2", "-k", "password")
+	enc("no-aes-cbc-inside", inside, "-aes-256-cbc", "-nosalt", "-md", "md5", "-k", "password")
+	hit = scan("--set", "kdf")
+	entries, _ = os.ReadDir(files)
+	for _, e := range entries {
+		if want := !strings.HasPrefix(e.Name(), "no-"); hit[e.Name()] != want {
+			t.Errorf("set kdf: %s matched=%v, want %v", e.Name(), hit[e.Name()], want)
+		}
+	}
+	// The caller's own password, through every derivation; the set crypto has no derived key.
+	if hit := scan("-t", "aes(key=correct horse battery staple,kdf=all)"); !hit["no-aes-otherpassword"] || len(hit) != 1 {
+		t.Errorf("aes(key=…,kdf=all): %v", hit)
+	}
+	if hit := scan("--set", "crypto"); len(hit) != 0 {
+		t.Errorf("set crypto on files under derived keys: %v", hit)
+	}
 	// A key the sets do not have, given by the caller.
+	os.RemoveAll(files)
+	os.Mkdir(files, 0o755)
+	enc("no-aes-otherkey", inside, "-aes-128-ecb", "-K", "a1b2c3d4e5f60718293a4b5c6d7e8f90")
 	if hit := scan("-t", "aes(key=hex:a1b2c3d4e5f60718293a4b5c6d7e8f90)"); !hit["no-aes-otherkey"] || len(hit) != 1 {
 		t.Errorf("aes(key=…): %v", hit)
 	}

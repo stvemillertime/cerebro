@@ -175,5 +175,5 @@ func xorkeyKeys(p Params) ([]Key, error) {
 	if strings.Count(string(key), string(key[:1])) == len(key) {
 		return nil, fmt.Errorf("a key of the single byte 0x%02x is plain single-byte XOR, which YARA-X does itself in one pattern: use the modifier xor(0x%02x)", key[0], key[0])
 	}
-	return []Key{{"", key}}, nil
+	return []Key{{Tag: "", Bytes: key}}, nil
 }

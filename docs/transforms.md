@@ -24,11 +24,12 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `compress` | 1 | Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input. |
 | `layout` | 9 | Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes. |
 | `crypto` | 26 | Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords, filler constants and published example keys; block ciphers in ECB and in CBC with a zero IV; and repeating XOR under the common keys and the counting sequences, at every position of the key. Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. About 650 to 850 patterns per input, so three short inputs fit the default --max-patterns and longer ones need it raised. Your own keys go in --keys-file or -t 'aes(key=…)'. |
+| `kdf` | 9 | Simple encryption under a key derived from a password, as code that hashes a password before it encrypts does: the empty password and the common ones, through MD5, SHA-1 and SHA-256, Windows CryptDeriveKey and OpenSSL EVP_BytesToKey without salt (`openssl enc -nosalt -k`), for RC4, AES, DES and Triple DES in ECB and CBC, and through SHA-256 for ChaCha20 and Salsa20. Narrow in the ways of the set crypto: exactly these passwords and derivations, at the start of the encrypted data or on a block boundary. A derivation with a salt (PBKDF2, salted openssl enc) gives no fixed pattern and is not covered. About 700 to 1,000 patterns per input, so two inputs fit the default --max-patterns. Your own passwords go in --keys-file or -t 'aes(key=…,kdf=all)'. |
 | `hash` | 55 | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) \| imm_x86' asks for the instruction itself. Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB. |
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 302 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
 | `tight` | 102 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 662 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 25,800 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `all` | 671 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 26,600 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -897,9 +898,9 @@ References:
 
 ### rc4
 
-`rc4(key?,keys?,offset?,drop?)` — RC4
+`rc4(key?,keys?,kdf?,offset?,drop?)` — RC4
 
-The string encrypted with RC4. RC4 has no nonce: the same key always gives the same keystream, so a string that is the first thing encrypted under a default key always comes out as the same bytes. drop=n is RC4-drop[n], which throws away the first n keystream bytes (768, 3072 and 4096 are usual). Generated keys are 16 bytes long; an all-zero or all-0xff key gives the same output at any length. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with RC4. RC4 has no nonce: the same key always gives the same keystream, so a string that is the first thing encrypted under a default key always comes out as the same bytes. drop=n is RC4-drop[n], which throws away the first n keystream bytes (768, 3072 and 4096 are usual). Generated keys are 16 bytes long; an all-zero or all-0xff key gives the same output at any length. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `start` · Needs at least 4 bytes of input
 - Limit: Matches only when the string starts at the given position of the keystream: by default position 0, the first bytes encrypted under that key. Anything encrypted before the string moves it to another position, where this pattern will not match; offset=a-b writes one pattern for each position in a range. A different key gives unrelated bytes.
@@ -908,6 +909,7 @@ The string encrypted with RC4. RC4 has no nonce: the same key always gives the s
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `offset` | range | `0` | Position of the string in the encrypted data, or a range of positions (one pattern each) |
 | `drop` | int | `0` | Keystream bytes thrown away before encrypting (RC4-drop[n]) |
 
@@ -919,12 +921,17 @@ Examples:
 References:
 
 - <https://www.rfc-editor.org/rfc/rfc6229>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### chacha20
 
-`chacha20(key?,keys?,offset?,counter?)` — ChaCha20, all-zero nonce
+`chacha20(key?,keys?,kdf?,offset?,counter?)` — ChaCha20, all-zero nonce
 
-The string encrypted with ChaCha20 (20 rounds, 256-bit key) under an all-zero nonce, from block counter 0. With a zero nonce and counter the original 64-bit-nonce form and the RFC 8439 96-bit-nonce form are the same. counter=1 starts one 64-byte block in, which is where ChaCha20-Poly1305 begins encrypting. Only 256-bit keys: the 128-bit form sets the cipher up differently, so a shorter key is refused, not padded, and the text keys of the common set are left out. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with ChaCha20 (20 rounds, 256-bit key) under an all-zero nonce, from block counter 0. With a zero nonce and counter the original 64-bit-nonce form and the RFC 8439 96-bit-nonce form are the same. counter=1 starts one 64-byte block in, which is where ChaCha20-Poly1305 begins encrypting. Only 256-bit keys: the 128-bit form sets the cipher up differently, so a shorter key is refused, not padded, and the text keys of the common set are left out. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `start` · Needs at least 4 bytes of input
 - Limit: Matches only when the string starts at the given position of the keystream: by default position 0, the first bytes encrypted under that key. Anything encrypted before the string moves it to another position, where this pattern will not match; offset=a-b writes one pattern for each position in a range. A different key or a non-zero nonce gives unrelated bytes.
@@ -933,6 +940,7 @@ The string encrypted with ChaCha20 (20 rounds, 256-bit key) under an all-zero no
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `offset` | range | `0` | Position of the string in the encrypted data, or a range of positions (one pattern each) |
 | `counter` | int | `0` | Starting block counter; each block is 64 bytes of keystream |
 
@@ -943,12 +951,17 @@ Examples:
 References:
 
 - <https://www.rfc-editor.org/rfc/rfc8439>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### salsa20
 
-`salsa20(key?,keys?,offset?,counter?)` — Salsa20, all-zero nonce
+`salsa20(key?,keys?,kdf?,offset?,counter?)` — Salsa20, all-zero nonce
 
-The string encrypted with Salsa20/20 (256-bit key) under an all-zero 64-bit nonce, from block counter 0. Only 256-bit keys: the 128-bit form sets the cipher up differently, so a shorter key is refused, not padded, and the text keys of the common set are left out. XSalsa20 is not covered. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with Salsa20/20 (256-bit key) under an all-zero 64-bit nonce, from block counter 0. Only 256-bit keys: the 128-bit form sets the cipher up differently, so a shorter key is refused, not padded, and the text keys of the common set are left out. XSalsa20 is not covered. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `start` · Needs at least 4 bytes of input
 - Limit: Matches only when the string starts at the given position of the keystream: by default position 0, the first bytes encrypted under that key. Anything encrypted before the string moves it to another position, where this pattern will not match; offset=a-b writes one pattern for each position in a range. A different key or a non-zero nonce gives unrelated bytes.
@@ -957,6 +970,7 @@ The string encrypted with Salsa20/20 (256-bit key) under an all-zero 64-bit nonc
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `offset` | range | `0` | Position of the string in the encrypted data, or a range of positions (one pattern each) |
 | `counter` | int | `0` | Starting block counter; each block is 64 bytes of keystream |
 
@@ -968,12 +982,17 @@ References:
 
 - <https://cr.yp.to/snuffle/spec.pdf>
 - <https://www.ecrypt.eu.org/stream/salsa20pf.html>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### aes
 
-`aes(key?,keys?,mode?,pad?,offset?,bits?)` — AES, ECB or CBC with a zero IV
+`aes(key?,keys?,kdf?,mode?,pad?,offset?,bits?)` — AES, ECB or CBC with a zero IV
 
-The string encrypted with AES-128, AES-192 and AES-256. The generated key sets (null, ff, seq, ascii) are tried at all three key sizes unless bits= names one. A key given with key=, in a keys file or in the common set has the size of its own length, padded with zero bytes to 16, 24 or 32. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with AES-128, AES-192 and AES-256. The generated key sets (null, ff, seq, ascii) are tried at all three key sizes unless bits= names one. A key given with key=, in a keys file or in the common set has the size of its own length, padded with zero bytes to 16, 24 or 32. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `block` · Needs at least 1 bytes of input
 - Limit: ECB: matches only when the string starts on a 16-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-15 there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form. CBC: matches only when the string is the very start of the plaintext and the IV is all zero. A string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.
@@ -982,6 +1001,7 @@ The string encrypted with AES-128, AES-192 and AES-256. The generated key sets (
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-15, or a range (one pattern each). ECB only |
@@ -996,12 +1016,17 @@ References:
 
 - <https://csrc.nist.gov/pubs/fips/197/final>
 - <https://csrc.nist.gov/pubs/sp/800/38/a/final>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### des
 
-`des(key?,keys?,mode?,pad?,offset?)` — DES, ECB or CBC with a zero IV
+`des(key?,keys?,kdf?,mode?,pad?,offset?)` — DES, ECB or CBC with a zero IV
 
-The string encrypted with single DES. DES ignores the lowest bit of every key byte, so the all-zero key is also 01 01 01 … and all-0xff is also fe fe fe …. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with single DES. DES ignores the lowest bit of every key byte, so the all-zero key is also 01 01 01 … and all-0xff is also fe fe fe …. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `block` · Needs at least 1 bytes of input
 - Limit: ECB: matches only when the string starts on a 8-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-7 there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form. CBC: matches only when the string is the very start of the plaintext and the IV is all zero. A string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.
@@ -1010,6 +1035,7 @@ The string encrypted with single DES. DES ignores the lowest bit of every key by
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1021,12 +1047,17 @@ Examples:
 References:
 
 - <https://csrc.nist.gov/files/pubs/fips/46-3/final/docs/fips46-3.pdf>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### des3
 
-`des3(key?,keys?,mode?,pad?,offset?)` — Triple DES, ECB or CBC with a zero IV
+`des3(key?,keys?,kdf?,mode?,pad?,offset?)` — Triple DES, ECB or CBC with a zero IV
 
-The string encrypted with Triple DES (encrypt, decrypt, encrypt): a 24-byte key, or a 16-byte key used as K1 K2 K1. When the three parts are equal, as in an all-zero key, Triple DES is single DES and the pattern is the same as the des one. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with Triple DES (encrypt, decrypt, encrypt): a 24-byte key, or a 16-byte key used as K1 K2 K1. When the three parts are equal, as in an all-zero key, Triple DES is single DES and the pattern is the same as the des one. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `block` · Needs at least 1 bytes of input
 - Limit: ECB: matches only when the string starts on a 8-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-7 there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form. CBC: matches only when the string is the very start of the plaintext and the IV is all zero. A string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.
@@ -1035,6 +1066,7 @@ The string encrypted with Triple DES (encrypt, decrypt, encrypt): a 24-byte key,
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1046,12 +1078,17 @@ Examples:
 References:
 
 - <https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-67r2.pdf>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### blowfish
 
-`blowfish(key?,keys?,mode?,pad?,offset?)` — Blowfish, ECB or CBC with a zero IV
+`blowfish(key?,keys?,kdf?,mode?,pad?,offset?)` — Blowfish, ECB or CBC with a zero IV
 
-The string encrypted with Blowfish (16 rounds; each block read as two big-endian 32-bit words, as OpenSSL and most libraries do; code that loads the words little-endian is not covered). Keys can be 1 to 56 bytes; generated keys are 16 bytes long, and an all-zero or all-0xff key gives the same output at any length. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with Blowfish (16 rounds; each block read as two big-endian 32-bit words, as OpenSSL and most libraries do; code that loads the words little-endian is not covered). Keys can be 1 to 56 bytes; generated keys are 16 bytes long, and an all-zero or all-0xff key gives the same output at any length. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `block` · Needs at least 1 bytes of input
 - Limit: ECB: matches only when the string starts on a 8-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-7 there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form. CBC: matches only when the string is the very start of the plaintext and the IV is all zero. A string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.
@@ -1060,6 +1097,7 @@ The string encrypted with Blowfish (16 rounds; each block read as two big-endian
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1072,12 +1110,17 @@ References:
 
 - <https://www.schneier.com/academic/blowfish/>
 - <https://www.schneier.com/wp-content/uploads/2015/12/vectors-2.txt>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### tea
 
-`tea(key?,keys?,mode?,pad?,offset?,endian?)` — TEA, ECB or CBC with a zero IV
+`tea(key?,keys?,kdf?,mode?,pad?,offset?,endian?)` — TEA, ECB or CBC with a zero IV
 
-The string encrypted with the Tiny Encryption Algorithm (32 cycles, 128-bit key). Modified round counts or constants, which are common in malware, give unrelated bytes. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with the Tiny Encryption Algorithm (32 cycles, 128-bit key). Modified round counts or constants, which are common in malware, give unrelated bytes. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `block` · Needs at least 1 bytes of input
 - Limit: ECB: matches only when the string starts on a 8-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-7 there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form. CBC: matches only when the string is the very start of the plaintext and the IV is all zero. A string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.
@@ -1086,6 +1129,7 @@ The string encrypted with the Tiny Encryption Algorithm (32 cycles, 128-bit key)
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1100,12 +1144,17 @@ References:
 
 - <https://www.cix.co.uk/~klockstone/tea.pdf>
 - <http://www.cix.co.uk/~klockstone/teavect.htm>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### xtea
 
-`xtea(key?,keys?,mode?,pad?,offset?,endian?)` — XTEA, ECB or CBC with a zero IV
+`xtea(key?,keys?,kdf?,mode?,pad?,offset?,endian?)` — XTEA, ECB or CBC with a zero IV
 
-The string encrypted with XTEA (32 cycles, 128-bit key). Modified round counts or constants give unrelated bytes. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with XTEA (32 cycles, 128-bit key). Modified round counts or constants give unrelated bytes. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `block` · Needs at least 1 bytes of input
 - Limit: ECB: matches only when the string starts on a 8-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-7 there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form. CBC: matches only when the string is the very start of the plaintext and the IV is all zero. A string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.
@@ -1114,6 +1163,7 @@ The string encrypted with XTEA (32 cycles, 128-bit key). Modified round counts o
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1126,12 +1176,17 @@ Examples:
 References:
 
 - <https://www.cix.co.uk/~klockstone/xtea.pdf>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ### xxtea
 
-`xxtea(key?,keys?,endian?,length?)` — XXTEA over the whole string
+`xxtea(key?,keys?,kdf?,endian?,length?)` — XXTEA over the whole string
 
-The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats the whole message as one block, so the string must be the entire plaintext: it is padded with zero bytes to a multiple of 4, and with length=true its length is appended as one more word, which is what the widespread xxtea libraries do. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own.
+The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats the whole message as one block, so the string must be the entire plaintext: it is padded with zero bytes to a multiple of 4, and with length=true its length is appended as one more word, which is what the widespread xxtea libraries do. Without a key it tries the all-zero key; keys= picks a set of default keys (see `cerebro list`), key= gives one, and --keys-file adds your own. kdf= derives the key from a password instead: the digest of the password, CryptDeriveKey or OpenSSL's EVP_BytesToKey.
 
 - Kind: `bytes` · Align: `start` · Needs at least 1 bytes of input
 - Limit: Matches only when the string is the entire plaintext: every output byte depends on every input byte, so a string inside a longer message cannot be matched at all. A different key gives unrelated bytes.
@@ -1140,6 +1195,7 @@ The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
 | `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
+| `kdf` | enum | `none` | Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1) One of: `none`, `md5`, `sha1`, `sha256`, `capi`, `evp`, `all`. |
 | `endian` | enum | `little` | Byte order of the 32-bit words of key and data. little: the reference C code on x86, x64 and ARM. big: network order, and big-endian processors One of: `little`, `big`. |
 | `length` | bool | `false` | Append the length of the string as a final 32-bit word before encrypting |
 
@@ -1151,6 +1207,11 @@ Examples:
 References:
 
 - <https://www.cix.co.uk/~klockstone/xxtea.pdf>
+- <https://www.rfc-editor.org/rfc/rfc1321>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+- <https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptderivekey>
+- <https://docs.openssl.org/master/man3/EVP_BytesToKey/>
 
 ## Family: decoded
 

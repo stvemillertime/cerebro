@@ -941,7 +941,7 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
+		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "keyDerivations": transform.KDFs, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
 		return ExitOK
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
@@ -988,6 +988,17 @@ func (e env) list(args []string) int {
 		fmt.Fprintf(e.stdout, "    %-11s %-34s %s\n", k.Tag, k.Key, k.Source)
 	}
 	fmt.Fprintf(e.stdout, "  xorkey takes the sets with keys of more than one byte value (%s): seq and ascii at 4, 8 and 16 bytes, the common keys at their own length.\n", strings.Join(transform.XorKeySets, ", "))
+	var passwords []string
+	for _, k := range transform.CommonKeys {
+		if k.Password {
+			passwords = append(passwords, k.Tag)
+		}
+	}
+	fmt.Fprintf(e.stdout, "\nKEY DERIVATIONS (for the cipher mutations: aes(keys=common,kdf=md5), rc4(key=hunter2,kdf=all); the key is derived from a password, and the key sets themselves are not tried)\n")
+	fmt.Fprintf(e.stdout, "  The passwords: the empty one (tag empty), the keys of --keys-file, and with keys=common or all the passwords of the common set (%s).\n", strings.Join(passwords, ", "))
+	for _, k := range transform.KDFs {
+		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
+	}
 	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")
 	for _, n := range listNames() {

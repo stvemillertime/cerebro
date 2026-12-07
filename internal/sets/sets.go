@@ -179,6 +179,16 @@ func crypto() []string {
 	return append(out, "xorkey(keys=common)", "xorkey(keys=seq)")
 }
 
+// kdf is the ciphers of CryptoAPI and of `openssl enc` under keys derived from the common
+// passwords and the empty one, and the 256-bit stream ciphers under the SHA-256 of them.
+func kdf() []string {
+	out := []string{"rc4(keys=common,kdf=all)"}
+	for _, c := range []string{"aes", "des", "des3"} {
+		out = append(out, c+"(keys=common,kdf=all)", c+"(keys=common,kdf=all,mode=cbc)")
+	}
+	return append(out, "chacha20(keys=common,kdf=sha256)", "salsa20(keys=common,kdf=sha256)")
+}
+
 func ciphers() []string {
 	out := cat(substitute, []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "railfence(2-5)"})
 	for _, a := range []int{3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25} { // a=1 is caesar, above
@@ -318,6 +328,9 @@ var all = []Set{
 		"Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). " +
 		"A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. " +
 		"About 650 to 850 patterns per input, so three short inputs fit the default --max-patterns and longer ones need it raised. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
+	{"kdf", "Simple encryption under a key derived from a password, as code that hashes a password before it encrypts does: the empty password and the common ones, through MD5, SHA-1 and SHA-256, Windows CryptDeriveKey and OpenSSL EVP_BytesToKey without salt (`openssl enc -nosalt -k`), " +
+		"for RC4, AES, DES and Triple DES in ECB and CBC, and through SHA-256 for ChaCha20 and Salsa20. Narrow in the ways of the set crypto: exactly these passwords and derivations, at the start of the encrypted data or on a block boundary. " +
+		"A derivation with a salt (PBKDF2, salted openssl enc) gives no fixed pattern and is not covered. About 700 to 1,000 patterns per input, so two inputs fit the default --max-patterns. Your own passwords go in --keys-file or -t 'aes(key=…,kdf=all)'.", kdf()},
 	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +
 		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
 		"Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB.", apiHashes()},
@@ -339,7 +352,7 @@ func init() {
 		}
 	}
 	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in hash set and tight strings included. " +
-		"About 25,800 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
+		"About 26,600 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 

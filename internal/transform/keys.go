@@ -17,6 +17,7 @@ import (
 type Key struct {
 	Tag   string
 	Bytes []byte
+	IV    []byte // the IV a derivation gives with the key, for CBC; nil for the all-zero one
 }
 
 // KeySet describes one named set of keys.
@@ -31,7 +32,7 @@ var KeySets = []KeySet{
 	{"ff", "Every key byte 0xff."},
 	{"seq", "Counting sequences. seq0: 00 01 02 …; seq1: 01 02 03 …; nib: 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10; rep: 00 11 22 … ff."},
 	{"ascii", "Typed-in text keys, each repeated or cut to the key size. hexlc: 0123456789abcdef; hexuc: 0123456789ABCDEF; dig1: 1234567890…; dig0: 0123456789…; alpha: abcdefgh…"},
-	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size."},
+	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size. With kdf= the passwords and placeholder words of this set are the ones a key is derived from."},
 	{"default", "null, ff, seq and ascii together."},
 	{"all", "default and common together."},
 	{"file", "Only the keys read from --keys-file."},
@@ -57,23 +58,23 @@ func count(n int, f func(i int) byte) []byte {
 func generated(set string, n int) []Key {
 	switch set {
 	case "null":
-		return []Key{{"null", make([]byte, n)}}
+		return []Key{{Tag: "null", Bytes: make([]byte, n)}}
 	case "ff":
-		return []Key{{"ff", bytes.Repeat([]byte{0xff}, n)}}
+		return []Key{{Tag: "ff", Bytes: bytes.Repeat([]byte{0xff}, n)}}
 	case "seq":
 		return []Key{
-			{"seq0", count(n, func(i int) byte { return byte(i) })},
-			{"seq1", count(n, func(i int) byte { return byte(i + 1) })},
-			{"nib", cycle("\x01\x23\x45\x67\x89\xab\xcd\xef\xfe\xdc\xba\x98\x76\x54\x32\x10", n)},
-			{"rep", count(n, func(i int) byte { return byte(i%16) * 0x11 })},
+			{Tag: "seq0", Bytes: count(n, func(i int) byte { return byte(i) })},
+			{Tag: "seq1", Bytes: count(n, func(i int) byte { return byte(i + 1) })},
+			{Tag: "nib", Bytes: cycle("\x01\x23\x45\x67\x89\xab\xcd\xef\xfe\xdc\xba\x98\x76\x54\x32\x10", n)},
+			{Tag: "rep", Bytes: count(n, func(i int) byte { return byte(i%16) * 0x11 })},
 		}
 	case "ascii":
 		return []Key{
-			{"hexlc", cycle("0123456789abcdef", n)},
-			{"hexuc", cycle("0123456789ABCDEF", n)},
-			{"dig1", cycle("1234567890", n)},
-			{"dig0", cycle("0123456789", n)},
-			{"alpha", cycle("abcdefghijklmnopqrstuvwxyz", n)},
+			{Tag: "hexlc", Bytes: cycle("0123456789abcdef", n)},
+			{Tag: "hexuc", Bytes: cycle("0123456789ABCDEF", n)},
+			{Tag: "dig1", Bytes: cycle("1234567890", n)},
+			{Tag: "dig0", Bytes: cycle("0123456789", n)},
+			{Tag: "alpha", Bytes: cycle("abcdefghijklmnopqrstuvwxyz", n)},
 		}
 	}
 	return nil
@@ -85,6 +86,9 @@ type CommonKey struct {
 	Key    string `json:"key"`            // text, or hex digits after hex:
 	Source string `json:"source"`         // where the key is published
 	Only   string `json:"only,omitempty"` // the steps the key is for, separated by commas; every step when empty
+	// Password marks a word somebody types as a password: with kdf= a key is derived from
+	// it. An example key or a filler constant is key bytes, and nobody hashes those.
+	Password bool `json:"password,omitempty"`
 }
 
 // For reports whether the key is tried by the step with this identifier.
@@ -120,27 +124,27 @@ const (
 // A key belongs here when anybody might have typed it: a password, a placeholder, a
 // constant that programmers fill memory with.
 var CommonKeys = []CommonKey{
-	{"password", "password", refCommonPasswords, ""},
-	{"p123456", "123456", refCommonPasswords, ""},
-	{"p12345678", "12345678", refCommonPasswords, ""},
-	{"p123456789", "123456789", refCommonPasswords, ""},
-	{"qwerty", "qwerty", refCommonPasswords, ""},
-	{"abc123", "abc123", refCommonPasswords, ""},
-	{"p111111", "111111", refCommonPasswords, ""},
-	{"admin", "admin", refCommonPasswords, ""},
-	{"letmein", "letmein", refCommonPasswords, ""},
-	{"secret", "secret", ownChoice, ""},
-	{"key", "key", ownChoice, ""},
-	{"test", "test", ownChoice, ""},
-	{"changeme", "changeme", ownChoice, ""},
-	{"deadbeef", "hex:deadbeef", refHexspeak, streamOnly},
-	{"cafebabe", "hex:cafebabe", refHexspeak, streamOnly},
-	{"abcd", "hex:abcd", ownFiller, streamOnly},
-	{"yellowsub", "YELLOW SUBMARINE", refCryptopals, ""},
-	{"sixteen", "Sixteen byte key", refPyCryptodome, ""},
-	{"sp800a128", "hex:2b7e151628aed2a6abf7158809cf4f3c", refSP80038A, "aes"},
-	{"sp800a192", "hex:8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", refSP80038A, "aes"},
-	{"sp800a256", "hex:603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", refSP80038A, "aes"},
+	{"password", "password", refCommonPasswords, "", true},
+	{"p123456", "123456", refCommonPasswords, "", true},
+	{"p12345678", "12345678", refCommonPasswords, "", true},
+	{"p123456789", "123456789", refCommonPasswords, "", true},
+	{"qwerty", "qwerty", refCommonPasswords, "", true},
+	{"abc123", "abc123", refCommonPasswords, "", true},
+	{"p111111", "111111", refCommonPasswords, "", true},
+	{"admin", "admin", refCommonPasswords, "", true},
+	{"letmein", "letmein", refCommonPasswords, "", true},
+	{"secret", "secret", ownChoice, "", true},
+	{"key", "key", ownChoice, "", true},
+	{"test", "test", ownChoice, "", true},
+	{"changeme", "changeme", ownChoice, "", true},
+	{"deadbeef", "hex:deadbeef", refHexspeak, streamOnly, false},
+	{"cafebabe", "hex:cafebabe", refHexspeak, streamOnly, false},
+	{"abcd", "hex:abcd", ownFiller, streamOnly, false},
+	{"yellowsub", "YELLOW SUBMARINE", refCryptopals, "", false},
+	{"sixteen", "Sixteen byte key", refPyCryptodome, "", false},
+	{"sp800a128", "hex:2b7e151628aed2a6abf7158809cf4f3c", refSP80038A, "aes", false},
+	{"sp800a192", "hex:8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", refSP80038A, "aes", false},
+	{"sp800a256", "hex:603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", refSP80038A, "aes", false},
 }
 
 // fileKeysParam is where a step's parameters carry the keys read from --keys-file. No
@@ -177,7 +181,7 @@ func ReadKeys(r io.Reader) ([]Key, error) {
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %v", n, err)
 		}
-		out = append(out, Key{fmt.Sprintf("f%d", n), b})
+		out = append(out, Key{Tag: fmt.Sprintf("f%d", n), Bytes: b})
 	}
 	if err := sc.Err(); err == bufio.ErrTooLong {
 		return nil, fmt.Errorf("a line is longer than 1 MB: a keys file has one key per line")
@@ -197,6 +201,8 @@ type keySizes struct {
 	nominal  int                     // the length of the generated keys for such a cipher
 	exact    bool                    // a shorter key is not padded: the cipher treats short keys differently, in a way not covered here
 	canon    func(key []byte) []byte // the key as the cipher uses it, when two different keys can be the same key
+	iv       int                     // the length of the IV when the step encrypts in CBC, where a derivation may give one; 0 otherwise
+	nonce    bool                    // the cipher takes a nonce, assumed all zero: a derivation that would give one is left out
 }
 
 func (ks keySizes) String() string {
@@ -228,10 +234,92 @@ var keyParams = []ParamSpec{
 	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does"},
 	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several",
 		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "file"}},
+	{Name: "kdf", Type: "enum", Desc: "Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. " +
+		"evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; " +
+		"the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1)",
+		Default: "none", Values: kdfNames()},
+}
+
+// password is one password a key is derived from.
+type password struct {
+	tag   string
+	bytes []byte
+}
+
+// derivedKeys lists the keys a cipher step tries under kdf=: every password under every
+// derivation asked for that fits the cipher.
+func derivedKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
+	var pws []password
+	set := p.Str("keys")
+	if _, given := p["key"]; given {
+		if set != "" {
+			return nil, fmt.Errorf("give either key or keys, not both")
+		}
+		b, err := ParseKey(p.Str("key"))
+		if err != nil {
+			return nil, err
+		}
+		pws = []password{{"", b}}
+	} else {
+		if set == "file" && len(p.fileKeys()) == 0 {
+			return nil, fmt.Errorf("keys=file needs a keys file: pass --keys-file FILE")
+		}
+		if set != "file" {
+			pws = append(pws, password{"empty", nil})
+		}
+		if set == "common" || set == "all" {
+			for _, c := range CommonKeys {
+				if c.Password && c.For(cipherID) {
+					b, _ := ParseKey(c.Key)
+					pws = append(pws, password{c.Tag, b})
+				}
+			}
+		}
+		for _, k := range p.fileKeys() {
+			pws = append(pws, password{k.Tag, k.Bytes})
+		}
+	}
+	kdf := p.Str("kdf")
+	several := len(ks.fixed) > 1
+	var out []Key
+	for _, pw := range pws {
+		seen := map[string]bool{}
+		for _, d := range derivations {
+			if (kdf != "all" && kdf != d.group) || !d.covers(cipherID) || (ks.nonce && d.group == "evp") {
+				continue
+			}
+			for _, n := range d.sizes(ks) {
+				key, iv := d.derive(cipherID, pw.bytes, n, ks.iv)
+				if key == nil {
+					continue
+				}
+				id := key
+				if ks.canon != nil {
+					id = ks.canon(key)
+				}
+				if seen[string(id)+"|"+string(iv)] {
+					continue
+				}
+				seen[string(id)+"|"+string(iv)] = true
+				tag := tags(pw.tag, d.tag)
+				if several {
+					tag += fmt.Sprintf("_%d", n*8)
+				}
+				out = append(out, Key{Tag: tag, Bytes: key, IV: iv})
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("kdf=%s gives no key for %s, which takes keys of %s (see `cerebro list` for what each derivation is for)", kdf, cipherID, ks)
+	}
+	return out, nil
 }
 
 // resolveKeys lists the keys a cipher step tries, each fitted to the cipher.
 func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
+	if kdf := p.Str("kdf"); kdf != "" && kdf != "none" {
+		return derivedKeys(p, cipherID, ks)
+	}
 	if _, given := p["key"]; given {
 		s := p.Str("key")
 		if p.Str("keys") != "" {
@@ -245,7 +333,7 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		if !ok {
 			return nil, fmt.Errorf("a key of %d bytes does not fit: %s takes %s", len(b), cipherID, ks)
 		}
-		return []Key{{"", k}}, nil
+		return []Key{{Tag: "", Bytes: k}}, nil
 	}
 	set := p.Str("keys")
 	if set == "" {
@@ -277,7 +365,7 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		}
 		if !seen[string(id)] {
 			seen[string(id)] = true
-			out = append(out, Key{tag, b})
+			out = append(out, Key{Tag: tag, Bytes: b})
 		}
 	}
 	for _, name := range names {
@@ -331,7 +419,7 @@ func xorKeys(set string, fileKeys []Key) ([]Key, error) {
 	add := func(tag string, b []byte) {
 		if len(b) > 1 && bytes.Count(b, b[:1]) != len(b) && !seen[string(b)] {
 			seen[string(b)] = true
-			out = append(out, Key{tag, b})
+			out = append(out, Key{Tag: tag, Bytes: b})
 		}
 	}
 	var names []string

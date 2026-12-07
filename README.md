@@ -77,6 +77,8 @@ cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pip
 cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
 cerebro gen -s kernel32.dll --set crypto --keys-file keys.txt
 cerebro estimate -s kernel32.dll --set decoded,crypto  # count patterns without generating
+cerebro gen -s kernel32.dll --set kdf                   # keys derived from common passwords
+cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,mode=cbc)'
 cerebro list                                           # every mutation, set, alphabet, key set, wordlist
 cerebro describe aes                                   # parameters, limits, examples, references
 cerebro check rules.yar                                # compile rule files with YARA-X
@@ -127,10 +129,11 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys; repeating XOR (`xorkey`) under the common keys, filler constants such as `DEADBEEF` and the counting sequences | 663; about 650 to 850 for other lengths |
+| `kdf` | Simple encryption under a key derived from a password: the empty password and the common ones through MD5, SHA-1, SHA-256, Windows `CryptDeriveKey` and OpenSSL `EVP_BytesToKey` without salt (`openssl enc -nosalt -k`), for RC4, AES, DES and Triple DES in ECB and CBC; ChaCha20 and Salsa20 under the SHA-256 | 854; about 700 to 1,000 for other lengths |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | about 65; use `--condition N` |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 210 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 20,800 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 25,800 for all 27 architectures |
+| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 26,600 for all 27 architectures |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -274,6 +277,16 @@ mutation's limit, and rule comments repeat it per pattern.
   and only at the positions above. A string shorter than one cipher block matches only when
   it ends the plaintext or is followed by zero bytes. The `crypto` set is a check for lazy
   encryption, not a way to find encrypted strings in general.
+- **Keys derived from a password** (`kdf=`, the `kdf` set) are the same check one step on:
+  code that hashes `password` before it encrypts. Only derivations that take nothing but
+  the password are covered: its MD5, SHA-1 or SHA-256 cut to the key size (`kdf=md5`,
+  `sha1`, `sha256`), `CryptDeriveKey` over MD5 and SHA-1 as the Windows enhanced and AES
+  providers do it (`kdf=capi`), and OpenSSL's `EVP_BytesToKey` with one round and no salt
+  over MD5 and SHA-256 (`kdf=evp`), whose CBC patterns use the IV that derivation gives.
+  The passwords are the empty one, the common ones (`keys=common`), yours from
+  `--keys-file`, or one given with `key=`. A step with `kdf=` does not also try the keys
+  as they are: that is the step without it. A salt, an iteration count or a password in
+  UTF-16 gives other bytes.
 - **Stack strings.** Compilers reorder and interleave stores; the `gap` and `order` options
   cover the usual cases, not all of them. SuperH has one form for optimised code (`load`)
   and one for what GCC emits without optimisation (`rebase`), and matches nothing in between
@@ -337,7 +350,9 @@ mutation's limit, and rule comments repeat it per pattern.
   final XOR goes in `-t`: `hash(djb2,seed=0,case=upper)`, `hash(fnv1a,xor=0x67f)`. The
   seeds that public sources give are part of the `hash` set. A hash routine
   that is none of the listed algorithms (many families have their own) gives no pattern.
-- **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys, and plain
+- **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys,
+  salted key derivations (PBKDF2, `Rfc2898DeriveBytes`, `PasswordDeriveBytes`, `openssl enc` with its default salt), the 40-bit
+  `CryptDeriveKey` keys of the Windows base provider, and plain
   single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`
   modifiers).
 - **SPARC patterns leave the base register open.** A SPARC store through `%sp` or `%fp`
