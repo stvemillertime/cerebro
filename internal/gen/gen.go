@@ -111,12 +111,9 @@ type Result struct {
 }
 
 type ruleBuild struct {
-	rule  *Rule
-	ids   allocator
-	seen  map[string]*Pattern
-	pipes []string
-	refs  []string
-	ins   []string
+	rule *Rule
+	ids  allocator
+	seen map[string]*Pattern
 }
 
 func addUnique(list []string, v string) []string {
@@ -248,6 +245,7 @@ func Generate(o Options) *Result {
 	pls, folded := foldTwins(o, pls, res)
 	names := allocator{}
 	builds := map[string]*ruleBuild{}
+	refsOf := map[string][]string{} // pipeline text → the sources its steps cite
 	var order []*ruleBuild
 	for _, in := range o.Inputs {
 		for _, pl := range pls {
@@ -338,11 +336,10 @@ func Generate(o Options) *Result {
 				b.seen[key] = p
 				b.rule.Patterns = append(b.rule.Patterns, p)
 				b.rule.IDs = append(b.rule.IDs, p.ID)
-				b.pipes = addUnique(b.pipes, pl.Text)
-				b.ins = addUnique(b.ins, in.Name)
-				for _, s := range pl.Steps {
-					for _, r := range s.T.RefsFor(s.Params) {
-						b.refs = addUnique(b.refs, r)
+				if _, known := refsOf[pl.Text]; !known {
+					refsOf[pl.Text] = nil
+					for _, s := range pl.Steps {
+						refsOf[pl.Text] = append(refsOf[pl.Text], s.T.RefsFor(s.Params)...)
 					}
 				}
 			}
@@ -360,8 +357,18 @@ func Generate(o Options) *Result {
 		if len(b.rule.Patterns) == 0 {
 			continue
 		}
-		m := meta(o, b, folded)
-		for _, r := range splitRule(b.rule, o.MaxAtoms, names, res) {
+		parts := splitRule(b.rule, o.MaxAtoms, names, res)
+		if c := strings.TrimSpace(o.Condition); len(parts) > 1 && c != "" && c != "any" {
+			// `all of them` or `3 of them` in each part would hold for a part's patterns
+			// alone: one pattern, where the last part has one. No rule that says less
+			// than what was asked for is written.
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "rule/split-count",
+				"rule %s had to be divided into %d rules, and --condition %s counts patterns across all of it, which no part can do: use --condition any, raise --max-atoms, or narrow the sets or pipelines until the rule fits",
+				b.rule.Name, len(parts), c))
+		}
+		for _, r := range parts {
+			// Each part says what its own patterns are for, not what the undivided rule held.
+			m := meta(o, r.Patterns, refsOf, folded)
 			gate, gd := archGate(o, r)
 			res.Diagnostics = append(res.Diagnostics, gd...)
 			cond, d := condition(o, len(r.Patterns), gate)
@@ -423,10 +430,10 @@ func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
 			d.Rule = ""
 		}
 	}
-	d := diag.New(diag.Warning, "rule/split", "rule %s holds about %d atoms, over the limit of %d for one file (--max-atoms), so it was divided into %s to %s; a condition that counts patterns now counts within each part",
+	d := diag.New(diag.Warning, "rule/split", "rule %s holds about %d atoms, over the limit of %d for one file (--max-atoms), so it was divided into %s to %s",
 		r.Name, r.Atoms, maxAtoms, parts[0].Name, parts[len(parts)-1].Name)
 	if !overAtoms {
-		d = diag.New(diag.Warning, "rule/split", "rule %s holds %d patterns and YARA-X takes at most %d in a rule, so it was divided into %s to %s; a condition that counts patterns now counts within each part",
+		d = diag.New(diag.Warning, "rule/split", "rule %s holds %d patterns and YARA-X takes at most %d in a rule, so it was divided into %s to %s",
 			r.Name, len(r.Patterns), MaxRulePatterns, parts[0].Name, parts[len(parts)-1].Name)
 	}
 	res.Diagnostics = append(res.Diagnostics, d)
@@ -636,8 +643,15 @@ func identByte(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
-func meta(o Options, b *ruleBuild, folded map[string][]string) [][2]string {
+func meta(o Options, patterns []*Pattern, refsOf map[string][]string, folded map[string][]string) [][2]string {
 	var m [][2]string
+	var pipes, ins, refs []string
+	for _, p := range patterns {
+		pipes, ins = addUnique(pipes, p.Pipeline), addUnique(ins, p.Input)
+		for _, r := range refsOf[p.Pipeline] {
+			refs = addUnique(refs, r)
+		}
+	}
 	if o.Author != "" {
 		m = append(m, [2]string{"author", o.Author})
 	}
@@ -652,17 +666,17 @@ func meta(o Options, b *ruleBuild, folded map[string][]string) [][2]string {
 		case o.MachO && !o.PE && !o.ELF:
 			target = "Mach-O files"
 		}
-		desc = fmt.Sprintf("Looks for %s containing %s in mutated or encoded form. Methodology rule: labels a technique, not a verdict.", target, quoteList(b.ins))
+		desc = fmt.Sprintf("Looks for %s containing %s in mutated or encoded form. Methodology rule: labels a technique, not a verdict.", target, quoteList(ins))
 	}
 	m = append(m, [2]string{"description", desc}, [2]string{"date", o.Date})
-	for _, r := range b.refs {
+	for _, r := range refs {
 		m = append(m, [2]string{"reference", r})
 	}
 	m = append(m, o.Meta...)
 	// A rule that stands for a twin architecture names every architecture it covers.
 	var archs []string
 	stands := false
-	for _, p := range b.rule.Patterns {
+	for _, p := range patterns {
 		if p.Arch != "" && !contains(archs, p.Arch) {
 			archs = append(archs, p.Arch)
 			for _, t := range folded[p.Arch] {
@@ -673,9 +687,9 @@ func meta(o Options, b *ruleBuild, folded map[string][]string) [][2]string {
 	if stands {
 		m = append(m, [2]string{"cerebro_arch", strings.Join(archs, ", ")})
 	}
-	pipes := strings.Join(b.pipes, "; ")
-	if len(b.pipes) > 12 {
-		pipes = fmt.Sprintf("%s; and %d more", strings.Join(b.pipes[:12], "; "), len(b.pipes)-12)
+	listed := strings.Join(pipes, "; ")
+	if len(pipes) > 12 {
+		listed = fmt.Sprintf("%s; and %d more", strings.Join(pipes[:12], "; "), len(pipes)-12)
 	}
-	return append(m, [2]string{"cerebro_version", Version}, [2]string{"cerebro_pipeline", pipes})
+	return append(m, [2]string{"cerebro_version", Version}, [2]string{"cerebro_pipeline", listed})
 }

@@ -24,6 +24,11 @@ type Options struct {
 type Result struct {
 	Tokens  []ir.HexToken
 	Samples [][]byte
+	// Left is how many bytes at the end of the input a fixed-size form left out of the
+	// pattern because they do not fill a chunk, and NulLeft whether the terminator asked
+	// for is among what was left out. Both are zero for a pattern that holds everything.
+	Left    int
+	NulLeft bool
 }
 
 // SkipError says an input can't take a form (usually: too short). It is not a failure.
@@ -356,7 +361,7 @@ func (a *Arch) Emit(in []byte, o Options) (*Result, error) {
 		b := *a
 		b.ascii = true
 		if r2, err := b.emit(in, o); err == nil && atoms(r2) < n {
-			r = r2
+			r = r2 // the same chunks, so the same bytes left out
 		}
 	}
 	return r, nil
@@ -398,10 +403,17 @@ func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
+		var r *Result
 		if o.Form == "rebase" {
-			return a.rebase(chunks, o)
+			r, err = a.rebase(chunks, o)
+		} else {
+			r, err = a.chunked(o.Form, chunks, o)
 		}
-		return a.chunked(o.Form, chunks, o)
+		if held := len(chunks) * o.Size; err == nil && held < len(data) {
+			// Whole chunks only: what is left over is in no instruction the form models.
+			r.Left, r.NulLeft = max(0, len(in)-held), o.Nul > 0
+		}
+		return r, err
 	case "mixed":
 		var chunks []chunk
 		sizes := a.generalSizes()
@@ -494,11 +506,16 @@ func (a *Arch) push(in []byte, o Options) (*Result, error) {
 }
 
 // windowed is the overlapping-window form: any 4-byte window of the string moved to the
-// stack, directly followed by any 1- or 2-byte window. It finds the string whatever chunk
-// boundaries the compiler chose, at the price of matching reordered pieces too.
+// stack, directly followed by another window of it, of 1, 2 or 4 bytes. It finds the
+// string whatever chunk boundaries the compiler chose, at the price of matching reordered
+// pieces too.
+//
+// Both windows hold bytes of the string. With a terminator (nul) the windows run over it
+// as well ("dll\0", "l\0"), but the store of the NULs alone is not a window: it follows
+// the last dword of every string, so ".dll" and a zero byte would be every DLL name.
 func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	const big = 4
-	if len(data) <= big {
+	if len(data)-o.Nul <= big {
 		return nil, SkipError(fmt.Sprintf("needs at least %d bytes, skipped", big+1))
 	}
 	windows := func(size int) ([][]ir.HexToken, error) {
@@ -506,7 +523,7 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 		seen := map[string]bool{}
 		for i := 0; i+size <= len(data); i++ {
 			w := data[i : i+size]
-			if seen[string(w)] {
+			if seen[string(w)] || zero(w) {
 				continue
 			}
 			seen[string(w)] = true
@@ -525,7 +542,7 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	inner, hasInner, _ := a.jump(o, a.Mid)
 	var smalls [][]ir.HexToken // alternatives, each size already written compactly
 	var loads, saves [][]ir.HexToken
-	for _, size := range []int{1, 2} {
+	for _, size := range []int{1, 2, big} { // what may follow: a small window, or a second big one
 		if !a.General(size) {
 			continue
 		}
@@ -536,7 +553,7 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 			seen := map[string]bool{}
 			for i := 0; i+size <= len(data); i++ {
 				w := data[i : i+size]
-				if seen[string(w)] {
+				if seen[string(w)] || zero(w) {
 					continue
 				}
 				seen[string(w)] = true
@@ -555,7 +572,7 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		c := choice(opts, ir.MaxAlternatives/2)
+		c := choice(opts, ir.MaxAlternatives/3)
 		if len(c) == 1 && c[0].T == ir.TAlt {
 			smalls = append(smalls, c[0].Options...) // keep one level: YARA-X counts a nested alternation's alternatives as the outer one's
 		} else {
@@ -567,12 +584,31 @@ func (a *Arch) windowed(data []byte, o Options) (*Result, error) {
 	} else if len(smalls) == 0 {
 		return nil, fmt.Errorf("%s has no small stores for the windowed form", a.ID)
 	}
-	// The sample is the first window followed by the next byte.
-	head, err := a.op("", data[:big], o, sampleFrame, false)
+	// The sample is the first window that is one (not all zero bytes), followed by the
+	// window after it: the next byte, or the next two or four where that byte is zero.
+	at, next, size := -1, 0, 0
+	for i := 0; i+big <= len(data) && at < 0; i++ {
+		if zero(data[i : i+big]) {
+			continue
+		}
+		for j := 0; j < len(data) && at < 0; j++ {
+			p := (i + big + j) % len(data) // from the byte after the window on, then round to the start
+			for _, n := range []int{1, 2, big} {
+				if a.General(n) && p+n <= len(data) && !zero(data[p:p+n]) {
+					at, next, size = i, p, n
+					break
+				}
+			}
+		}
+	}
+	if at < 0 {
+		return nil, SkipError("no two windows with a byte other than zero, skipped")
+	}
+	head, err := a.op("", data[at:at+big], o, uint64(sampleFrame+at), false)
 	if err != nil {
 		return nil, err
 	}
-	tail, err := a.op("", data[big:big+1], o, sampleFrame+big, false)
+	tail, err := a.op("", data[next:next+size], o, uint64(sampleFrame+next), false)
 	if err != nil {
 		return nil, err
 	}

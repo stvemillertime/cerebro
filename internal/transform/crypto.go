@@ -157,7 +157,7 @@ type blockCipher struct {
 }
 
 func blockLimits(bs int) string {
-	return fmt.Sprintf("ECB: matches only when the string starts on a %d-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-%d there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form. "+
+	return fmt.Sprintf("ECB: matches only when the string starts on a %d-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-%d there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form, and then only if at least 4 bytes of the string are in the padded block. "+
 		"CBC: matches only when the string is the very start of the plaintext and the IV is the one tried: all zero, or what iv= names. "+
 		"In ECB and CBC a string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. "+
 		"CTR, OFB: the string at the given position of the plaintext (offset=, by default the start), whatever its length and whatever follows it; anything encrypted before it under the same IV moves it to another position. "+
@@ -224,6 +224,10 @@ func padForms(body []byte, bs int, pad string) []padForm {
 	return nil
 }
 
+// minTail is the fewest bytes of the string a padded block must hold when the bytes
+// before them went into an earlier block: the same four the stream modes ask for.
+const minTail = 4
+
 // encryptBlocks encrypts whole blocks, in CBC under the IV.
 func encryptBlocks(blk cipher.Block, mode string, plain, iv []byte) []byte {
 	out := make([]byte, len(plain))
@@ -280,6 +284,7 @@ func (c blockCipher) transform() *Transform {
 				return nil, SkipError(fmt.Sprintf("%s gives as many bytes as the string has, and fewer than 4 match everywhere, skipped", mode))
 			}
 			var out []Variant
+			short := false // a position was passed over because too little of the string is in its padded block
 			for _, k := range keys {
 				blk, err := c.new(k.Bytes, p)
 				if err != nil {
@@ -305,6 +310,10 @@ func (c blockCipher) transform() *Transform {
 					if skip >= len(in) || (p.Str("pad") == "auto" && o.V != 0 && len(in)-skip < c.bs) {
 						continue // nothing whole to match here; the padded forms are for a string that starts its block
 					}
+					if skip > 0 && len(in)-skip < minTail {
+						short = true
+						continue // a padded block with this little of the string in it is the ciphertext of any string that ends the same way
+					}
 					where := fmt.Sprintf("only on a %d-byte block boundary of the plaintext", c.bs)
 					if o.V != 0 {
 						where = fmt.Sprintf("only at position %d of a %d-byte block; its first %d bytes are not matched", o.V, c.bs, skip)
@@ -322,6 +331,9 @@ func (c blockCipher) transform() *Transform {
 						}
 					}
 				}
+			}
+			if len(out) == 0 && short {
+				return nil, SkipError(fmt.Sprintf("at this position fewer than %d bytes of the string are in the block that is padded, and that block is the same for every string ending in them, skipped", minTail))
 			}
 			if len(out) == 0 {
 				return nil, SkipError(fmt.Sprintf("no whole %d-byte block of the string to encrypt at this position (use pad=pkcs7, zero or nul if the string is the entire plaintext), skipped", c.bs))

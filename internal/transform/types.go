@@ -91,6 +91,8 @@ type Emitted struct {
 	Pattern ir.Pattern
 	Name    string
 	Samples [][]byte // concrete bytes the pattern must match, for the planted-sample test
+	Limit   string   // what of the input this output matches, when that is not all of it; shown in the rule comment
+	Warning string   // why the output matches more than its input, if it does; reported as a warning
 }
 
 // Example is a known-answer vector: Step is pipeline text such as `hex(style=space)`.
@@ -102,28 +104,29 @@ type Example struct {
 
 // Transform is one registered mutation.
 type Transform struct {
-	ID            string
-	Family        string // modifier | rearrange | substitute | arith | encoding | script | basen | …
-	Kind          string
-	Label         string
-	Desc          string
-	Refs          []string
-	ValueRefs     map[string]string // source of one value of a parameter (an alphabet), cited only when that value is used
-	Params        []ParamSpec
-	MinLen        int
-	Align         string
-	Limits        string               // when the patterns can and cannot match, in a sentence or two; shown by describe in place of the general note for Align
-	CaseSensitive bool                 // output must not be combined with nocase
-	Rewrites      bool                 // writes every byte out as fresh text (hex digits, numbers), so the case of what went in no longer matters
-	Arch          string               // processor architecture of an emitter's patterns; --arch filters on it
-	StepOnly      bool                 // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
-	KeepsXor      bool                 // moves or inverts bytes: a byte XOR before this step is the same XOR after it
-	NamedIdents   bool                 // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
-	Check         func(p Params) error // optional check across parameters, run when a pipeline is resolved
-	Apply         func(in []byte, p Params) ([]Variant, error)
-	Modifier      func(p Params) ir.Modifier
-	Emit          func(in []byte, p Params) ([]Emitted, error)
-	Examples      []Example
+	ID              string
+	Family          string // modifier | rearrange | substitute | arith | encoding | script | basen | …
+	Kind            string
+	Label           string
+	Desc            string
+	Refs            []string
+	ValueRefs       map[string]string // source of one value of a parameter (an alphabet), cited only when that value is used
+	Params          []ParamSpec
+	MinLen          int
+	Align           string
+	Limits          string               // when the patterns can and cannot match, in a sentence or two; shown by describe in place of the general note for Align
+	CaseSensitive   bool                 // output must not be combined with nocase
+	CaseSensitiveIf func(p Params) bool  // the same, for a transform whose parameters decide it
+	Rewrites        bool                 // writes every byte out as fresh text (hex digits, numbers), so the case of what went in no longer matters
+	Arch            string               // processor architecture of an emitter's patterns; --arch filters on it
+	StepOnly        bool                 // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
+	KeepsXor        bool                 // moves or inverts bytes: a byte XOR before this step is the same XOR after it
+	NamedIdents     bool                 // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
+	Check           func(p Params) error // optional check across parameters, run when a pipeline is resolved
+	Apply           func(in []byte, p Params) ([]Variant, error)
+	Modifier        func(p Params) ir.Modifier
+	Emit            func(in []byte, p Params) ([]Emitted, error)
+	Examples        []Example
 }
 
 var (

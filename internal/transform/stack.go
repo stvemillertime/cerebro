@@ -19,7 +19,7 @@ var formHelp = map[string]string{
 	"rebase":   "rebase: before each chunk the base register is copied to a scratch register, and the chunk is loaded and stored through the copy, as GCC emits without optimisation",
 	"push":     "push: chunks pushed last first, so the string reads forwards in memory",
 	"mixed":    "mixed: the largest chunks first, then smaller ones for the tail",
-	"windowed": "windowed: any 4-byte window of the string moved to the stack, directly followed by any 1- or 2-byte window",
+	"windowed": "windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one",
 	"callover": "callover: a call or branch-and-link over the string, which sits inline in the code",
 }
 
@@ -105,8 +105,40 @@ func stackEmitter(a *arch.Arch) *Transform {
 			if text := fixedBytes(r.Tokens); text != nil {
 				pat = ir.Pattern{Kind: ir.Text, Value: text} // written as text if all of it is printable, as YARA-X wants, and in hex if not
 			}
-			return []Emitted{{Pattern: pat, Samples: r.Samples}}, nil
+			e := Emitted{Pattern: pat, Samples: r.Samples}
+			e.Limit, e.Warning = partial(a, in, o, r)
+			return []Emitted{e}, nil
 		}}
+}
+
+// partial says what a fixed-size form left out of its pattern: the bytes after the last
+// whole chunk, the terminator, or both. Such a pattern is also the pattern of every
+// other string that starts with the bytes it does hold.
+func partial(a *arch.Arch, in []byte, o arch.Options, r *arch.Result) (limit, warning string) {
+	if r.Left == 0 && !r.NulLeft {
+		return "", ""
+	}
+	whole := "a size that divides the length"
+	for _, f := range a.Forms() {
+		if f == "mixed" {
+			whole += ", or form=mixed,"
+		}
+	}
+	if r.Left == 0 {
+		return "the terminator is not matched",
+			fmt.Sprintf("the terminator (nul=%d) does not fill a %d-byte chunk and is not in the pattern, which is the one without nul; %s covers it", o.Nul, o.Size, whole)
+	}
+	held := in[:len(in)-r.Left]
+	rest := fmt.Sprintf("the last %d bytes are", r.Left)
+	if r.Left == 1 {
+		rest = "the last byte is"
+	}
+	if r.NulLeft {
+		rest = fmt.Sprintf("the last %d and the terminator are", r.Left)
+	}
+	return fmt.Sprintf("only its first %d bytes (%q) are matched", len(held), held),
+		fmt.Sprintf("%d-byte chunks hold only the first %d of %d bytes (%q): %s not in the pattern, so it also matches code that builds any other string starting that way; %s covers the whole string",
+			o.Size, len(held), len(in), held, rest, whole)
 }
 
 // fixedBytes returns the bytes of a pattern made only of fixed bytes (a push chain is

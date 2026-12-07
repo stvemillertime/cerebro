@@ -165,7 +165,10 @@ pattern can be thousands of atoms, so `--set tight` for every architecture and s
 inputs goes over.
 Cerebro estimates the atoms and, above `--max-atoms` per file (default 4,000,000), divides
 the output: `-o rules.yar` writes `rules_001.yar`, `rules_002.yar` and so on, and a single
-rule too big for one file becomes `name_001`, `name_002`. Each file is compiled and
+rule too big for one file becomes `name_001`, `name_002`, each with the meta of its own
+patterns. A divided rule cannot count patterns across its parts, so with `--condition all`
+or `--condition N` dividing a rule is an error (`rule/split-count`) and nothing is written.
+Each file is compiled and
 self-tested on its own, and has to be compiled and scanned on its own: `yr scan` given
 several rule files compiles them together and meets the same limit. Without `-o` there is
 nowhere to put several files, so Cerebro stops with exit code 2 (`output/split`);
@@ -249,7 +252,8 @@ Cerebro is meant to be driven by programs.
   and `pipeline` (`line` and `column` for YARA-X compile errors). Codes include
   `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
   `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
-  `rule/split`, `output/split`, `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed` and `selftest/miss`.
+  `pipeline/xor-case`, `stack/partial`, `rule/split`, `rule/split-count`, `output/split`,
+  `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed` and `selftest/miss`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
   with a `reason` means YARA-X was not found and the rules are unchecked: a warning, which
   `--validate yara-x`, `--yara-x` or a set `CEREBRO_YARA_X` makes an error instead.
@@ -389,6 +393,17 @@ mutation's limit, and rule comments repeat it per pattern.
   `CryptDeriveKey` keys of the Windows base provider, and plain
   single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`
   modifiers).
+- **What a pattern would match beyond its mutation is left out.** A step that leaves the
+  input as it is gives no pattern, whatever modifier follows (`reverse | wide` on a
+  palindrome). An `xor` range over text that is all letters of one case skips key 0x20,
+  which only changes the case: `"calc" xor(1-255)` would match plain `CALC`, so it is
+  written as `xor(1-31)` and `xor(33-255)` (`pipeline/xor-case`). `nocase` is refused after
+  a substitution that treats the two cases differently (`rot47`, `fallchill`,
+  `rot13(case=lower)`).
+- **Fixed-size stack forms match whole chunks only.** `stack_x64(load,size=8)` on a 12-byte
+  string holds its first 8 bytes and so matches code that builds any string starting with
+  them. The rule comment says which bytes are matched and the run warns (`stack/partial`,
+  so `--strict` fails); `form=mixed` covers the whole string.
 - **SPARC patterns leave the base register open.** A SPARC store through `%sp` or `%fp`
   differs in one bit of an ASCII byte, and written as a choice, `(23 | 27)`, it makes
   YARA-X expand the pattern into 16,384 atoms. Such a pattern is written with that nibble

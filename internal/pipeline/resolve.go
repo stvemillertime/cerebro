@@ -324,7 +324,7 @@ func (pl *Pipeline) caseSensitiveStep() string {
 		if s.T.Kind != transform.Bytes {
 			continue
 		}
-		if s.T.CaseSensitive {
+		if s.T.CaseSensitive || (s.T.CaseSensitiveIf != nil && s.T.CaseSensitiveIf(s.Params)) {
 			id = s.T.ID
 		} else if s.T.Rewrites {
 			id = "" // hex digits of case-sensitive bytes are not themselves case-sensitive

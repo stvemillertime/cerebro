@@ -242,8 +242,8 @@ func TestUnchangedOutputIsSkipped(t *testing.T) {
 		}
 	}
 	pl, _ := Resolve("rot5 | wide")
-	if outs, _ := pl.Run([]byte("VirtualAlloc")); len(outs) != 1 {
-		t.Error("rot5 | wide should still give the wide pattern")
+	if outs, _ := pl.Run([]byte("VirtualAlloc")); len(outs) != 0 {
+		t.Error("rot5 | wide gave the plain wide string under the label of rot5; the wide modifier alone gives that pattern")
 	}
 }
 
