@@ -35,7 +35,7 @@ var KDFs = []KDF{
 	{"sha256", "The SHA-256 digest of the password, cut to the key size: a 256-bit key.", refFIPS180},
 	{"capi", "Windows CryptDeriveKey over the MD5 and the SHA-1 of the password (tags capimd5, capisha1), as CryptHashData and CryptDeriveKey give with the enhanced and AES providers: the digest cut to the key size for RC4, DES and two-key Triple DES, and stretched through two more digests for three-key Triple DES and every AES key. " +
 		"For rc4, des, des3 and aes; RC4 keys are 128 bits. The 40-bit keys of the base provider are not covered.", refCAPIDerive},
-	{"evp", "OpenSSL EVP_BytesToKey over MD5 and over SHA-256 (tags evpmd5, evpsha256), one round, no salt: what `openssl enc -nosalt -k` does, MD5 before OpenSSL 1.1.0 and SHA-256 since. In CBC the IV is the one the same derivation gives, not zero. " +
+	{"evp", "OpenSSL EVP_BytesToKey over MD5 and over SHA-256 (tags evpmd5, evpsha256), one round, no salt: what `openssl enc -nosalt -k` does, MD5 before OpenSSL 1.1.0 and SHA-256 since. In every mode that takes an IV, it is the one the same derivation gives, not zero. " +
 		"For rc4, des, des3, aes and blowfish; RC4 and Blowfish keys are 128 bits.", refEVPBytesKey},
 	{"all", "Every derivation above.", ""},
 }

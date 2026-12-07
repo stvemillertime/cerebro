@@ -79,6 +79,8 @@ cerebro gen -s kernel32.dll --set crypto --keys-file keys.txt
 cerebro estimate -s kernel32.dll --set decoded,crypto  # count patterns without generating
 cerebro gen -s kernel32.dll --set kdf                   # keys derived from common passwords
 cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,mode=cbc)'
+cerebro gen -s kernel32.dll --set iv                    # CBC with the key as IV; CTR, OFB, CFB with a zero IV
+cerebro gen -s kernel32.dll -t 'aes(keys=all,mode=ctr,offset=0-63)'
 cerebro list                                           # every mutation, set, alphabet, key set, wordlist
 cerebro describe aes                                   # parameters, limits, examples, references
 cerebro check rules.yar                                # compile rule files with YARA-X
@@ -130,6 +132,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys; repeating XOR (`xorkey`) under the common keys, filler constants such as `DEADBEEF` and the counting sequences | 663; about 650 to 850 for other lengths |
 | `kdf` | Simple encryption under a key derived from a password: the empty password and the common ones through MD5, SHA-1, SHA-256, Windows `CryptDeriveKey` and OpenSSL `EVP_BytesToKey` without salt (`openssl enc -nosalt -k`), for RC4, AES, DES and Triple DES in ECB and CBC; ChaCha20 and Salsa20 under the SHA-256 | 854; about 700 to 1,000 for other lengths |
+| `iv` | Block ciphers in the modes and under the IVs `crypto` leaves out, for AES, DES, Triple DES and Blowfish: CBC with the key as the IV, CBC with a counting or typed-in IV under a key of the same kind, and CTR, OFB, CFB and CFB8 with a zero IV | 800 to 850 |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | about 65; use `--condition N` |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 210 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 20,800 for all 27, so use `--arch` |
@@ -273,8 +276,8 @@ mutation's limit, and rule comments repeat it per pattern.
   cipher block boundary (the block ciphers). The `align` field says which: `any`, `start`
   or `block`. CBC is reported as `block` but matches only at the very start of the
   plaintext; its `limit` text says so.
-- **Encryption** is found only under exactly the keys tried, with an all-zero IV or nonce,
-  and only at the positions above. A string shorter than one cipher block matches only when
+- **Encryption** is found only under exactly the keys tried, with an all-zero nonce and an
+  all-zero IV unless `iv=` names another, and only at the positions above. A string shorter than one cipher block matches only when
   it ends the plaintext or is followed by zero bytes. The `crypto` set is a check for lazy
   encryption, not a way to find encrypted strings in general.
 - **Keys derived from a password** (`kdf=`, the `kdf` set) are the same check one step on:
@@ -287,6 +290,15 @@ mutation's limit, and rule comments repeat it per pattern.
   `--keys-file`, or one given with `key=`. A step with `kdf=` does not also try the keys
   as they are: that is the step without it. A salt, an iteration count or a password in
   UTF-16 gives other bytes.
+- **Modes and IVs** (`mode=`, `iv=`, the `iv` set) cover the IVs that never change: all
+  zero, the key over again (`iv=key`), a counting sequence or typed-in text (`iv=seq`,
+  `iv=ascii`), or one you know (`iv=hex:…`). CBC, CFB and CFB8 (`mode=cfb8`, what CryptoAPI
+  and .NET do for CFB) match only at the very start of the plaintext. CTR and OFB under a
+  fixed IV are a stream cipher, so `offset=` finds a string at any known position; in CTR
+  the whole block counts up as one big-endian number, or little-endian with
+  `counter=little`. Inside the first block CTR, OFB and CFB give the same bytes. A random
+  IV, a nonce-and-counter layout (GCM, RFC 3686) or a counter that starts at 1 gives other
+  bytes.
 - **Stack strings.** Compilers reorder and interleave stores; the `gap` and `order` options
   cover the usual cases, not all of them. SuperH has one form for optimised code (`load`)
   and one for what GCC emits without optimisation (`rebase`), and matches nothing in between

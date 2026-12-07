@@ -201,7 +201,7 @@ type keySizes struct {
 	nominal  int                     // the length of the generated keys for such a cipher
 	exact    bool                    // a shorter key is not padded: the cipher treats short keys differently, in a way not covered here
 	canon    func(key []byte) []byte // the key as the cipher uses it, when two different keys can be the same key
-	iv       int                     // the length of the IV when the step encrypts in CBC, where a derivation may give one; 0 otherwise
+	iv       int                     // the length of the IV when the step encrypts in a mode that takes one, where a derivation may give one; 0 otherwise
 	nonce    bool                    // the cipher takes a nonce, assumed all zero: a derivation that would give one is left out
 }
 
@@ -235,7 +235,7 @@ var keyParams = []ParamSpec{
 	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several",
 		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "file"}},
 	{Name: "kdf", Type: "enum", Desc: "Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. " +
-		"evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in CBC. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; " +
+		"evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in every mode that takes one. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; " +
 		"the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1)",
 		Default: "none", Values: kdfNames()},
 }

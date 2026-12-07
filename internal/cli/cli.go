@@ -941,7 +941,7 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "keyDerivations": transform.KDFs, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
+		enc.Encode(map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "keyDerivations": transform.KDFs, "ivs": transform.IVChoices, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()})
 		return ExitOK
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
@@ -998,6 +998,10 @@ func (e env) list(args []string) int {
 	fmt.Fprintf(e.stdout, "  The passwords: the empty one (tag empty), the keys of --keys-file, and with keys=common or all the passwords of the common set (%s).\n", strings.Join(passwords, ", "))
 	for _, k := range transform.KDFs {
 		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
+	}
+	fmt.Fprintln(e.stdout, "\nIVS (for the block ciphers in every mode but ecb: aes(mode=cbc,iv=key), des3(keys=seq,mode=cbc,iv=seq); every IV is tried with every key of the step)")
+	for _, c := range transform.IVChoices {
+		fmt.Fprintf(e.stdout, "  %-10s %s\n", c.Name, c.Desc)
 	}
 	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")

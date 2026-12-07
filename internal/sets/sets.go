@@ -189,6 +189,20 @@ func kdf() []string {
 	return append(out, "chacha20(keys=common,kdf=sha256)", "salsa20(keys=common,kdf=sha256)")
 }
 
+// iv is the block ciphers of CryptoAPI and OpenSSL in the modes and under the IVs the set
+// crypto leaves out. A counting or typed-in IV is paired with keys of its own kind: code
+// that types in its IV has typed in its key.
+func iv() []string {
+	var out []string
+	for _, c := range []string{"aes", "des", "des3", "blowfish"} {
+		out = append(out, c+"(keys=all,mode=cbc,iv=key)", c+"(keys=seq,mode=cbc,iv=seq)", c+"(keys=ascii,mode=cbc,iv=ascii)")
+		for _, m := range []string{"ctr", "ofb", "cfb", "cfb8"} {
+			out = append(out, c+"(keys=all,mode="+m+")")
+		}
+	}
+	return out
+}
+
 func ciphers() []string {
 	out := cat(substitute, []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "railfence(2-5)"})
 	for _, a := range []int{3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25} { // a=1 is caesar, above
@@ -331,6 +345,10 @@ var all = []Set{
 	{"kdf", "Simple encryption under a key derived from a password, as code that hashes a password before it encrypts does: the empty password and the common ones, through MD5, SHA-1 and SHA-256, Windows CryptDeriveKey and OpenSSL EVP_BytesToKey without salt (`openssl enc -nosalt -k`), " +
 		"for RC4, AES, DES and Triple DES in ECB and CBC, and through SHA-256 for ChaCha20 and Salsa20. Narrow in the ways of the set crypto: exactly these passwords and derivations, at the start of the encrypted data or on a block boundary. " +
 		"A derivation with a salt (PBKDF2, salted openssl enc) gives no fixed pattern and is not covered. About 700 to 1,000 patterns per input, so two inputs fit the default --max-patterns. Your own passwords go in --keys-file or -t 'aes(key=…,kdf=all)'.", kdf()},
+	{"iv", "Simple encryption with a block cipher in the modes and under the IVs that the set crypto leaves out, for AES, DES, Triple DES and Blowfish under the default and common keys: CBC with the key as the IV, CBC with a counting or typed-in IV under a key of the same kind, " +
+		"and CTR, OFB, CFB and CFB8 with a zero IV. Narrow in the ways of the set crypto: exactly these keys and IVs, and only when the string is at the start of the encrypted data. " +
+		"CTR and OFB with a fixed IV are a stream cipher, so a string at another known position is found with -t 'aes(keys=all,mode=ctr,offset=…)'. A random IV, as it should be, gives no fixed pattern and is not covered. " +
+		"About 800 to 850 patterns per input, so two inputs fit the default --max-patterns. A known IV goes in -t 'aes(key=…,mode=cbc,iv=hex:…)'.", iv()},
 	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +
 		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
 		"Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB.", apiHashes()},

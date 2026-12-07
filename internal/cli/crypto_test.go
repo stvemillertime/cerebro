@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,18 @@ func TestCryptoListDescribe(t *testing.T) {
 	}
 	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"keySets"`) || !strings.Contains(out, `"commonKeys"`) || !strings.Contains(out, `"keyDerivations"`) {
 		t.Errorf("list --json has no keySets / commonKeys / keyDerivations")
+	}
+	if _, out, _ := run("", "list"); !strings.Contains(out, "\nIVS (") || !strings.Contains(out, "  key        The key over again") || !strings.Contains(out, "\n  iv ") {
+		t.Errorf("list does not show the IVs and the iv set")
+	}
+	if _, out, _ := run("", "list", "--json"); !strings.Contains(out, `"ivs"`) {
+		t.Errorf("list --json has no ivs")
+	}
+	if code, out, _ := run("", "estimate", "-s", "CreateRemoteThreadExCreateRemoteThreadEx", "--set", "iv", "--format", "json"); code != 0 || !strings.Contains(out, `"withinBudget": true`) {
+		t.Errorf("set iv over one input is over the default budget:\n%s", out)
+	}
+	if _, out, _ := run("", "describe", "aes"); !strings.Contains(out, "CTR, OFB: the string at the given position of the plaintext") || !strings.Contains(out, "cfb8") {
+		t.Errorf("describe aes does not state the limits of the modes:\n%s", out)
 	}
 	// A rule from a derived key cites the derivation, and one input of the set kdf stays inside the default budget.
 	if _, out, _ := run("", "gen", "-s", "kernel32.dll", "-t", "aes(keys=common,kdf=capi)", "--validate", "none", "-q"); !strings.Contains(out, "nf-wincrypt-cryptderivekey") || !strings.Contains(out, "_password_capisha1_256_") {
@@ -186,6 +199,44 @@ func TestCryptoRulesAgainstOpenSSLOutput(t *testing.T) {
 	}
 	if hit := scan("--set", "crypto"); len(hit) != 0 {
 		t.Errorf("set crypto on files under derived keys: %v", hit)
+	}
+	// Modes and IVs: the set iv finds CBC under the key as the IV and under a counting IV with
+	// a counting key, and CTR, OFB, CFB and CFB8 under a zero IV, each at the start only.
+	os.RemoveAll(files)
+	os.Mkdir(files, 0o755)
+	seq0, seq1 := "000102030405060708090a0b0c0d0e0f1011121314151617", "0102030405060708"
+	hexlc := hex.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+	enc("aes128-cbc-seq0-ivkey", config, "-aes-128-cbc", "-K", seq0[:32], "-iv", seq0[:32])
+	enc("aes256-cbc-hexlc-ivkey", config, "-aes-256-cbc", "-K", hexlc, "-iv", hexlc[:32])
+	enc("aes128-cbc-password-ivkey", config, "-aes-128-cbc", "-K", "70617373776f72640000000000000000", "-iv", "70617373776f72640000000000000000")
+	enc("des3-cbc-seq0-ivseq1", config, "-des-ede3-cbc", "-K", seq0, "-iv", seq1)
+	enc("aes128-cbc-hexlc-ivdig1", config, "-aes-128-cbc", "-K", hexlc[:32], "-iv", hex.EncodeToString([]byte("1234567890123456")))
+	enc("aes128-ctr-null-start", config, "-aes-128-ctr", "-K", zeros(32), "-iv", zeros(32))
+	enc("aes256-ofb-hexlc-start", config, "-aes-256-ofb", "-K", hexlc, "-iv", zeros(32))
+	enc("aes192-cfb-null-start", config, "-aes-192-cfb", "-K", zeros(48), "-iv", zeros(32))
+	enc("aes128-cfb8-yellow-start", config, "-aes-128-cfb8", "-K", "59454c4c4f57205355424d4152494e45", "-iv", zeros(32))
+	enc("des3-ofb-seq0-start", config, "-des-ede3-ofb", "-K", seq0, "-iv", zeros(16))
+	enc("bf-cfb-hexlc-start", config, append([]string{"-bf-cfb", "-K", hexlc[:32], "-iv", zeros(16)}, legacy...)...)
+	enc("no-aes-ctr-inside", inside, "-aes-128-ctr", "-K", zeros(32), "-iv", zeros(32))
+	enc("no-aes-ctr-iv", config, "-aes-128-ctr", "-K", zeros(32), "-iv", "a1b2c3d4e5f60718293a4b5c6d7e8f90")
+	enc("no-aes-cbc-otheriv", config, "-aes-128-cbc", "-K", seq0[:32], "-iv", "a1b2c3d4e5f60718293a4b5c6d7e8f90")
+	enc("no-aes-cfb-inside", inside, "-aes-128-cfb", "-K", zeros(32), "-iv", zeros(32))
+	hit = scan("--set", "iv")
+	entries, _ = os.ReadDir(files)
+	for _, e := range entries {
+		if want := !strings.HasPrefix(e.Name(), "no-"); hit[e.Name()] != want {
+			t.Errorf("set iv: %s matched=%v, want %v", e.Name(), hit[e.Name()], want)
+		}
+	}
+	// CTR with a fixed IV is a stream cipher: the string 32 bytes in is found by its position, and a known IV by iv=.
+	if hit := scan("-t", "aes(mode=ctr,offset=32)"); !hit["no-aes-ctr-inside"] || len(hit) != 1 {
+		t.Errorf("aes(mode=ctr,offset=32): %v", hit)
+	}
+	if hit := scan("-t", "aes(mode=ctr,iv=hex:a1b2c3d4e5f60718293a4b5c6d7e8f90)"); !hit["no-aes-ctr-iv"] || len(hit) != 1 {
+		t.Errorf("aes(mode=ctr,iv=hex:…): %v", hit)
+	}
+	if hit := scan("--set", "crypto"); len(hit) != 0 {
+		t.Errorf("set crypto on files in other modes and under other IVs: %v", hit)
 	}
 	// A key the sets do not have, given by the caller.
 	os.RemoveAll(files)
