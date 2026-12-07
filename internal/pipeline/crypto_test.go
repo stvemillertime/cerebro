@@ -340,11 +340,23 @@ func TestCipherKeySets(t *testing.T) {
 	if !bytes.Equal(m["password"], want) {
 		t.Errorf("aes common: password key gives %x, want %x", m["password"], want)
 	}
-	if len(m) != len(transform.CommonKeys) || m["sp800a256"] == nil {
-		t.Errorf("aes common: %d patterns for %d keys", len(m), len(transform.CommonKeys))
+	// A key goes to the steps it names (the AES example keys to aes, the filler constants to rc4 and xorkey), or to every step.
+	keysFor := func(step string) (n int) {
+		for _, c := range transform.CommonKeys {
+			if c.For(step) {
+				n++
+			}
+		}
+		return n
 	}
-	if m := byVariant(t, "tea(keys=common,pad=none)", in); len(m) != len(transform.CommonKeys)-3 {
-		t.Errorf("tea common: %d patterns, want %d", len(m), len(transform.CommonKeys)-3)
+	if len(m) != keysFor("aes") || m["sp800a256"] == nil || m["deadbeef"] != nil {
+		t.Errorf("aes common: %d patterns for %d keys", len(m), keysFor("aes"))
+	}
+	if m := byVariant(t, "tea(keys=common,pad=none)", in); len(m) != keysFor("tea") || keysFor("tea") != keysFor("aes")-3 {
+		t.Errorf("tea common: %d patterns, want %d", len(m), keysFor("tea"))
+	}
+	if m := byVariant(t, "rc4(keys=common)", in); len(m) != keysFor("rc4") || keysFor("rc4") != keysFor("tea")+3 {
+		t.Errorf("rc4 common: %d patterns, want %d", len(m), keysFor("rc4"))
 	}
 	// A 3DES key whose halves are equal is single DES.
 	if x, y := only(t, "des3(key=hex:0123456789abcdef0123456789abcdef,pad=none)", in), only(t, "des(key=hex:0123456789abcdef,pad=none)", in); !bytes.Equal(x, y) {

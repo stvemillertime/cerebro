@@ -15,7 +15,7 @@ type Alphabet struct {
 	Ref   string `json:"reference"`
 	Pad   string `json:"padding,omitempty"` // padding character when it is not =
 	// Family is the malware family a report gives the alphabet for. Alphabets with a family
-	// are opt-in: they resolve by name, and only the families set uses them.
+	// resolve by name only: no set uses them.
 	Family string `json:"family,omitempty"`
 }
 

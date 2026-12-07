@@ -31,10 +31,9 @@ var KeySets = []KeySet{
 	{"ff", "Every key byte 0xff."},
 	{"seq", "Counting sequences. seq0: 00 01 02 …; seq1: 01 02 03 …; nib: 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10; rep: 00 11 22 … ff."},
 	{"ascii", "Typed-in text keys, each repeated or cut to the key size. hexlc: 0123456789abcdef; hexuc: 0123456789ABCDEF; dig1: 1234567890…; dig0: 0123456789…; alpha: abcdefgh…"},
-	{"common", "A short list of very common passwords, placeholder words, and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size."},
+	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size."},
 	{"default", "null, ff, seq and ascii together."},
 	{"all", "default and common together."},
-	{"families", "Keys that public reports give for malware families (see `cerebro list`): RC4 keys for rc4, repeating XOR keys for xorkey. Opt-in: part of no other key set."},
 	{"file", "Only the keys read from --keys-file."},
 }
 
@@ -83,23 +82,43 @@ func generated(set string, n int) []Key {
 // CommonKey is one entry of the common set.
 type CommonKey struct {
 	Tag    string `json:"tag"`
-	Key    string `json:"key"`    // text, or hex digits after hex:
-	Source string `json:"source"` // where the key is published
-	Only   string `json:"only,omitempty"`
+	Key    string `json:"key"`            // text, or hex digits after hex:
+	Source string `json:"source"`         // where the key is published
+	Only   string `json:"only,omitempty"` // the steps the key is for, separated by commas; every step when empty
 }
+
+// For reports whether the key is tried by the step with this identifier.
+func (c CommonKey) For(step string) bool {
+	if c.Only == "" {
+		return true
+	}
+	for _, id := range strings.Split(c.Only, ",") {
+		if id == step {
+			return true
+		}
+	}
+	return false
+}
+
+// streamOnly is for the filler constants: values that end up as the key of an RC4 or a
+// repeating XOR, and that as the key of a block cipher would be one more guess for each
+// of some twenty pipelines.
+const streamOnly = "rc4,xorkey"
 
 const (
 	refCommonPasswords = "https://en.wikipedia.org/wiki/List_of_the_most_common_passwords"
 	refSP80038A        = "https://csrc.nist.gov/pubs/sp/800/38/a/final"
 	refCryptopals      = "https://cryptopals.com/sets/1/challenges/7"
 	refPyCryptodome    = "https://pycryptodome-master.readthedocs.io/en/latest/src/cipher/aes.html"
+	refHexspeak        = "https://en.wikipedia.org/wiki/Hexspeak"
 	ownChoice          = "placeholder word, our own choice"
+	ownFiller          = "filler constant, our own choice"
 )
 
 // CommonKeys is the common set. Every entry names where it is published. The rule for
-// this set and for every generated one: nothing in them is taken from a malware family.
-// Keys that reports give for a family live only in FamilyKeys (familydata.go), which is
-// the key set families and part of no other set.
+// this set and for every generated one: nothing in them is the key of one malware family.
+// A key belongs here when anybody might have typed it: a password, a placeholder, a
+// constant that programmers fill memory with.
 var CommonKeys = []CommonKey{
 	{"password", "password", refCommonPasswords, ""},
 	{"p123456", "123456", refCommonPasswords, ""},
@@ -114,21 +133,14 @@ var CommonKeys = []CommonKey{
 	{"key", "key", ownChoice, ""},
 	{"test", "test", ownChoice, ""},
 	{"changeme", "changeme", ownChoice, ""},
+	{"deadbeef", "hex:deadbeef", refHexspeak, streamOnly},
+	{"cafebabe", "hex:cafebabe", refHexspeak, streamOnly},
+	{"abcd", "hex:abcd", ownFiller, streamOnly},
 	{"yellowsub", "YELLOW SUBMARINE", refCryptopals, ""},
 	{"sixteen", "Sixteen byte key", refPyCryptodome, ""},
 	{"sp800a128", "hex:2b7e151628aed2a6abf7158809cf4f3c", refSP80038A, "aes"},
 	{"sp800a192", "hex:8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", refSP80038A, "aes"},
 	{"sp800a256", "hex:603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", refSP80038A, "aes"},
-}
-
-// FamilyKey is one entry of the families set: a key that a public report gives for a
-// malware family.
-type FamilyKey struct {
-	Tag    string `json:"tag"`
-	Key    string `json:"key"`    // text, or hex digits after hex:
-	Family string `json:"family"` // the family, and what the key protects there
-	Source string `json:"source"` // the report that publishes the key
-	Only   string `json:"only"`   // the transform the key is for: rc4 or xorkey
 }
 
 // fileKeysParam is where a step's parameters carry the keys read from --keys-file. No
@@ -215,7 +227,7 @@ func (ks keySizes) fit(b []byte) (key []byte, ok bool) {
 var keyParams = []ParamSpec{
 	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does"},
 	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several",
-		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "families", "file"}},
+		Values: []string{"null", "ff", "seq", "ascii", "common", "default", "all", "file"}},
 }
 
 // resolveKeys lists the keys a cipher step tries, each fitted to the cipher.
@@ -269,21 +281,9 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		}
 	}
 	for _, name := range names {
-		if name == "families" {
-			for _, c := range FamilyKeys {
-				if c.Only != cipherID {
-					continue
-				}
-				b, _ := ParseKey(c.Key)
-				if k, ok := ks.fit(b); ok {
-					add(c.Tag, k)
-				}
-			}
-			continue
-		}
 		if name == "common" {
 			for _, c := range CommonKeys {
-				if c.Only != "" && c.Only != cipherID {
+				if !c.For(cipherID) {
 					continue
 				}
 				b, _ := ParseKey(c.Key)
@@ -314,9 +314,17 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 	return out, nil
 }
 
-// xorKeys lists the keys an xorkey step tries under a key set: the family keys for
-// families, and the keys of --keys-file under either set. A key of one byte, or of one
-// byte repeated, is left out: that is the xor modifier.
+// XorKeySets lists the key sets an xorkey step takes: those of the ciphers that hold a
+// key of more than one byte value.
+var XorKeySets = []string{"seq", "ascii", "common", "default", "all", "file"}
+
+// xorKeySizes are the lengths, in bytes, of the generated keys an xorkey step tries.
+var xorKeySizes = []int{4, 8, 16}
+
+// xorKeys lists the keys an xorkey step tries under a key set: the counting sequences and
+// typed-in text of the generated sets at 4, 8 and 16 bytes, the common keys at their own
+// length (XOR repeats a key, so nothing is padded), and the keys of --keys-file under any
+// set. A key of one byte, or of one byte repeated, is left out: that is the xor modifier.
 func xorKeys(set string, fileKeys []Key) ([]Key, error) {
 	var out []Key
 	seen := map[string]bool{}
@@ -326,17 +334,33 @@ func xorKeys(set string, fileKeys []Key) ([]Key, error) {
 			out = append(out, Key{tag, b})
 		}
 	}
+	var names []string
 	switch set {
-	case "families":
-		for _, c := range FamilyKeys {
-			if c.Only == "xorkey" {
-				b, _ := ParseKey(c.Key)
-				add(c.Tag, b)
-			}
-		}
+	case "default":
+		names = []string{"seq", "ascii"}
+	case "all":
+		names = []string{"seq", "ascii", "common"}
 	case "file":
 		if len(fileKeys) == 0 {
 			return nil, fmt.Errorf("keys=file needs a keys file: pass --keys-file FILE")
+		}
+	default:
+		names = []string{set}
+	}
+	for _, name := range names {
+		if name == "common" {
+			for _, c := range CommonKeys {
+				if c.For("xorkey") {
+					b, _ := ParseKey(c.Key)
+					add(c.Tag, b)
+				}
+			}
+			continue
+		}
+		for _, n := range xorKeySizes {
+			for _, k := range generated(name, n) {
+				add(fmt.Sprintf("%s_%d", k.Tag, n*8), k.Bytes)
+			}
 		}
 	}
 	for _, k := range fileKeys {

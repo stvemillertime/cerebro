@@ -23,13 +23,12 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `decoded` | 26 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, and add-and-XOR by position. About 2,400 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key). |
 | `compress` | 1 | Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input. |
 | `layout` | 9 | Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes. |
-| `crypto` | 24 | Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. About 450 to 650 patterns per input, so three inputs fit the default --max-patterns. Your own keys go in --keys-file or -t 'aes(key=…)'. |
-| `families` | 28 | Opt-in family data: what public reports give for named malware families, each entry checked against its report. Base64 under the alphabets of Siesta, Seinup, ROADSWEEP and CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; the Lazarus SQCSVC traffic encoding; and API hashes with the constants of SUNBURST (FNV-1a, 64 bits, XOR), of the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and of six djb2 variants in OALabs HashDB. No other set but all, and no other key set, holds any of this. Narrow by nature: a pattern says a known family's scheme was used on your string, and the RC4 patterns match only at the start of the encrypted data. About 1,000 patterns for a 12-character input. |
-| `hash` | 47 | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) \| imm_x86' asks for the instruction itself. Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 60 patterns per input. Seeds and other constants from samples are in the families set. |
+| `crypto` | 26 | Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords, filler constants and published example keys; block ciphers in ECB and in CBC with a zero IV; and repeating XOR under the common keys and the counting sequences, at every position of the key. Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. About 650 to 850 patterns per input, so three short inputs fit the default --max-patterns and longer ones need it raised. Your own keys go in --keys-file or -t 'aes(key=…)'. |
+| `hash` | 55 | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) \| imm_x86' asks for the instruction itself. Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB. |
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 302 | Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions. |
 | `tight` | 102 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 680 | Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. About 26,500 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `all` | 662 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 25,800 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -48,7 +47,6 @@ Stack-string mutations exist once per architecture, as `stack_ARCH`: `x86`, `x64
 - **decoded**: [`xorinc`](#xorinc) [`xordec`](#xordec) [`addinc`](#addinc) [`subinc`](#subinc) [`xorprev`](#xorprev) [`xorchain`](#xorchain) [`xorkey`](#xorkey) [`xorskip`](#xorskip) [`xoralt`](#xoralt) [`xorsum`](#xorsum) [`seedadd`](#seedadd) [`subprev`](#subprev) [`addchain`](#addchain) [`addxorinc`](#addxorinc)
 - **encoding**: [`hex`](#hex) [`xesc`](#xesc) [`decimal`](#decimal) [`octal`](#octal) [`binary`](#binary) [`bytearray`](#bytearray) [`url`](#url) [`percentu`](#percentu) [`htmlent`](#htmlent) [`uesc`](#uesc) [`qp`](#qp) [`utf7`](#utf7) [`ebcdic`](#ebcdic) [`bcd`](#bcd) [`nibbles`](#nibbles)
 - **script**: [`fromcharcode`](#fromcharcode) [`vbachr`](#vbachr) [`pschar`](#pschar) [`split`](#split) [`caret`](#caret) [`backtick`](#backtick)
-- **family**: [`bloodalchemy`](#bloodalchemy) [`sqcsvc`](#sqcsvc)
 - **hash**: [`hash`](#hash) [`imm_x86`](#imm_x86)
 - **layout**: [`lenprefix`](#lenprefix)
 - **modifier**: [`ascii`](#ascii) [`wide`](#wide) [`nocase`](#nocase) [`fullword`](#fullword) [`private`](#private) [`xor`](#xor) [`base64`](#base64) [`base64wide`](#base64wide)
@@ -909,7 +907,7 @@ The string encrypted with RC4. RC4 has no nonce: the same key always gives the s
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `offset` | range | `0` | Position of the string in the encrypted data, or a range of positions (one pattern each) |
 | `drop` | int | `0` | Keystream bytes thrown away before encrypting (RC4-drop[n]) |
 
@@ -934,7 +932,7 @@ The string encrypted with ChaCha20 (20 rounds, 256-bit key) under an all-zero no
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `offset` | range | `0` | Position of the string in the encrypted data, or a range of positions (one pattern each) |
 | `counter` | int | `0` | Starting block counter; each block is 64 bytes of keystream |
 
@@ -958,7 +956,7 @@ The string encrypted with Salsa20/20 (256-bit key) under an all-zero 64-bit nonc
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `offset` | range | `0` | Position of the string in the encrypted data, or a range of positions (one pattern each) |
 | `counter` | int | `0` | Starting block counter; each block is 64 bytes of keystream |
 
@@ -983,7 +981,7 @@ The string encrypted with AES-128, AES-192 and AES-256. The generated key sets (
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-15, or a range (one pattern each). ECB only |
@@ -1011,7 +1009,7 @@ The string encrypted with single DES. DES ignores the lowest bit of every key by
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1036,7 +1034,7 @@ The string encrypted with Triple DES (encrypt, decrypt, encrypt): a 24-byte key,
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1061,7 +1059,7 @@ The string encrypted with Blowfish (16 rounds; each block read as two big-endian
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1087,7 +1085,7 @@ The string encrypted with the Tiny Encryption Algorithm (32 cycles, 128-bit key)
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1115,7 +1113,7 @@ The string encrypted with XTEA (32 cycles, 128-bit key). Modified round counts o
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `mode` | enum | `ecb` | ecb: each block on its own. cbc: chained, with an all-zero IV One of: `ecb`, `cbc`. |
 | `pad` | enum | `auto` | What is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form One of: `auto`, `none`, `pkcs7`, `zero`, `nul`, `all`. |
 | `offset` | range | `0` | Position of the string within a block, 0-7, or a range (one pattern each). ECB only |
@@ -1141,7 +1139,7 @@ The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `key` | string |  | One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does |
-| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several One of: `null`, `ff`, `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 | `endian` | enum | `little` | Byte order of the 32-bit words of key and data. little: the reference C code on x86, x64 and ARM. big: network order, and big-endian processors One of: `little`, `big`. |
 | `length` | bool | `false` | Append the length of the string as a final 32-bit word before encrypting |
 
@@ -1284,7 +1282,7 @@ References:
 
 `xorkey(key?,phase?,keys?)` — XOR with a repeating key
 
-XOR with a known key of several bytes, repeated. The string can start at any position of the key, so there is one pattern for each. A key of one byte, or of one byte repeated, is refused: that is what the xor modifier does. keys= takes a set of keys in place of one: families, the repeating XOR keys that public reports give for malware families (see `cerebro list`), or file, the keys of --keys-file. Keys from --keys-file are added to families as well.
+XOR with a known key of several bytes, repeated. The string can start at any position of the key, so there is one pattern for each. A key of one byte, or of one byte repeated, is refused: that is what the xor modifier does. keys= takes a set of keys in place of one, the sets the ciphers take (see `cerebro list`): seq and ascii, counting sequences and typed-in text at 4, 8 and 16 bytes; common, the common passwords, placeholder words and filler constants at their own length; default, seq and ascii together; all, default and common together; or file, the keys of --keys-file. Keys from --keys-file are added to any set. About 330 patterns for keys=all, one for each position of each key.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1292,7 +1290,7 @@ XOR with a known key of several bytes, repeated. The string can start at any pos
 |---|---|---|---|
 | `key` | string |  | The key: text, or hex digits after hex: (hex:deadbeef) |
 | `phase` | enum | `all` | all: one pattern for each position of the key the string can start at. first: the string starts where the key starts One of: `all`, `first`. |
-| `keys` | enum |  | A set of keys to try when no key is given, one group of patterns for each. In a pattern identifier each key has a tag (the family key's tag, or f3 for line 3 of the keys file) One of: `families`, `file`. |
+| `keys` | enum |  | A set of keys to try when no key is given, one group of patterns for each. In a pattern identifier each key has a tag (seq1_32 for the 4-byte key 01 02 03 04, password, deadbeef, or f3 for line 3 of the keys file) One of: `seq`, `ascii`, `common`, `default`, `all`, `file`. |
 
 Examples:
 
@@ -1839,50 +1837,6 @@ Examples:
 
 - `backtick`: `"iex"` → `` "i`e`x" ``
 - `backtick`: `"net"` → `` "n`et" ``
-
-## Family: family
-
-### bloodalchemy
-
-`bloodalchemy(k)` — BLOODALCHEMY string entry
-
-An entry of the encrypted string blob of the BLOODALCHEMY backdoor, as Elastic Security Labs describes it: one key byte, then the string. Each byte is XORed with the key, and after byte i the key is rotated left by (i mod 5)+1 bits and added to itself (mod 256). The key differs from string to string, so a range gives one pattern per key.
-
-- Kind: `bytes` · Align: `start`
-- Limit: Matches only when the string starts an entry: the key byte is part of the pattern and the key moves with the position. The entry may go on after the string. In the configuration blob a length byte comes before the key byte (ITOCHU Cyber & Intelligence); the pattern still matches there.
-
-| Parameter | Type | Default | Meaning |
-|---|---|---|---|
-| `k` | range | required | Key byte or range of key bytes, 1-255 |
-
-Examples:
-
-- `bloodalchemy(0x9b)`: `"%AppData%"` → `"\x9b\xbe\x93mu\x11\x9e\x8a\x98\xed"`
-- `bloodalchemy(0x7f)`: `"%AUTOPATH%"` → `"\x7fZ<'Q\x1a\xaf\xbf\xad\x80q"`
-- `bloodalchemy(0x94)`: `"%LocalAppData%\\Programs"` → `"\x94\xb1\xf1\xdc34\x93\xbf\x89\xb8\x10\xbf\xefht:b\xe4\x9f\x10\x9c\xaa\x0f\x98"`
-- `bloodalchemy(0x60)`: `"%ProgramFiles%"` → `` "`Ep\xd2ʘ\x8c\x9a\x87\a<\x93\x9b\x8a\xed" ``
-
-References:
-
-- <https://www.elastic.co/security-labs/disclosing-the-bloodalchemy-backdoor>
-- <https://blog-en.itochuci.co.jp/entry/2024/05/23/090000>
-
-### sqcsvc
-
-`sqcsvc` — Lazarus SQCSVC traffic
-
-The byte encoding of the C2 traffic of the Lazarus SQCSVC backdoor (sqcsvc.dll), from Lexfo's "The Lazarus Constellation", page 23: every byte goes through 20 rounds of XOR with k and subtract k, for k = i mod 256 with i from 1870 to 5423 in steps of 187. There is no key and no dependence on position: it is a fixed substitution of bytes, in one pattern.
-
-- Kind: `bytes` · Align: `any`
-- Limit: Matches at any offset of the encoded data. This is the routine found in the payload; the function Lexfo publishes to decrypt captured traffic is its inverse, so this is the form on the wire. The traffic runs inside a fake TLS session on port 443, so look for it in captures and memory, not in the file.
-
-Examples:
-
-- `sqcsvc`: `"cmd.exe"` → `"\xeb}|\xfe\xa5\xe8\xa5"`
-
-References:
-
-- <https://blog.lexfo.fr/ressources/Lexfo-WhitePaper-The_Lazarus_Constellation.pdf>
 
 ## Family: hash
 

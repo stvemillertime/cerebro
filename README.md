@@ -126,12 +126,11 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plus plain single-byte XOR | about 2,400, so raise `--max-patterns`; more for longer inputs |
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
-| `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys | 434; about 430 to 620 for other lengths |
-| `families` | Opt-in family data, each entry checked against the public report it cites: base64 under the alphabets of Siesta, Seinup, ROADSWEEP/CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; RC4 and repeating XOR under the `families` key set; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries; Lazarus SQCSVC traffic; API hashes with the constants of SUNBURST, the Amatera Stealer loader and six djb2 variants from OALabs HashDB | about 1,000 |
-| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries | about 60; use `--condition N` |
+| `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys; repeating XOR (`xorkey`) under the common keys, filler constants such as `DEADBEEF` and the counting sequences | 663; about 650 to 850 for other lengths |
+| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | about 65; use `--condition N` |
 | `stack` | Stack strings: every form for every architecture; narrow it with `--arch` | about 210 for all 27 architectures, 21 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key | about 1,000 per architecture (500 for a few); about 20,800 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `families`, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 26,500 for all 27 architectures |
+| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 25,800 for all 27 architectures |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -316,14 +315,15 @@ mutation's limit, and rule comments repeat it per pattern.
   DEFLATE with codes built for the data, and range-coded formats (LZMA), give no fixed
   pattern.
 - **Length prefixes** (`layout`) match only when the input is the whole stored string.
-- **Family data is opt-in.** The generic sets and the generic key sets (`null`, `ff`, `seq`,
-  `ascii`, `common`, `default`, `all`) hold nothing taken from a malware family. Alphabets,
-  keys and fixed chains that public reports give for a family live only in the `families`
-  set and the `families` key set (`rc4(keys=families)`, `xorkey(keys=families)`), and the
-  family alphabets are used by name (`base64(alphabet=lowzero)`). `cerebro list` shows each
-  with its family and report. An entry is there only if its report prints it in full and
-  applies it to the plain data; [CREDITS.md](CREDITS.md) lists the sources. `xorkey` also
-  takes `keys=file`, so `--keys-file` works for repeating XOR keys as it does for ciphers.
+- **No keys or schemes of single malware families.** A key is built in only when anybody
+  might have used it: all zero, counting bytes, typed-in text, a common password, a filler
+  constant such as `DEADBEEF`. The key sets are the same for the ciphers and for repeating
+  XOR: `xorkey(keys=common)`, `xorkey(keys=seq)`, `xorkey(keys=all)` (`null` and `ff` are
+  single-byte XOR, which the `xor` modifier does). A key from a report on one family goes
+  in `--keys-file` or `-t 'rc4(key=…)'`; `xorkey` takes `keys=file` too. The one exception
+  is a few base64 alphabets that reports give for a family: they are taken by name
+  (`base64(alphabet=lowzero)`), no set uses them, and `cerebro list` shows each with its
+  family and report; [CREDITS.md](CREDITS.md) lists the sources.
 - **API hashing is opt-in, and weak one name at a time.** The `hash` set and the `hash`
   step turn a name into the 4 or 8 bytes of its hash value, which is all a program that
   resolves functions by hash keeps. A 4-byte pattern matches by chance about once in every
@@ -335,7 +335,7 @@ mutation's limit, and rule comments repeat it per pattern.
   same value twice, so `N of them` means N different hashes. `hash(ror13) | imm_x86` asks
   for the value as the constant of an x86 or x64 `push`, `mov` or `cmp`. A known seed or
   final XOR goes in `-t`: `hash(djb2,seed=0,case=upper)`, `hash(fnv1a,xor=0x67f)`. The
-  seeds that public sources give are in the `families` set, not in `hash`. A hash routine
+  seeds that public sources give are part of the `hash` set. A hash routine
   that is none of the listed algorithms (many families have their own) gives no pattern.
 - **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys, and plain
   single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`

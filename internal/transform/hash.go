@@ -13,8 +13,8 @@ import (
 
 // API hashing: code that looks a function up by the hash of its name holds the hash and
 // not the name. The hash step turns a name into that value; imm_x86 wraps a value in the
-// instructions that carry it. Both are opt-in: only the hash set uses them, and the
-// families set for the seeds that reports give.
+// instructions that carry it. Both are opt-in: only the hash set uses the hash step, with
+// the seeds that public sources give, and no set uses imm_x86.
 
 const (
 	refHashDB     = "https://github.com/OALabs/hashdb"

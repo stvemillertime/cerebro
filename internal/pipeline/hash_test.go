@@ -65,11 +65,11 @@ func TestHashStep(t *testing.T) {
 	}
 }
 
-// The seeded variants of the families set. poly31: the seven constants in Paul Newton's
+// The seeded variants of the hash set. poly31: the seven constants in Paul Newton's
 // write-up of the ClickFix loader, the first also in eSentire's of Amatera Stealer. djb2:
 // TEST_1 of the HashDB file named, the hash of hashDBText.
 func TestSeededHashes(t *testing.T) {
-	fam := setPipelines(t, "families")
+	fam := setPipelines(t, "hash")
 	check := func(step, in string, want uint32) {
 		t.Helper()
 		if got := only(t, step, []byte(in)); !bytes.Equal(got, le32(want)) {
@@ -80,7 +80,7 @@ func TestSeededHashes(t *testing.T) {
 			found = found || f == step
 		}
 		if !found {
-			t.Errorf("the families set lacks %s", step)
+			t.Errorf("the hash set lacks %s", step)
 		}
 	}
 	for name, want := range map[string]uint32{"LoadLibraryA": 0x350cd94e, "GetProcAddress": 0x13f0e1aa, "VirtualAlloc": 0x91a71a6c, "VirtualProtect": 0xe8315c46,
@@ -99,7 +99,7 @@ func TestSeededHashes(t *testing.T) {
 		found = found || f == sunburst
 	}
 	if !found {
-		t.Errorf("the families set lacks %s", sunburst)
+		t.Errorf("the hash set lacks %s", sunburst)
 	}
 	// case=or20 is the loader's own "| 0x20", which is not lower-casing: it changes an underscore.
 	if a, b := only(t, "hash(poly31,case=or20)", []byte("_wcsicmp")), only(t, "hash(poly31,case=lower)", []byte("_wcsicmp")); bytes.Equal(a, b) {
@@ -107,11 +107,10 @@ func TestSeededHashes(t *testing.T) {
 	}
 }
 
-// API hashing is opt-in: only the hash set and the families set (and all, which is every
-// set together) hold a hash step, and a
-// seed or a final XOR, which come from samples, only in families. No set holds imm_x86:
-// the bare value already matches inside an instruction, and two patterns for one value
-// would let a single constant satisfy --condition 2.
+// API hashing is opt-in: only the hash set (and all, which is every set together) holds
+// a hash step, the variants with a seed or a final XOR from samples included. No set
+// holds imm_x86: the bare value already matches inside an instruction, and two patterns
+// for one value would let a single constant satisfy --condition 2.
 func TestHashSetsAreOptIn(t *testing.T) {
 	n := map[string]int{}
 	for _, s := range sets.All() {
@@ -131,14 +130,13 @@ func TestHashSetsAreOptIn(t *testing.T) {
 					continue
 				}
 				n[s.Name]++
-				seeded := st.Params.Str("seed") != "" || st.Params.Str("xor") != ""
-				if s.Name != "hash" && s.Name != "families" || seeded != (s.Name == "families") {
+				if s.Name != "hash" {
 					t.Errorf("set %s holds %s", s.Name, p)
 				}
 			}
 		}
 	}
-	if n["hash"] == 0 || n["families"] == 0 || len(n) != 2 {
+	if n["hash"] == 0 || len(n) != 1 {
 		t.Errorf("hash steps by set: %v", n)
 	}
 	// Every algorithm is in the hash set.

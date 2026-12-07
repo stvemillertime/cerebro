@@ -71,13 +71,11 @@ var layered = cat(encodedTwice, []string{
 // alphabets lists base64 under every named alphabet that belongs to no malware family:
 // as the YARA-X modifier where it accepts the alphabet (one pattern), written out per
 // alignment where it does not.
-func alphabets() []string { return alphabetsOf(false) }
-
-func alphabetsOf(family bool) []string {
+func alphabets() []string {
 	var out []string
 	for _, a := range transform.Base64Alphabets() {
 		switch {
-		case (a.Family != "") != family:
+		case a.Family != "": // from a report on one malware family: by name only
 		case a.Name == "uu": // the uuencode step above
 		case transform.ModifierAlphabet(a.Chars):
 			out = append(out, "base64(alphabet="+a.Name+")")
@@ -132,18 +130,9 @@ func layout() []string {
 	return out
 }
 
-// familyChains are the fixed chains of steps that reports give for a family. The source
-// of each is in CREDITS.md and in the README.
-var familyChains = []string{
-	"add(0x7a) | xorb(0x25) | base64",           // LCPDot (Lazarus, Operation Dream Job): the C2 server information
-	"base64x(alphabet=lowzero) | xor(0xff)",     // LOWZERO (TA413): the C2 field of the configuration, base64 and then NOT
-	"rc4(key=CreateThread) | xor(0x77)",         // LOWKEY (APT41): backdoor traffic after its 16-byte header
-	"addxorinc(0x27) | base64(alphabet=bs2005)", // BS2005 (Ke3chang): data sent to the C2 server, in the sample whose constant ESET gives
-}
-
 // seededHashes are API hashes with a starting value or a final XOR that a public source
-// gives: the same algorithms as the hash set, with a constant taken from samples, so they
-// are family data. The sources are in CREDITS.md and in the README.
+// gives: the algorithms of the hash set with a constant seen in samples, which other code
+// can use again. They are part of the hash set. The sources are in CREDITS.md and in the README.
 var seededHashes = []string{
 	"hash(fnv64a,case=lower,xor=6605813339339102567)", // SUNBURST: process, service and driver names
 	"hash(poly31,case=or20,seed=0x6c6c6a62)",          // the reflective loader of Amatera Stealer and of a ClickFix chain: export names
@@ -167,28 +156,10 @@ func apiHashes() []string {
 			out = append(out, "hash("+a.ID+c+")")
 		}
 	}
-	return append(out, "hash(ror13,case=upper,wide=true,nul=true)", // a library name as block_api hashes it
+	out = append(out, "hash(ror13,case=upper,wide=true,nul=true)", // a library name as block_api hashes it
 		"hash(blockapi,module=common)")
+	return append(out, seededHashes...)
 }
-
-// families is the opt-in family data: base64 under each family alphabet, RC4 and
-// repeating XOR under the family keys, bare and as base64 text, the fixed chains, and the
-// family transforms, and the API hashes with a seed from samples.
-func families() []string {
-	out := alphabetsOf(true)
-	out = append(out, "rc4(keys=families)", "rc4(keys=families) | base64", "xorkey(keys=families)", "xorkey(keys=families) | base64", "xorkey(keys=families) | hex | nocase", "utf16le | xorkey(keys=families)")
-	out = append(out, familyChains...)
-	out = append(out, seededHashes...)
-	for _, t := range transform.All() {
-		if t.Family == "family" {
-			out = append(out, familyPipelines[t.ID]...)
-		}
-	}
-	return out
-}
-
-// familyPipelines is how the families set uses each family transform.
-var familyPipelines = map[string][]string{"bloodalchemy": {"bloodalchemy(1-255)"}, "sqcsvc": {"sqcsvc"}}
 
 // crypto is every cipher under the default keys and the common ones. Block ciphers in ECB
 // and in CBC with a zero IV; the padding form is chosen by the length of the string.
@@ -202,7 +173,10 @@ func crypto() []string {
 			out = append(out, c+"(keys=all"+e+")", c+"(keys=all,mode=cbc"+e+")")
 		}
 	}
-	return append(out, "xxtea(keys=all)", "xxtea(keys=all,length=true)", "xxtea(keys=all,endian=big)", "xxtea(keys=all,endian=big,length=true)")
+	out = append(out, "xxtea(keys=all)", "xxtea(keys=all,length=true)", "xxtea(keys=all,endian=big)", "xxtea(keys=all,endian=big,length=true)")
+	// Repeating XOR under the common keys and the counting sequences. The typed-in text keys
+	// (keys=ascii, keys=all) are left to -t: with them three inputs pass the default --max-patterns.
+	return append(out, "xorkey(keys=common)", "xorkey(keys=seq)")
 }
 
 func ciphers() []string {
@@ -340,16 +314,13 @@ var all = []Set{
 	{"compress", "Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. " +
 		"LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input.", compressed},
 	{"layout", "Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes.", layout()},
-	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords and published example keys; block ciphers in ECB and in CBC with a zero IV. " +
+	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords, filler constants and published example keys; block ciphers in ECB and in CBC with a zero IV; and repeating XOR under the common keys and the counting sequences, at every position of the key. " +
 		"Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). " +
 		"A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. " +
-		"About 450 to 650 patterns per input, so three inputs fit the default --max-patterns. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
-	{"families", "Opt-in family data: what public reports give for named malware families, each entry checked against its report. Base64 under the alphabets of Siesta, Seinup, ROADSWEEP and CHIMNEYSWEEP, LOWZERO, DarkGate, AstarionRAT and BS2005; " +
-		"RC4 and repeating XOR under the keys of the families key set (see `cerebro list`), bare, as base64 and, for XOR, as hex text and over UTF-16; the fixed chains of LCPDot, LOWZERO, LOWKEY and BS2005; BLOODALCHEMY string entries under every key byte; the Lazarus SQCSVC traffic encoding; and API hashes with the constants of SUNBURST (FNV-1a, 64 bits, XOR), of the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and of six djb2 variants in OALabs HashDB. " +
-		"No other set but all, and no other key set, holds any of this. Narrow by nature: a pattern says a known family's scheme was used on your string, and the RC4 patterns match only at the start of the encrypted data. About 1,000 patterns for a 12-character input.", families()},
+		"About 650 to 850 patterns per input, so three short inputs fit the default --max-patterns and longer ones need it raised. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
 	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +
 		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
-		"Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 60 patterns per input. Seeds and other constants from samples are in the families set.", apiHashes()},
+		"Narrow by nature: a pattern is 4 or 8 bytes, so give several names and ask for more than one of them (--condition 2 or more). About 65 patterns per input. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB.", apiHashes()},
 	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
 	{"stack", "Stack strings: every form for every architecture (narrow with --arch). The string is built on the stack by code, so these are hex patterns over instructions.", perArch(stackForms)},
 	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Up to 1,000 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
@@ -367,8 +338,8 @@ func init() {
 			}
 		}
 	}
-	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in families and hash sets and tight strings included. " +
-		"About 26,500 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
+	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in hash set and tight strings included. " +
+		"About 25,800 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 

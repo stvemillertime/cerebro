@@ -13,14 +13,17 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 - **Every source is credited.** A mutation carries `Refs` (the write-up, specification or
   test-vector source), and [CREDITS.md](CREDITS.md) gets a row. Alphabets, keys and test
   vectors need a source someone else can check; nothing from memory.
-- **Family data is opt-in.** Nothing taken from a malware family goes into a generic set
-  or key set. An alphabet, key or chain that a public report gives for a family goes in
-  `internal/transform/familydata.go` (or `familyChains` in `internal/sets/sets.go`), with
-  the family and the report, only after it is checked character for character against the
-  report itself, and only if the report applies it to the plain data. It needs a known
-  answer in `familyVectors` (`internal/pipeline/family_test.go`). A hash seed or final XOR
-  from a sample goes in `seededHashes` in `internal/sets/sets.go` on the same terms, with a
-  value its source publishes in `internal/pipeline/hash_test.go`.
+- **Nothing of one malware family.** A key, a fixed chain of steps or a transform that
+  only one family uses does not go in: it is a guess that helps nobody else, and it belongs
+  in `--keys-file` or `-t`. A key goes into `CommonKeys` (`internal/transform/keys.go`)
+  when anybody might have typed it: a common password, a placeholder, a filler constant.
+  The base64 alphabets in `internal/transform/familydata.go` are the one exception; they
+  are taken by name and no set may use them (`TestNoFamilyData`). One more needs the
+  family, the report, a check character for character against the report, and a known
+  answer in `familyVectors` (`internal/pipeline/alphabet_test.go`). A hash seed or final XOR
+  that public sources give from samples goes in `seededHashes` in `internal/sets/sets.go`,
+  which is part of the `hash` set, with a value its source publishes in
+  `internal/pipeline/hash_test.go`.
 - **Say what a pattern cannot do.** If it matches only at the start of the data or on a
   block boundary, set `Align` and write `Limits`.
 - **No dependencies** beyond the standard library and `golang.org/x/crypto` without
