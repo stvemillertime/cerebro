@@ -16,7 +16,7 @@ func shiftLetters(in []byte, k int, which string) []byte {
 var lettersParam = enum("case", "Which letters are rotated. lower or upper leaves the other case as it is, as a decoder that tests for one range of letters does", "both", "both", "lower", "upper")
 
 func init() {
-	sub := func(t *Transform) *Transform { t.Family, t.Kind, t.SamePos = "substitute", Bytes, true; return t }
+	sub := func(t *Transform) *Transform { t.Family, t.Kind = "substitute", Bytes; return t }
 	register(
 		sub(&Transform{ID: "rot13", Label: "ROT13", ValueRefs: map[string]string{"lower": refMachete}, Desc: "Letters rotated 13 places; everything else unchanged. case=lower or case=upper rotates one case only (Machete names the files it steals with ROT13 of the lowercase letters).",
 			Params:   []ParamSpec{lettersParam},

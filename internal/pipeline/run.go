@@ -52,16 +52,8 @@ func xorOfInput(p ir.Pattern, input []byte) (byte, bool) {
 
 // Run applies the pipeline to one input. A step that can't handle the input gives no
 // outputs and one diagnostic.
-func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) { return pl.RunAt(input, -1) }
-
-// RunAt is Run for an input that declares where it starts in the plaintext; a negative
-// position declares nothing. The steps whose output depends on the position (the ciphers,
-// a repeating XOR key) are run there. The position holds through the steps before them
-// that keep every byte in its place; after any other step it is no longer known, and a
-// step that needs it is skipped.
-func (pl *Pipeline) RunAt(input []byte, at int) ([]Output, []diag.Diagnostic) {
+func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 	cur := []item{{bytes: input}}
-	lost := "" // the step after which the declared position no longer holds
 	var emitted []transform.Emitted
 	var emittedVariants [][]string
 	fail := func(sev string, st Step, err error) ([]Output, []diag.Diagnostic) {
@@ -78,18 +70,7 @@ func (pl *Pipeline) RunAt(input []byte, at int) ([]Output, []diag.Diagnostic) {
 				if len(c.bytes) < st.T.MinLen {
 					return fail(diag.Info, st, fmt.Errorf("needs at least %d bytes, skipped", st.T.MinLen))
 				}
-				params := st.Params
-				if at >= 0 && st.T.Positional {
-					// A step that matches anywhere (a repeating XOR key at every position of
-					// the key) needs no position; one that does not cannot do without it.
-					if lost != "" && at > 0 && st.T.Align != transform.AlignAny {
-						return fail(diag.Info, st, fmt.Errorf("the input is at position %d of the plaintext, and after %s that is not where its bytes are, skipped", at, lost))
-					}
-					if lost == "" {
-						params = params.At(at)
-					}
-				}
-				vs, err := st.T.Apply(c.bytes, params)
+				vs, err := st.T.Apply(c.bytes, st.Params)
 				if err != nil {
 					return fail(diag.Error, st, err)
 				}
@@ -102,9 +83,6 @@ func (pl *Pipeline) RunAt(input []byte, at int) ([]Output, []diag.Diagnostic) {
 				}
 			}
 			cur = next
-			if !st.T.SamePos && lost == "" {
-				lost = st.T.ID
-			}
 		case transform.Emitter:
 			for _, c := range cur {
 				if len(c.bytes) < st.T.MinLen {

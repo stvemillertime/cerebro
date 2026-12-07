@@ -43,28 +43,6 @@ func (p Params) Int(name string) int { n, _ := p[name].(int); return n }
 // Bool returns a bool parameter (false if absent).
 func (p Params) Bool(name string) bool { b, _ := p[name].(bool); return b }
 
-// posParam is where a step's parameters carry the position an input declares for itself
-// in the plaintext. No parameter a user can write has this name.
-const posParam = "\x00pos"
-
-// MaxPos is the furthest position an input can declare: a megabyte of keystream for each
-// key is what a stream cipher step then makes.
-const MaxPos = 1<<20 - 1
-
-// At returns the parameters for an input that is known to start at pos of the plaintext.
-func (p Params) At(pos int) Params {
-	q := make(Params, len(p)+1)
-	for k, v := range p {
-		q[k] = v
-	}
-	q[posParam] = pos
-	return q
-}
-
-// Pos returns the position the input declared for itself in the plaintext, and whether it
-// declared one. With none the position is 0 and a step does what its own parameters say.
-func (p Params) Pos() (int, bool) { n, ok := p[posParam].(int); return n, ok }
-
 // Keyed is one value of an expanded range, with its variant suffix.
 type Keyed struct {
 	V    int
@@ -141,8 +119,6 @@ type Transform struct {
 	StepOnly      bool                 // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
 	KeepsXor      bool                 // moves or inverts bytes: a byte XOR before this step is the same XOR after it
 	NamedIdents   bool                 // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
-	Positional    bool                 // its output depends on where the string is in the plaintext: it takes the position an input declares (Params.Pos)
-	SamePos       bool                 // byte i of its output stands for byte i of its input, so a declared position still holds after it
 	Check         func(p Params) error // optional check across parameters, run when a pipeline is resolved
 	Apply         func(in []byte, p Params) ([]Variant, error)
 	Modifier      func(p Params) ir.Modifier

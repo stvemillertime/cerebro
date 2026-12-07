@@ -1,7 +1,7 @@
 package transform
 
 func keyed(id, label, desc, param string, max int, ex Example, f func(b byte, k int) byte) *Transform {
-	return &Transform{ID: id, Family: "arith", Kind: Bytes, Label: label, Desc: desc, CaseSensitive: true, SamePos: true,
+	return &Transform{ID: id, Family: "arith", Kind: Bytes, Label: label, Desc: desc, CaseSensitive: true,
 		Params:   []ParamSpec{{Name: param, Type: "range", Desc: "Value or range of values", Required: true, Bounded: true, Min: 1, Max: max}},
 		Examples: []Example{ex},
 		Apply: func(in []byte, p Params) ([]Variant, error) {
@@ -24,7 +24,7 @@ func init() {
 			Example{"rol(1)", "\x81A", "\x03\x82"}, func(b byte, n int) byte { return b<<n | b>>(8-n) }),
 		keyed("ror", "rotate right n", "Every byte rotated right n bits.", "n", 7,
 			Example{"ror(1)", "\x03\x82", "\x81A"}, func(b byte, n int) byte { return b>>n | b<<(8-n) }),
-		&Transform{ID: "not", Family: "arith", Kind: Bytes, Label: "bitwise NOT", CaseSensitive: true, SamePos: true,
+		&Transform{ID: "not", Family: "arith", Kind: Bytes, Label: "bitwise NOT", CaseSensitive: true,
 			Desc:     "Every byte inverted. Same as XOR 0xff, so on its own the xor modifier already covers it; useful as a pipeline step.",
 			Examples: []Example{{"not", "\x00\xf0A", "\xff\x0f\xbe"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {

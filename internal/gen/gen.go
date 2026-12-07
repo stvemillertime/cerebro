@@ -18,18 +18,6 @@ type Input struct {
 	Value []byte
 	Name  string // used in identifiers and comments
 	Hex   bool   // raw bytes given as hex; Name already says so
-	// Placed says the input declares where it starts in the plaintext, and At is that
-	// position: the header of a file format, a string at a fixed place of a structure.
-	// The ciphers and the repeating XOR key encrypt it there.
-	Placed bool
-	At     int
-}
-
-func (in Input) pos() int {
-	if in.Placed {
-		return in.At
-	}
-	return -1
 }
 
 // Grouping modes: how patterns are divided into rules.
@@ -276,7 +264,7 @@ func Generate(o Options) *Result {
 			default:
 				base = prefix + "_" + pl.Family
 			}
-			outs, ds := pl.RunAt(in.Value, in.pos())
+			outs, ds := pl.Run(in.Value)
 			for _, d := range ds {
 				d.Input, d.Pipeline = in.Name, pl.Text
 				res.Diagnostics = append(res.Diagnostics, d)

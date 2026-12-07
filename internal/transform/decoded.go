@@ -78,7 +78,7 @@ var phaseParam = enum("phase", "all: one pattern for each position of the key th
 
 func init() {
 	single := func(id, label, desc string, ex Example, f func(byte) byte) *Transform {
-		return &Transform{ID: id, Family: "arith", Kind: Bytes, Label: label, Desc: desc, CaseSensitive: true, SamePos: true, Examples: []Example{ex}, Refs: []string{refFloss},
+		return &Transform{ID: id, Family: "arith", Kind: Bytes, Label: label, Desc: desc, CaseSensitive: true, Examples: []Example{ex}, Refs: []string{refFloss},
 			Apply: func(in []byte, _ Params) ([]Variant, error) { return one(mapBytes(in, f)) }}
 	}
 	register(
@@ -120,9 +120,8 @@ func init() {
 				}
 				return one(b)
 			}},
-		&Transform{ID: "xorkey", Family: "decoded", Kind: Bytes, Label: "XOR with a repeating key", CaseSensitive: true, Refs: []string{refFloss}, Positional: true, SamePos: true,
+		&Transform{ID: "xorkey", Family: "decoded", Kind: Bytes, Label: "XOR with a repeating key", CaseSensitive: true, Refs: []string{refFloss},
 			Desc: "XOR with a known key of several bytes, repeated. The string can start at any position of the key, so there is one pattern for each. " +
-				"An input that declares its own position in the data (--at, or an @ line of a wordlist) starts at one known position of the key and gets one pattern for each key. " +
 				"A key of one byte, or of one byte repeated, is refused: that is what the xor modifier does. " +
 				"keys= takes a set of keys in place of one, the sets the ciphers take (see `cerebro list`): seq and ascii, counting sequences and typed-in text at 4, 8 and 16 bytes; common, the common passwords, placeholder words and filler constants at their own length; " +
 				"default, seq and ascii together; all, default and common together; or file, the keys of --keys-file. Keys from --keys-file are added to any set. About 330 patterns for keys=all, one for each position of each key.",
@@ -138,26 +137,16 @@ func init() {
 				if err != nil {
 					return nil, err
 				}
-				at, placed := p.Pos()
 				var out []Variant
 				for _, k := range keys {
 					key := k.Bytes
-					xored := func(ph int) []byte {
+					for _, v := range phases(len(key), p.Str("phase") == "all", func(ph int) []byte {
 						b := make([]byte, len(in))
 						for i, c := range in {
 							b[i] = c ^ key[(i+ph)%len(key)]
 						}
 						return b
-					}
-					if placed { // the position in the data says where in the key the string starts
-						limit := "only at the start of the data the key is run over"
-						if at > 0 {
-							limit = fmt.Sprintf("only at position %d of the data the key is run over", at)
-						}
-						out = append(out, Variant{Bytes: xored(at % len(key)), Name: k.Tag, Limit: limit})
-						continue
-					}
-					for _, v := range phases(len(key), p.Str("phase") == "all", xored) {
+					}) {
 						v.Name = tags(k.Tag, v.Name)
 						out = append(out, v)
 					}
