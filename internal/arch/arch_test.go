@@ -269,7 +269,7 @@ func TestGates(t *testing.T) {
 	if g := must(t, "x64").Gate(true, true, true); !strings.Contains(g, "uint16(18) == 62") || !strings.Contains(g, "0x8664") || !strings.Contains(g, "0x01000007") {
 		t.Errorf("x64 gate: %s", g)
 	}
-	if g := must(t, "mips").Gate(true, true, true); !strings.Contains(g, "uint8(5) == 2") || !strings.Contains(g, "uint16be(18) == 8") || strings.Contains(g, "0x5a4d") {
+	if g := must(t, "mips").Gate(true, true, true); !strings.Contains(g, "uint8(5) == 2") || !strings.Contains(g, "uint16be(18) == 8") || strings.Contains(g, "0x4d5a") {
 		t.Errorf("mips gate: %s", g)
 	}
 	if g := must(t, "mips").Gate(true, false, true); g != "" {
@@ -281,6 +281,13 @@ func TestGates(t *testing.T) {
 	}
 	if g := must(t, "ppc").Gate(false, false, true); !strings.HasPrefix(g, "(uint32be(0) == 0xfeedface and uint32be(4) == 0x00000012 or ") {
 		t.Errorf("ppc Mach-O: %s", g)
+	}
+	// The magic is read big-endian in a little-endian header too, the cputype in the header's order.
+	if g := must(t, "x64").Gate(false, false, true); !strings.HasPrefix(g, "(uint32be(0) == 0xcffaedfe and uint32(4) == 0x01000007 or ") {
+		t.Errorf("x64 Mach-O: %s", g)
+	}
+	if g := must(t, "x86").Gate(true, false, true); !strings.HasPrefix(g, "(uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and ") || !strings.Contains(g, "uint32be(0) == 0xcefaedfe and uint32(4) == 0x00000007") {
+		t.Errorf("x86 PE and Mach-O: %s", g)
 	}
 	// A universal Mach-O file shares its magic with Java class files; the next field tells them apart.
 	if g := must(t, "x64").Gate(false, false, true); !strings.HasSuffix(g, "uint32be(0) == 0xcafebabe and uint32be(4) < 45)") {
@@ -298,7 +305,7 @@ func TestGates(t *testing.T) {
 	if g := must(t, "sparc").Gate(false, true, false); !strings.HasSuffix(g, "uint8(5) == 2 and (uint16be(18) == 2 or uint16be(18) == 18)") {
 		t.Errorf("sparc: %s", g)
 	}
-	if g := must(t, "riscv64").Gate(false, true, false); g != "uint32(0) == 0x464c457f and uint8(4) == 2 and uint8(5) == 1 and uint16(18) == 243" {
+	if g := must(t, "riscv64").Gate(false, true, false); g != "uint32be(0) == 0x7f454c46 and uint8(4) == 2 and uint8(5) == 1 and uint16(18) == 243" {
 		t.Errorf("riscv64: %s", g)
 	}
 }

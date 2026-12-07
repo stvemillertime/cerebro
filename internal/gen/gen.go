@@ -495,15 +495,15 @@ func condition(o Options, n int, archGate string) (string, *diag.Diagnostic) {
 		body = fmt.Sprintf("%d of them", k)
 	}
 	var gates []string
-	var magics []string
+	var magics []string // read big-endian, so that the number reads as the bytes in the file
 	if o.PE {
-		magics = append(magics, "uint16(0) == 0x5a4d")
+		magics = append(magics, "uint16be(0) == 0x4d5a")
 	}
 	if o.ELF {
-		magics = append(magics, "uint32(0) == 0x464c457f")
+		magics = append(magics, "uint32be(0) == 0x7f454c46")
 	}
 	if o.MachO {
-		magics = append(magics, "uint32(0) == 0xfeedface", "uint32(0) == 0xfeedfacf", "uint32(0) == 0xcefaedfe", "uint32(0) == 0xcffaedfe", "uint32(0) == 0xbebafeca")
+		magics = append(magics, "uint32be(0) == 0xfeedface", "uint32be(0) == 0xfeedfacf", "uint32be(0) == 0xcefaedfe", "uint32be(0) == 0xcffaedfe", "uint32be(0) == 0xcafebabe")
 	}
 	if archGate != "" {
 		gates = append(gates, archGate) // it checks the format's magic itself

@@ -18,7 +18,7 @@ func dotnet() *Arch {
 		Save:  map[int]Seq{1: {one("1001110?")}},                                                                                                                                          // stelem.i1 | stelem.i2
 		Lead:  &Filler{Min: 2, Max: 7, Sample: [2]string{"0616", "11002000010000"}},                                                                                                       // ldloc.0; ldc.i4.0 | ldloc.s 0; ldc.i4 256
 		// A managed PE file: the CLR header data directory is present (PE32 or PE32+).
-		gate: gate{peOnly: "uint16(0) == 0x5a4d and uint32(uint32(0x3c)) == 0x00004550 and " +
+		gate: gate{peOnly: "uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and " +
 			"((uint16(uint32(0x3c) + 24) == 0x10b and uint32(uint32(0x3c) + 232) != 0) or (uint16(uint32(0x3c) + 24) == 0x20b and uint32(uint32(0x3c) + 248) != 0))"},
 	}
 }
@@ -42,7 +42,7 @@ func dalvik() *Arch {
 		Save:  map[int]Seq{1: {{Alts: []Alt{{Bits: "01001111"}, {Bits: "01010000"}}}, one("tttttttt nnnnnnnn ????????")}},               // aput-byte | aput-char, then vAA, vBB, vCC
 		Mid:   &Filler{Max: 4, Sample: [2]string{"", "13000900"}},                                                                       // const/16 v0, #9
 		Lead:  &Filler{Max: 4, Sample: [2]string{"", "1200"}},                                                                           // const/4 v0, #0
-		gate:  gate{own: "uint32(0) == 0x0a786564"},                                                                                     // "dex\n"
+		gate:  gate{own: "uint32be(0) == 0x6465780a"},                                                                                   // "dex\n"
 	}
 }
 
@@ -129,7 +129,7 @@ func wasm() *Arch {
 		},
 		Mid:  &Filler{Max: 6, Sample: [2]string{"", "210320022003"}},             // local.set 3; local.get 2; local.get 3
 		Lead: &Filler{Min: 1, Max: 8, Sample: [2]string{"08", "08238080808000"}}, // the store's offset | and global.get 0
-		gate: gate{own: "uint32(0) == 0x6d736100"},                               // "\0asm"
+		gate: gate{own: "uint32be(0) == 0x0061736d"},                             // "\0asm"
 	}
 }
 

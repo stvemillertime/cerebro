@@ -34,21 +34,21 @@ func TestArchGate(t *testing.T) {
 	o := Options{Inputs: inputs("kernel32.dll"), Pipelines: []string{"stack_x64(store)", "stack_mips(load)"}, ArchGate: true}
 	res := Generate(o)
 	x64, mips := res.Rules[0].Condition, res.Rules[1].Condition
-	if !strings.HasPrefix(x64, "(uint32(0) == 0x464c457f and uint8(5) == 1 and uint16(18) == 62 or uint16(0) == 0x5a4d") || !strings.HasSuffix(x64, ") and any of them") {
+	if !strings.HasPrefix(x64, "(uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 62 or uint16be(0) == 0x4d5a") || !strings.HasSuffix(x64, ") and any of them") {
 		t.Errorf("x64: %s", x64)
 	}
-	if mips != "uint32(0) == 0x464c457f and uint8(4) == 1 and uint8(5) == 2 and uint16be(18) == 8 and any of them" {
+	if mips != "uint32be(0) == 0x7f454c46 and uint8(4) == 1 and uint8(5) == 2 and uint16be(18) == 8 and any of them" {
 		t.Errorf("mips: %s", mips)
 	}
 	// A format flag narrows the gate to that format.
 	o.ELF, o.MaxFilesize = true, "1MB"
-	if got := Generate(o).Rules[0].Condition; got != "uint32(0) == 0x464c457f and uint8(5) == 1 and uint16(18) == 62 and filesize < 1MB and any of them" {
+	if got := Generate(o).Rules[0].Condition; got != "uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 62 and filesize < 1MB and any of them" {
 		t.Errorf("x64 --elf: %s", got)
 	}
 	// An architecture with no form in the chosen format keeps the plain format gate and says so.
 	o.ELF, o.PE, o.MaxFilesize = false, true, ""
 	res = Generate(o)
-	if got := res.Rules[1].Condition; got != "uint16(0) == 0x5a4d and any of them" || !strings.Contains(diagCodes(res), "gate/unavailable") {
+	if got := res.Rules[1].Condition; got != "uint16be(0) == 0x4d5a and any of them" || !strings.Contains(diagCodes(res), "gate/unavailable") {
 		t.Errorf("mips --pe: %s (%s)", got, diagCodes(res))
 	}
 	// A rule that mixes architectures matches any of them; one that also holds patterns not

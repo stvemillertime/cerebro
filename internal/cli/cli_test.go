@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -89,7 +90,7 @@ func TestStdinAndJSON(t *testing.T) {
 	t.Parallel()
 	code, out, _ := run("# comment\n\nVirtualAlloc\n  kernel32.dll  \n", "gen", "-t", "reverse,flipflop|wide", "--format", "json", "--validate", "none", "--group", "combined", "--name", "x", "--condition", "2", "--pe", "--meta", "tlp=clear", "--tag", "methodology")
 	r := parse(t, out)
-	if code != 0 || r.ExitCode != 0 || len(r.Patterns) != 4 || len(r.Rules) != 1 || r.Rules[0].Condition != "uint16(0) == 0x5a4d and 2 of them" {
+	if code != 0 || r.ExitCode != 0 || len(r.Patterns) != 4 || len(r.Rules) != 1 || r.Rules[0].Condition != "uint16be(0) == 0x4d5a and 2 of them" {
 		t.Fatalf("exit %d: %+v", code, r.Rules)
 	}
 	if r.Rules[0].Meta["tlp"] != "clear" || r.Validation.Status != "skipped" || !strings.Contains(r.Yar, "rule x : methodology {") {
@@ -430,7 +431,7 @@ func TestArchFlags(t *testing.T) {
 		t.Errorf("bad --arch: exit %d %+v", code, r.Diagnostics)
 	}
 	code, out, _ = run("", "gen", "-s", "kernel32.dll", "-t", "stack_x64(mixed),xorb(1-3)|stack_x64(store)", "--arch-gate", "--elf", "--format", "json", "--validate", "none")
-	if r := parse(t, out); code != 0 || len(r.Patterns) != 4 || r.Rules[0].Condition != "uint32(0) == 0x464c457f and uint8(5) == 1 and uint16(18) == 62 and any of them" {
+	if r := parse(t, out); code != 0 || len(r.Patterns) != 4 || r.Rules[0].Condition != "uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 62 and any of them" {
 		t.Errorf("--arch-gate: exit %d %+v", code, r.Rules)
 	}
 	// tight is big by design: it must trip the default budget until narrowed.
@@ -545,6 +546,88 @@ func TestTwinRuleFindsBothArchitectures(t *testing.T) {
 			if !hit[rule+" "+object] {
 				t.Errorf("the %s rule misses %s", rule, object)
 			}
+		}
+	}
+}
+
+// TestFileConditionsAgainstYaraX scans small file headers with the conditions that
+// --pe, --elf, --macho and --arch-gate write. The other tests against YARA-X replace the
+// condition, so only this one shows that a magic check matches the files it is meant to.
+func TestFileConditionsAgainstYaraX(t *testing.T) {
+	needEngine(t)
+	eng, _ := validate.Find("")
+	dir, samples := t.TempDir(), t.TempDir()
+	pe := func(machine byte, hi byte) []byte {
+		b := make([]byte, 0x48)
+		copy(b, "MZ")
+		b[0x3c] = 0x40
+		copy(b[0x40:], []byte{'P', 'E', 0, 0, machine, hi})
+		return b
+	}
+	headers := map[string][]byte{
+		"pe32":     pe(0x4c, 0x01),
+		"pe64":     pe(0x64, 0x86),
+		"elf64":    {0x7f, 'E', 'L', 'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 62, 0},
+		"elfmips":  {0x7f, 'E', 'L', 'F', 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 8},
+		"macho64":  {0xcf, 0xfa, 0xed, 0xfe, 0x07, 0x00, 0x00, 0x01},
+		"machoppc": {0xfe, 0xed, 0xfa, 0xce, 0x00, 0x00, 0x00, 0x12},
+		"fat":      {0xca, 0xfe, 0xba, 0xbe, 0x00, 0x00, 0x00, 0x02},
+		"class":    {0xca, 0xfe, 0xba, 0xbe, 0x00, 0x00, 0x00, 0x34},
+		"dex":      []byte("dex\n035\x00"),
+		"wasm":     {0x00, 'a', 's', 'm', 1, 0, 0, 0},
+		"text":     []byte("no header here: "),
+	}
+	for name, h := range headers {
+		if err := os.WriteFile(filepath.Join(samples, name), append(append([]byte{}, h...), "....hgfedcba"...), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gate := func(id string, pe, elf, macho bool) string {
+		a, ok := arch.Get(id)
+		if !ok {
+			t.Fatalf("no architecture %q", id)
+		}
+		return "rule r { condition: " + a.Gate(pe, elf, macho) + " }"
+	}
+	gen := func(flags ...string) string {
+		code, out, errOut := run("", append([]string{"gen", "-s", "abcdefgh", "-t", "reverse", "--validate", "none"}, flags...)...)
+		if code != 0 {
+			t.Fatalf("gen %v: exit %d %s", flags, code, errOut)
+		}
+		return out
+	}
+	for _, c := range []struct{ what, rules, want string }{
+		{"--pe", gen("--pe"), "pe32 pe64"},
+		{"--elf", gen("--elf"), "elf64 elfmips"},
+		{"--macho", gen("--macho"), "class fat macho64 machoppc"}, // without an architecture nothing tells a fat file from a class file
+		{"--pe --elf", gen("--pe", "--elf"), "elf64 elfmips pe32 pe64"},
+		{"no format", gen(), "class dex elf64 elfmips fat macho64 machoppc pe32 pe64 text wasm"},
+		{"x64 gate", gate("x64", true, true, true), "elf64 fat macho64 pe64"},
+		{"x86 gate, PE", gate("x86", true, false, false), "pe32"},
+		{"mips gate", gate("mips", true, true, true), "elfmips"},
+		{"ppc gate, Mach-O", gate("ppc", false, false, true), "fat machoppc"},
+		{"jvm gate", gate("jvm", true, true, true), "class"},
+		{"dalvik gate", gate("dalvik", true, true, true), "dex"},
+		{"wasm gate", gate("wasm", true, true, true), "wasm"},
+	} {
+		path := filepath.Join(dir, "r.yar")
+		if err := os.WriteFile(path, []byte(c.rules), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(eng.Path, "scan", "--disable-console-logs", path, samples).Output()
+		if err != nil {
+			t.Errorf("%s: %v\n%s", c.what, err, c.rules)
+			continue
+		}
+		var got []string
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if f := strings.Fields(line); len(f) == 2 {
+				got = append(got, filepath.Base(f[1]))
+			}
+		}
+		sort.Strings(got)
+		if g := strings.Join(got, " "); g != c.want {
+			t.Errorf("%s matched %q, want %q\n%s", c.what, g, c.want, c.rules)
 		}
 	}
 }

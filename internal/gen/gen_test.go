@@ -105,7 +105,7 @@ func TestGroupingNamingDedupe(t *testing.T) {
 
 func TestConditionGatesBudget(t *testing.T) {
 	res := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"reverse", "flipflop"}, Grouping: Combined, Name: "all", Condition: "2", PE: true, MaxFilesize: "10MB"})
-	if got := res.Rules[0].Condition; got != "uint16(0) == 0x5a4d and filesize < 10MB and 2 of them" {
+	if got := res.Rules[0].Condition; got != "uint16be(0) == 0x4d5a and filesize < 10MB and 2 of them" {
 		t.Errorf("condition = %s", got)
 	}
 	if res.Rules[0].Name != "all_" {

@@ -28,7 +28,7 @@ func (a *Arch) Gate(pe, elf, macho bool) string {
 	g := a.gate
 	var terms []string
 	if elf && g.elf != 0 {
-		t := "uint32(0) == 0x464c457f"
+		t := "uint32be(0) == 0x7f454c46"
 		if g.elfClass != 0 {
 			t += fmt.Sprintf(" and uint8(4) == %d", g.elfClass)
 		}
@@ -52,22 +52,27 @@ func (a *Arch) Gate(pe, elf, macho bool) string {
 		if len(ms) > 1 {
 			m = "(" + strings.Join(ms, " or ") + ")"
 		}
-		terms = append(terms, "uint16(0) == 0x5a4d and uint32(uint32(0x3c)) == 0x00004550 and "+m)
+		terms = append(terms, "uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and "+m)
 	}
 	if pe && g.peOnly != "" {
 		terms = append(terms, g.peOnly)
 	}
 	if macho && g.macho != 0 {
-		magic, read := "0xfeedface", "uint32"
+		// The magic is read big-endian whatever the header's byte order, so that the number
+		// reads as the bytes in the file; the cputype is read in the header's order.
+		magic, read := "0xcefaedfe", "uint32"
 		if g.macho64 {
-			magic = "0xfeedfacf"
+			magic = "0xcffaedfe"
 		}
 		if g.machoBE {
-			read = "uint32be"
+			magic, read = "0xfeedface", "uint32be"
+			if g.macho64 {
+				magic = "0xfeedfacf"
+			}
 		}
 		// A universal (fat) file starts with the magic Java class files also use; there the
 		// next field is a class-file version (45 or more), here a small count of slices.
-		terms = append(terms, fmt.Sprintf("%s(0) == %s and %s(4) == %#08x", read, magic, read, g.macho), "uint32be(0) == 0xcafebabe and uint32be(4) < 45")
+		terms = append(terms, fmt.Sprintf("uint32be(0) == %s and %s(4) == %#08x", magic, read, g.macho), "uint32be(0) == 0xcafebabe and uint32be(4) < 45")
 	}
 	if pe && elf && macho && g.own != "" {
 		terms = append(terms, g.own)

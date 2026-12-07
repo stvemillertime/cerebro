@@ -124,6 +124,6 @@ rule Methodology_Mutation_Pipes : methodology {
     $WaitNamedPipe_add1_3_xor_k02 = "YckvPcogfRkrg" xor(1-255) // WaitNamedPipe | add(k=1-3) | xor [good]
     $WaitNamedPipe_add1_3_xor_k03 = "ZdlwQdphgSlsh" xor(1-255) // WaitNamedPipe | add(k=1-3) | xor [good]
   condition:
-    uint16(0) == 0x5a4d and filesize < 10MB and 2 of them
+    uint16be(0) == 0x4d5a and filesize < 10MB and 2 of them
 }
 
