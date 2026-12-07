@@ -241,6 +241,9 @@ func writeSamples(dir string, ps []planted) error {
 		return err
 	}
 	return each(len(ps), func(i int) error {
+		if stopping() {
+			return errStopped
+		}
 		return os.WriteFile(filepath.Join(dir, sampleName(i)), ps[i].data, 0o600)
 	})
 }
@@ -251,7 +254,7 @@ func cleanup(dir string, n int) {
 		os.Remove(filepath.Join(dir, "samples", sampleName(i)))
 		return nil
 	})
-	os.RemoveAll(dir)
+	removeDir(dir)
 }
 
 // judge compares what the scan matched with what was planted.
@@ -278,7 +281,7 @@ func (e *Engine) SelfTest(rulesSrc string, targets []Target) (*SelfTest, error) 
 	if len(ps) == 0 {
 		return judge(ps, nil), nil
 	}
-	dir, err := os.MkdirTemp("", "cerebro-selftest-")
+	dir, err := tempDir("cerebro-selftest-")
 	if err != nil {
 		return nil, err
 	}
@@ -326,7 +329,7 @@ func failed(ds []diag.Diagnostic) bool {
 // of src are that already: the scan of the planted samples then runs on src itself and its
 // compiler output is the check.
 func (e *Engine) CheckAndSelfTest(src, anySrc string, targets []Target) Outcome {
-	dir, err := os.MkdirTemp("", "cerebro-")
+	dir, err := tempDir("cerebro-")
 	if err != nil {
 		return Outcome{Err: err}
 	}

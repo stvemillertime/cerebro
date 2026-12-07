@@ -123,6 +123,24 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 	return pl.run(input, utf8.Valid(input))
 }
 
+// Each is Run, or RunBytes for an input that is bytes, handing over the outputs as they
+// are made instead of all at once: one at a time, and the parts of a group together. The
+// slice is only good until yield returns. When yield returns false the rest are not made;
+// one step can make millions from one input. What the run has to say comes back at the
+// end, and belongs before what was handed over.
+func (pl *Pipeline) Each(input []byte, bytes bool, yield func([]Output) bool) []diag.Diagnostic {
+	return pl.each(input, !bytes && utf8.Valid(input), yield)
+}
+
+func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
+	var outs []Output
+	ds := pl.each(input, text, func(o []Output) bool {
+		outs = append(outs, o...)
+		return true
+	})
+	return outs, ds
+}
+
 // RunBytes applies the pipeline to one input that is bytes and no text (--hex): every
 // step takes it byte by byte, whatever the bytes would read as.
 func (pl *Pipeline) RunBytes(input []byte) ([]Output, []diag.Diagnostic) {
@@ -140,11 +158,11 @@ func asBytes(st Step, said *bool) []diag.Diagnostic {
 		"%s works on characters, and a step before it has changed the bytes of this text, which has characters outside ASCII: they are no longer UTF-8, so each byte is taken as one character", st.Text)}
 }
 
-// run applies the pipeline to one input. A step that can't handle the input gives no
+// each applies the pipeline to one input. A step that can't handle the input gives no
 // outputs and one diagnostic. A step that can't handle some of the variants an earlier
 // step made leaves those out with one diagnostic, and the others go on: add(1-255) makes
 // one variant with a zero byte, and that is no reason to lose the other 254.
-func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
+func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []diag.Diagnostic {
 	cur := []item{{bytes: input, text: text}}
 	// A remark on bytes taken as characters is for text that stopped being text on the
 	// way. Bytes given as bytes, and text that never was UTF-8 (which the run reports
@@ -215,7 +233,7 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 				}
 			}
 			if settle(st, sk, len(cur), len(next)) {
-				return nil, notes
+				return notes
 			}
 			cur = next
 		case transform.Emitter:
@@ -242,7 +260,7 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 				}
 			}
 			if settle(st, sk, len(cur), len(emitted)-before) {
-				return nil, notes
+				return notes
 			}
 		case transform.Modifier:
 			var next []item
@@ -254,13 +272,13 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 				next = append(next, c)
 			}
 			if settle(st, sk, len(cur), len(next)) {
-				return nil, notes
+				return notes
 			}
 			cur = next
 		}
 	}
-	var outs []Output
 	if pl.hasEmitter() {
+		var outs []Output // one output, or the parts of one group
 		for i, e := range emitted {
 			p := e.Pattern
 			p.Mods = ir.SortMods(append(append([]ir.Modifier(nil), p.Mods...), pl.Mods...))
@@ -269,8 +287,20 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 				ds = append(ds, diag.New(diag.Warning, "stack/partial", "%s", e.Warning))
 			}
 			outs = append(outs, Output{Pattern: p, Variant: strings.Join(emittedVariants[i], "_"), Limit: e.Limit, Samples: e.Samples, Diagnostics: ds, Group: emittedGroup[i], Span: e.Span})
+			if g := emittedGroup[i]; g != 0 && i+1 < len(emitted) && emittedGroup[i+1] == g {
+				continue
+			}
+			if !yield(outs) {
+				break
+			}
+			outs = outs[:0]
 		}
-		return outs, notes
+		return notes
+	}
+	one := make([]Output, 1)
+	give := func(o Output) bool {
+		one[0] = o
+		return yield(one)
 	}
 	ds := notes
 	var wideStep Step
@@ -283,7 +313,12 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 		if pl.has(ir.Wide) && transform.NonASCII(c.bytes) {
 			if c.text {
 				o, d := pl.wideText(c)
-				outs, ds = append(outs, o...), append(ds, d...)
+				ds = append(ds, d...)
+				for _, o := range o {
+					if !give(o) {
+						return ds
+					}
+				}
 				continue
 			}
 			ds = append(ds, asBytes(wideStep, &said)...)
@@ -304,7 +339,9 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 		}
 		ranges, narrowed := withoutCaseBit(p)
 		if !narrowed {
-			outs = append(outs, Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Limit: c.limit, Diagnostics: checkValue(p)})
+			if !give(Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Limit: c.limit, Diagnostics: checkValue(p)}) {
+				return ds
+			}
 			continue
 		}
 		ds = append(ds, diag.New(diag.Info, "pipeline/xor-case",
@@ -321,10 +358,12 @@ func (pl *Pipeline) run(input []byte, text bool) ([]Output, []diag.Diagnostic) {
 			if len(ranges) > 1 {
 				v = join(v, fmt.Sprintf("k%02x_%02x", r[0], r[1]))
 			}
-			outs = append(outs, Output{Pattern: q, Variant: strings.Join(v, "_"), Limit: c.limit, Diagnostics: checkValue(q)})
+			if !give(Output{Pattern: q, Variant: strings.Join(v, "_"), Limit: c.limit, Diagnostics: checkValue(q)}) {
+				return ds
+			}
 		}
 	}
-	return outs, ds
+	return ds
 }
 
 // wideText gives the patterns for text outside ASCII under the wide modifier. YARA-X

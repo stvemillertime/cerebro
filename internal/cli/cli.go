@@ -92,7 +92,9 @@ Output:
   --format F       yar (default), json, jsonl; --json is short for --format json
   -o FILE          write there instead of standard output; a run that fails writes no rules
   --validate V     auto (default: use YARA-X if installed), yara-x (require it), none
-  --yara-x PATH    path to the YARA-X command-line tool (yr); or set CEREBRO_YARA_X
+  --yara-x PATH    path to the YARA-X command-line tool (yr); or set CEREBRO_YARA_X.
+                   One run of it may take 10 minutes; CEREBRO_YARA_X_TIMEOUT=30m sets
+                   another time, 0 no limit
   --strict         treat warnings as failures
   -q               no summary line on standard error
 
@@ -539,7 +541,7 @@ func (e env) gen(args []string, estimateOnly bool) int {
 
 	if !jsonOut {
 		for _, d := range res.Diagnostics {
-			if d.Severity != diag.Info || len(res.Rules) == 0 { // with nothing generated, the notes say why
+			if d.Severity != diag.Info || (len(res.Rules) == 0 && !res.Over) { // with nothing generated, the notes say why; over the budget the error does
 				fmt.Fprintln(e.stderr, d)
 			}
 		}
@@ -597,21 +599,8 @@ func (e env) build(g *genFlags) (*gen.Result, []render.File, string, validate.Re
 	}
 	nowhere := len(files) > 1 && g.format == "yar" && g.out == ""
 	vr := validate.Report{Status: "skipped", Reason: "--validate none"}
-	over := false
-	for i, d := range res.Diagnostics {
-		if d.Code != "budget/exceeded" {
-			continue
-		}
-		over = true
-		if nowhere {
-			// One error for both, with the flags to add: a run that is over the budget and
-			// would need -o as well must not fail a second time once the budget is raised.
-			res.Diagnostics[i] = diag.New(diag.Error, "budget/exceeded",
-				"%d patterns exceed the budget of %d, and at about %d atoms, over the limit of %d for one file (--max-atoms), the rules need %d files: add --max-patterns %d (or 0 for no limit) and -o FILE, or narrow the sets or pipelines",
-				len(res.Patterns), g.o.MaxPatterns, totalAtoms(res), g.o.MaxAtoms, len(files), len(res.Patterns))
-		}
-	}
-	if len(files) > 1 && !over {
+	over := res.Over // the run stopped there: there are no rules, and no files
+	if len(files) > 1 {
 		d := diag.New(diag.Warning, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), so they are divided into %d files; compile and scan with each file on its own", totalAtoms(res), g.o.MaxAtoms, len(files))
 		if nowhere {
 			d = diag.New(diag.Error, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), and need %d files: give -o FILE to have them written as numbered files, use --format json, or narrow the sets", totalAtoms(res), g.o.MaxAtoms, len(files))
@@ -648,6 +637,9 @@ func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validat
 		// by the environment, and cannot be used is an error.
 		sev := diag.Warning
 		if g.validate == "yara-x" || g.yaraX != "" || os.Getenv(validate.EnvPath) != "" {
+			sev = diag.Error
+		}
+		if _, bad := validate.Timeout(); bad != nil { // a time for YARA-X that is none was meant as one
 			sev = diag.Error
 		}
 		res.Diagnostics = append(res.Diagnostics, diag.New(sev, "validate/skipped", "%v", err))
@@ -819,7 +811,7 @@ type count struct {
 
 func (e env) estimate(g *genFlags) int {
 	budget := g.o.MaxPatterns
-	g.o.MaxPatterns = 0
+	g.o.MaxPatterns, g.o.CountOnly = 0, true // every pattern is counted, and none is kept
 	res := gen.Generate(g.o)
 	tally := func(key func(*gen.Pattern) string) []count {
 		m := map[string]int{}
@@ -849,7 +841,10 @@ func (e env) estimate(g *genFlags) int {
 			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline})
 		return ExitOK
 	}
-	verdict := fmt.Sprintf("budget %d: %s", budget, map[bool]string{true: "within", false: "EXCEEDED (gen would exit 2; raise --max-patterns or narrow the sets)"}[within])
+	verdict := fmt.Sprintf("budget %d: within", budget)
+	if !within {
+		verdict = fmt.Sprintf("budget %d: EXCEEDED (gen would exit 2; add --max-patterns %d or narrow the sets)", budget, len(res.Patterns))
+	}
 	if g.noBudget {
 		verdict = "no budget (--set all)"
 	}

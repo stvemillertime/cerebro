@@ -121,14 +121,10 @@ func TestConditionGatesBudget(t *testing.T) {
 		}
 		return false
 	}
-	// Over the budget every pattern is still counted, and the rules are still sized and put
-	// into files, so that the caller can say how many files the output would need.
+	// Over the budget the run stops where it went over, and keeps nothing: see scale_test.go.
 	over := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"add(1-255)"}, MaxPatterns: 100})
-	if !has(over, "budget/exceeded") || len(over.Patterns) != 255 || len(over.Rules) != 1 || over.Rules[0].Atoms != 255 || len(over.Files) != 1 {
+	if !has(over, "budget/exceeded") || !over.Over || len(over.Patterns) != 0 || len(over.Rules) != 0 || len(over.Files) != 0 {
 		t.Errorf("budget not enforced: %d patterns, %d rules, %d files, %+v", len(over.Patterns), len(over.Rules), len(over.Files), over.Diagnostics)
-	}
-	if split := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"add(1-255)"}, MaxPatterns: 100, MaxAtoms: 100}); !has(split, "budget/exceeded") || len(split.Files) != 3 {
-		t.Errorf("over the budget and over one file: %d files, %+v", len(split.Files), split.Diagnostics)
 	}
 	if within := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"add(1-255)"}, MaxPatterns: 255}); has(within, "budget/exceeded") || within.Rules[0].Atoms != 255 || len(within.Files) != 1 {
 		t.Errorf("a run on the budget: %d atoms, %d files, %+v", within.Rules[0].Atoms, len(within.Files), within.Diagnostics)

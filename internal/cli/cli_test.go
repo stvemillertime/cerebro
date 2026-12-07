@@ -455,10 +455,8 @@ func TestArchFlags(t *testing.T) {
 	if json.Unmarshal([]byte(out), &est); code != 0 || est.Patterns < 1500 || est.Patterns > 1530 || !est.WithinBudget {
 		t.Errorf("estimate tight x64: %d\n%s", code, out)
 	}
-	if fullTests(t) { // every pattern is counted before the budget is checked, which takes a second or two
-		if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {
-			t.Errorf("tight for every architecture should exceed the default budget, exit %d", code)
-		}
+	if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {
+		t.Errorf("tight for every architecture should exceed the default budget, exit %d", code)
 	}
 	if code, out, _ := run("", "describe", "stack_arm64"); code != 0 || !strings.Contains(out, "literal pool") || !strings.Contains(out, "notareverser") {
 		t.Errorf("describe stack_arm64: %d\n%s", code, out)

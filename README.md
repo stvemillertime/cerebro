@@ -40,6 +40,12 @@ nothing checked them: it is printed under `-q` too, and `--strict` fails on it. 
 named with `--yara-x` or `CEREBRO_YARA_X` that cannot be run is an error.
 `cerebro version` shows which engine it found.
 
+One run of `yr` may take ten minutes. After that Cerebro stops it and the run fails
+(`validate/failed`, exit code 2) with no rules written. `CEREBRO_YARA_X_TIMEOUT` sets
+another time (`90s`, `30m`, `2h`), or `0` for no limit. Interrupted (Ctrl-C) or told to end
+(SIGTERM), Cerebro stops `yr` too, removes the samples it wrote for the self-test, and
+exits with 130 or 143.
+
 ## A 60-second example
 
 ```console
@@ -149,12 +155,14 @@ patterns over the instructions that build the string, for x86, x64, ARM64, ARM, 
 MIPS, PowerPC, RISC-V, SPARC, 68000 and SuperH in their byte orders, and for .NET, JVM,
 Dalvik and WebAssembly bytecode.
 
-**The budget.** `--max-patterns` (default 2,000) is checked once the patterns are generated
-and counted, and before anything is validated or written. Over it, Cerebro stops with exit
-code 2 and the count, which is the number to give `--max-patterns`; it never truncates
-silently. If the output would also need several files and no `-o` was given, the same error
-says so, so that a run does not fail a second time once the budget is raised. `cerebro
-estimate` gives the count without generating rules to write. The default is there for what
+**The budget.** `--max-patterns` (default 2,000) is counted as the patterns are generated.
+At the first pattern over it, Cerebro stops with exit code 2: it does not run the inputs
+and pipelines that are left, validates nothing, writes nothing, and never truncates
+silently. The error says at which input and pipeline the run stopped. It does not give the
+count, which would take generating everything: `cerebro estimate` with the same arguments
+counts every pattern without keeping any, and says in one go what `gen` needs, the number
+to give `--max-patterns` and whether the output needs several files and so `-o`. The
+default is there for what
 was not asked for by name: `--set all` is always over it, so naming that set runs without a
 budget unless `--max-patterns` is given, and then that number holds.
 
@@ -270,6 +278,7 @@ Cerebro is meant to be driven by programs.
   | `1` | YARA-X refused to compile the rules |
   | `2` | Usage error, pattern budget exceeded, output that needs several files with no `-o`, or validation failure (including warnings under `--strict`) |
   | `3` | Internal error |
+  | `130`, `143` | Stopped by Ctrl-C or SIGTERM; nothing written |
 
 ## Validation
 

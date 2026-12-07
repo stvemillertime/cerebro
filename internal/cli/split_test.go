@@ -21,19 +21,18 @@ func TestSplitOutput(t *testing.T) {
 		t.Errorf("stdout: exit %d, out %q, stderr %q", code, out, errOut)
 	}
 
-	// Over the pattern budget as well, one error names both flags to add: the run must not
-	// fail on the budget now and on the missing -o once that is raised.
-	code, out, errOut = run("", append(splitArgs, "--validate", "none", "--max-patterns", "2")...)
-	if code != ExitInvalid || out != "" || strings.Count(errOut, "error[") != 1 || strings.Contains(errOut, "output/split") ||
-		!strings.Contains(errOut, "error[budget/exceeded]") || !strings.Contains(errOut, "add --max-patterns 6 (or 0 for no limit) and -o FILE") || !strings.Contains(errOut, "need 3 files") {
-		t.Errorf("over the budget and no -o: exit %d, out %q, stderr %q", code, out, errOut)
-	}
-	// With somewhere to write, or a format that is one document, only the budget is in the way.
-	for _, more := range [][]string{{"-o", filepath.Join(t.TempDir(), "rules.yar")}, {"--format", "json"}} {
+	// Over the pattern budget as well, the run stops at the budget with one error, which
+	// names estimate; and estimate gives both things to add in one go, the count and -o,
+	// so that the run does not fail on the budget now and on the missing -o once that is raised.
+	for _, more := range [][]string{nil, {"-o", filepath.Join(t.TempDir(), "rules.yar")}, {"--format", "json"}} {
 		code, out, errOut = run("", append(append(splitArgs, "--validate", "none", "--max-patterns", "2"), more...)...)
-		if code != ExitInvalid || !strings.Contains(out+errOut, "add --max-patterns 6 (or 0 for no limit), or narrow") || strings.Contains(out+errOut, "-o FILE") {
+		if code != ExitInvalid || strings.Count(out+errOut, "budget/exceeded") != 1 || strings.Contains(out+errOut, "output/split") || !strings.Contains(out+errOut, "cerebro estimate") {
 			t.Errorf("over the budget with %v: exit %d, out %q, stderr %q", more, code, out, errOut)
 		}
+	}
+	est := append([]string{"estimate"}, splitArgs[1:]...)
+	if code, out, _ = run("", append(est, "--max-patterns", "2")...); code != ExitOK || !strings.Contains(out, "add --max-patterns 6 ") || !strings.Contains(out, "gen would write 3 files (it needs -o)") {
+		t.Errorf("estimate over the budget and over one file: exit %d, out %q", code, out)
 	}
 
 	// With -o the files are numbered after the path, and the path itself is not written.

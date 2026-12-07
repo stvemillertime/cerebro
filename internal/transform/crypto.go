@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"golang.org/x/crypto/blowfish"
 	"golang.org/x/crypto/chacha20"
@@ -499,7 +501,7 @@ func init() {
 		}.transform(),
 		blockCipher{id: "blowfish", examples: []Example{{"blowfish(pad=none)", "kernel32.dll", raw("5086ab11a510e4d9")}}, label: "Blowfish, in ECB, CBC, CTR, OFB or CFB", bs: 8, ks: keySizes{min: 1, max: 56, nominal: 16}, refs: []string{refBlowfish, refBlowfishV},
 			desc: "The string encrypted with Blowfish (16 rounds; each block read as two big-endian 32-bit words, as OpenSSL and most libraries do; code that loads the words little-endian is not covered). Keys can be 1 to 56 bytes; generated keys are 16 bytes long, and an all-zero or all-0xff key gives the same output at any length.",
-			new:  func(key []byte, _ Params) (cipher.Block, error) { return blowfish.NewCipher(key) },
+			new:  func(key []byte, _ Params) (cipher.Block, error) { return blowfishCipher(key) },
 		}.transform(),
 		blockCipher{id: "tea", examples: []Example{{"tea(pad=none)", "kernel32.dll", raw("91469247f7e95c81")}, {"tea(pad=none,endian=big)", "kernel32.dll", raw("b845f90686b23d1d")}}, label: "TEA, in ECB, CBC, CTR, OFB or CFB", bs: 8, ks: keySizes{fixed: []int{16}}, refs: []string{refTEA, refTEAVect}, extra: []ParamSpec{endianParam},
 			desc: "The string encrypted with the Tiny Encryption Algorithm (32 cycles, 128-bit key). Modified round counts or constants, which are common in malware, give unrelated bytes.",
@@ -520,4 +522,37 @@ func init() {
 			Check: func(p Params) error { _, err := resolveKeys(p, "xxtea", keySizes{fixed: []int{16}}); return err },
 			Apply: xxteaApply},
 	)
+}
+
+// blowfishBuilt counts the Blowfish key schedules built.
+var blowfishBuilt atomic.Int64
+
+// blowfishKept is how many key schedules are remembered: 4 KB each. The keys of the
+// shipped sets are a few hundred; a run with more distinct keys than this starts over.
+const blowfishKept = 2048
+
+var (
+	blowfishMu   sync.Mutex
+	blowfishKeys = map[string]cipher.Block{}
+)
+
+// blowfishCipher is blowfish.NewCipher, remembering the result. The key schedule is 521
+// block encryptions, far more than encrypting a string under it, and the same keys are
+// tried on every input and in every mode. A scheduled cipher is not changed by use.
+func blowfishCipher(key []byte) (cipher.Block, error) {
+	blowfishMu.Lock()
+	defer blowfishMu.Unlock()
+	if blk, ok := blowfishKeys[string(key)]; ok {
+		return blk, nil
+	}
+	blk, err := blowfish.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	blowfishBuilt.Add(1)
+	if len(blowfishKeys) >= blowfishKept {
+		clear(blowfishKeys)
+	}
+	blowfishKeys[string(key)] = blk
+	return blk, nil
 }
