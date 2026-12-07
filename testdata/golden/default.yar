@@ -300,6 +300,8 @@ rule cerebro_set_2113e959_script {
     description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_special_characters"
+    reference = "https://github.com/danielbohannon/Invoke-Obfuscation"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "fromcharcode; fromcharcode(sep=commaspace); vbachr | nocase; vbachr(spaces=false) | nocase; pschar | nocase; split; split(quote=sq); caret; backtick"
   strings:
@@ -311,7 +313,7 @@ rule cerebro_set_2113e959_script {
     $VirtualAlloc_split = "Virtua\"+\"lAlloc" // VirtualAlloc | split [good]
     $VirtualAlloc_split_sq = "Virtua'+'lAlloc" // VirtualAlloc | split(quote=sq) [good]
     $VirtualAlloc_caret = "V^i^r^t^u^a^l^A^l^l^o^c" // VirtualAlloc | caret [good]
-    $VirtualAlloc_backtick = "V`irt`ua`lA`l`l`o`c" // VirtualAlloc | backtick [good]
+    $VirtualAlloc_backtick = "V`irt`ua`l`A`l`l`o`c" // VirtualAlloc | backtick [good]
     $kernel32_dll_fromcharcode = "String.fromCharCode(107,101,114,110,101,108,51,50,46,100,108,108" // kernel32.dll | fromcharcode [good]
     $kernel32_dll_fromcharcode_59de = "String.fromCharCode(107, 101, 114, 110, 101, 108, 51, 50, 46, 100, 108, 108" // kernel32.dll | fromcharcode(sep=commaspace) [good]
     $kernel32_dll_vbachr_nocase = "Chr(107) & Chr(101) & Chr(114) & Chr(110) & Chr(101) & Chr(108) & Chr(51) & Chr(50) & Chr(46) & Chr(100) & Chr(108) & Chr(108)" nocase // kernel32.dll | vbachr | nocase [good]

@@ -84,6 +84,9 @@ type Variant struct {
 	Bytes []byte
 	Name  string // appended to the pattern identifier; empty when there is a single output
 	Limit string // where this one output can match, when that is narrower than the transform's Align says; shown in the rule comment
+	// Note makes the variant a remark and no output: what the transform could not write
+	// for this input next to the outputs it did write. Reported as a note; Bytes is unused.
+	Note string
 }
 
 // Emitted is one output of an emitter.

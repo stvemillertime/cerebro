@@ -65,7 +65,7 @@ func init() {
 			Examples: []Example{{"utf16swap", "H\x00i\x00", "\x00H\x00i"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {
 				if len(in)%2 != 0 {
-					return nil, fmt.Errorf("utf16swap needs an even number of bytes, got %d", len(in))
+					return nil, SkipError(fmt.Sprintf("needs an even number of bytes to swap in pairs, got %d, skipped", len(in)))
 				}
 				return one(chunkSwap(in, 2, false))
 			}}),

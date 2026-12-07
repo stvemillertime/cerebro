@@ -30,7 +30,7 @@ func TestKeyShapeDefinitions(t *testing.T) {
 		{"rc4(key=password1,shape=ptr)", "ptr8", "rc4(key=password)"},
 		{"rc4(key=key,shape=ptr)", "ptr4", "rc4(key=hex:6b657900)"}, // three letters and the terminating zero
 		{"des(key=123456789,shape=ptr,pad=none)", "ptr8", "des(key=12345678,pad=none)"},
-		{"aes(key=password,shape=ptr,pad=none)", "ptr4", "aes(key=pass,pad=none)"},
+		{"aes(key=password,shape=ptr,pad=none)", "ptr4", "aes(key=pass,bits=128,pad=none)"},
 		// key[i] = text[i % length], and a buffer filled with spaces.
 		{"aes(key=secret,shape=repeat,pad=none)", "rpt_128", "aes(key=secretsecretsecr,pad=none)"},
 		{"aes(key=secret,shape=repeat,pad=none)", "rpt_192", "aes(key=secretsecretsecretsecret,pad=none)"},

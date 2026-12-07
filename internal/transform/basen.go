@@ -2,6 +2,7 @@ package transform
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/stvemillertime/cerebro/internal/ir"
 )
@@ -115,18 +116,31 @@ func baseX(in []byte, alphabet string) []byte {
 	return out
 }
 
-func a85(in []byte, p Params, alphabet string, zero bool) []Variant {
+// a85 encodes whole 4-byte groups: in offsets mode one variant for each alignment of the
+// string in the encoded data, made of the groups that hold nothing but the string. A short
+// string has no such group at some alignments, or at none.
+func a85(in []byte, p Params, alphabet string, zero bool) ([]Variant, error) {
 	if p.Str("mode") == "whole" {
-		return []Variant{{Bytes: a85Whole(in, alphabet, zero)}}
+		return one(a85Whole(in, alphabet, zero))
+	}
+	if len(in) < 4 {
+		return nil, SkipError(fmt.Sprintf("a pattern is made of whole 4-byte groups of the string, and it has %d: needs at least 4 bytes (mode=whole encodes a shorter string on its own), skipped", len(in)))
 	}
 	var out []Variant
+	var missing []string
 	for o := 0; o < 4; o++ {
 		start := (4 - o) % 4
 		if n := (len(in) - start) / 4 * 4; start <= len(in) && n > 0 {
 			out = append(out, Variant{Bytes: a85Whole(in[start:start+n], alphabet, zero), Name: fmt.Sprintf("o%d", o)})
+		} else {
+			missing = append(missing, fmt.Sprintf("o%d", o))
 		}
 	}
-	return out
+	if len(missing) > 0 {
+		out = append(out, Variant{Note: fmt.Sprintf("no pattern for %d of the 4 alignments (%s): there the string fills no whole 4-byte group, and it is not found when it sits at such a position; every alignment needs 7 bytes",
+			len(missing), strings.Join(missing, ", "))})
+	}
+	return out, nil
 }
 
 var base32Alphabets = map[string]string{
@@ -177,16 +191,16 @@ func init() {
 		bn(&Transform{ID: "ascii85", Label: "Ascii85 (4 offsets)", Refs: []string{"https://en.wikipedia.org/wiki/Ascii85"}, Desc: "Ascii85 text without <~ ~> delimiters, one pattern per alignment; only whole 4-byte groups are kept.", Params: []ParamSpec{mode(4)},
 			Examples: []Example{{"ascii85", "VirtualAlloc", `<bZSrF^])PCi"$"`}, {"ascii85(mode=whole)", "Hi", "88/"}, {"ascii85(mode=whole)", "\x00\x00\x00\x00ab", "z@:B"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
-				return a85(in, p, a85Std, true), nil
+				return a85(in, p, a85Std, true)
 			}}),
 		bn(&Transform{ID: "z85", Label: "Z85 (4 offsets)", Refs: []string{"https://rfc.zeromq.org/spec/32/"}, Params: []ParamSpec{mode(4)},
 			Desc:     "ZeroMQ's base85: the Ascii85 arithmetic with an alphabet that is safe in source code. One pattern per alignment; only whole 4-byte groups are kept.",
 			Examples: []Example{{"z85(mode=whole)", "\x86\x4f\xd2\x6f\xb5\x59\xf7\x5b", "HelloWorld"}},
-			Apply:    func(in []byte, p Params) ([]Variant, error) { return a85(in, p, a85Z, false), nil }}),
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return a85(in, p, a85Z, false) }}),
 		bn(&Transform{ID: "base85", Label: "base85 (RFC 1924 alphabet, 4 offsets)", Refs: []string{"https://www.rfc-editor.org/rfc/rfc1924", "https://docs.python.org/3/library/base64.html#base64.b85encode"}, Params: []ParamSpec{mode(4)},
 			Desc:     "The base85 of git binary patches and Python's b85encode: the Ascii85 arithmetic with the RFC 1924 alphabet. One pattern per alignment; only whole 4-byte groups are kept.",
 			Examples: []Example{{"base85", "VirtualAlloc", "R%vo{bzy8lY;131"}, {"base85(mode=whole)", "Hi", "NNE"}},
-			Apply:    func(in []byte, p Params) ([]Variant, error) { return a85(in, p, a85RFC, false), nil }}),
+			Apply:    func(in []byte, p Params) ([]Variant, error) { return a85(in, p, a85RFC, false) }}),
 		bn(&Transform{ID: "base58", Label: "base58", Align: AlignStart,
 			Desc:      "Base58 of the whole value, read as one big number. It has no fixed alignment, so this only matches when the string is the entire encoded value. alphabet: bitcoin, ripple or flickr.",
 			Refs:      []string{"https://datatracker.ietf.org/doc/html/draft-msporny-base58-03"},

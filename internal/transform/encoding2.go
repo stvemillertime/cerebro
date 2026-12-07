@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"bytes"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -73,6 +74,99 @@ func uuLines(in []byte, alphabet string) []byte {
 
 // utf7Direct are the characters UTF-7 leaves as they are (RFC 2152 set D, and space).
 const utf7Direct = upper + lower + digits + "'(),-./:? "
+
+// utf7Optional are the characters RFC 2152 lets an encoder leave as they are or shift
+// (set O), with the line breaks and tab: Python and Perl leave them, iconv shifts them.
+const utf7Optional = "!\"#$%&*;<=>@[]^_`{|}\t\r\n"
+
+// utf7Text writes the string in UTF-7 as one encoder does: every character of direct as
+// it is, the rest in base64 runs. closeAll ends every run with -; without it a run is
+// ended only before a character that would otherwise be read as part of it, a base64
+// character or a -, and not at the end of the string, where what follows is not known.
+func utf7Text(in []byte, direct string, closeAll bool) []byte {
+	var out, run []byte
+	flush := func(next byte, more bool) {
+		if len(run) == 0 {
+			return
+		}
+		out = append(append(out, '+'), utf7Run(run)...)
+		if closeAll || (more && (next == '-' || strings.IndexByte(ir.StdBase64, next) >= 0)) {
+			out = append(out, '-')
+		}
+		run = nil
+	}
+	for _, c := range in {
+		switch {
+		case c == '+':
+			flush(c, true)
+			out = append(out, "+-"...)
+		case strings.IndexByte(direct, c) >= 0:
+			flush(c, true)
+			out = append(out, c)
+		default:
+			run = append(run, c)
+		}
+	}
+	flush(0, false)
+	return out
+}
+
+// utf7Std lists the forms of the string in UTF-7 that differ between encoders, each with
+// the encoders that write it. A form that holds another one whole is left out: the
+// shorter pattern finds it.
+func utf7Std(in []byte) []Variant {
+	forms := []struct {
+		name, who string
+		text      []byte
+	}{
+		{"iconv", "iconv", utf7Text(in, utf7Direct, false)},
+		{"python", "Python", utf7Text(in, utf7Direct+utf7Optional, false)},
+		{"perl", "Perl's Encode", utf7Text(in, utf7Direct+utf7Optional, true)},
+		{"closed", "an encoder that shifts all punctuation and ends every run with -", utf7Text(in, utf7Direct, true)},
+	}
+	type kept struct {
+		name string
+		who  []string
+		text []byte
+	}
+	var keep []*kept
+	for _, f := range forms {
+		var in0 *kept
+		for _, k := range keep {
+			// The string itself is no pattern, so it stands in for no other form.
+			if bytes.Equal(k.text, f.text) || (bytes.Contains(f.text, k.text) && !bytes.Equal(k.text, in)) {
+				in0 = k
+				break
+			}
+		}
+		if in0 != nil {
+			in0.who = append(in0.who, f.who)
+			continue
+		}
+		for _, k := range keep { // a later form can be the shorter one
+			if bytes.Contains(k.text, f.text) && !bytes.Equal(f.text, in) {
+				k.text, k.who = f.text, append(k.who, f.who)
+				in0 = k
+				break
+			}
+		}
+		if in0 == nil {
+			keep = append(keep, &kept{f.name, []string{f.who}, f.text})
+		}
+	}
+	out := make([]Variant, len(keep))
+	for i, k := range keep {
+		who := k.who[0]
+		if n := len(k.who); n > 1 {
+			who = strings.Join(k.who[:n-1], ", ") + " and " + k.who[n-1]
+		}
+		out[i] = Variant{Bytes: k.text, Limit: "only at the start of the encoded data; the form written by " + who}
+		if len(keep) > 1 {
+			out[i].Name = k.name
+		}
+	}
+	return out
+}
 
 func utf7Run(run []byte) []byte {
 	wide := make([]byte, 0, 2*len(run))
@@ -186,34 +280,17 @@ func init() {
 			}}),
 		enc(&Transform{ID: "utf7", Label: "UTF-7", Align: AlignStart, Refs: []string{"https://www.rfc-editor.org/rfc/rfc2152"}, CaseSensitive: true,
 			Desc: "UTF-7. mode shifted writes the whole string as one base64 run (+AGsAZQ…), the form used to hide text from filters; it matches when the string starts a run, and the last characters, which depend on what follows, are left off. " +
-				"For a string in the middle of a run use utf16be | base64. mode std leaves letters, digits, space and '(),-./:? as they are and shifts everything else, the strict reading of the RFC; some encoders leave more punctuation alone.",
+				"For a string in the middle of a run use utf16be | base64. mode std shifts only what must be shifted, and encoders differ in two things, so it writes one pattern for each form that differs: " +
+				"iconv leaves letters, digits, space and '(),-./:? as they are and ends a run with - only before a character that could continue it; Python does that too and also leaves !\"#$%&*;<=>@[]^_`{|} as they are; " +
+				"Perl's Encode leaves the same characters as Python and ends every run with -; and the form that shifts all punctuation and ends every run with -, which RFC 2152 allows and every decoder reads. " +
+				"A form that is the string itself gives no pattern, and a - that depends on what follows the string is left off.",
 			Params:   []ParamSpec{enum("mode", "shifted or std", "shifted", "shifted", "std")},
-			Examples: []Example{{"utf7", "ker", "+AGsAZQBy"}, {"utf7", "Hi", "+AEgAa"}, {"utf7(mode=std)", "a<b+c", "a+ADw-b+-c"}, {"utf7(mode=std)", "k\xe9", "k+AOk-"}},
+			Examples: []Example{{"utf7", "ker", "+AGsAZQBy"}, {"utf7", "Hi", "+AEgAa"}, {"utf7(mode=std)", "a<b+c", "a+ADw-b+-c"}, {"utf7(mode=std)", "k\xe9", "k+AOk"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
 				if p.Str("mode") == "shifted" {
 					return one(append([]byte("+"), utf7Run(in)[:16*len(in)/6]...))
 				}
-				var out, run []byte
-				flush := func() {
-					if len(run) > 0 {
-						out = append(append(append(out, '+'), utf7Run(run)...), '-')
-						run = nil
-					}
-				}
-				for _, c := range in {
-					switch {
-					case c == '+':
-						flush()
-						out = append(out, "+-"...)
-					case strings.IndexByte(utf7Direct, c) >= 0:
-						flush()
-						out = append(out, c)
-					default:
-						run = append(run, c)
-					}
-				}
-				flush()
-				return one(out)
+				return utf7Std(in), nil
 			}}),
 		enc(&Transform{ID: "ebcdic", Label: "EBCDIC", Refs: []string{"https://docs.python.org/3/library/codecs.html#standard-encodings"}, CaseSensitive: true,
 			Desc:     "The string in an EBCDIC code page, as on IBM mainframes: 037 (US) or 500 (international). The two differ only in a few punctuation marks ([ ] ! ^ |). Bytes above 0x7f are read as Latin-1.",

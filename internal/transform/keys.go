@@ -32,7 +32,7 @@ var KeySets = []KeySet{
 	{"ff", "Every key byte 0xff."},
 	{"seq", "Counting sequences. seq0: 00 01 02 …; seq1: 01 02 03 …; nib: 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10; rep: 00 11 22 … ff."},
 	{"ascii", "Typed-in text keys, each repeated or cut to the key size. hexlc: 0123456789abcdef; hexuc: 0123456789ABCDEF; dig1: 1234567890…; dig0: 0123456789…; alpha: abcdefgh…"},
-	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size. With kdf= the passwords and placeholder words of this set are the ones a key is derived from."},
+	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size, and to each key size where a cipher has several; a published key is tried at the size it has. With kdf= the passwords and placeholder words of this set are the ones a key is derived from."},
 	{"rand", "Keys filled from the C library's rand() with no srand() before it, one byte from the low 8 bits of each call (key[i] = rand() % 256): the same bytes on every run. msvc: the Microsoft C runtime, 29 23 be 84 e1 6c d6 ae …; glibc: the GNU C library, 67 c6 69 73 51 ff 4a ec …. In neither default nor all: ask for it by name."},
 	{"default", "null, ff, seq and ascii together."},
 	{"all", "default and common together."},
@@ -211,6 +211,7 @@ func ReadKeys(r io.Reader) ([]Key, error) {
 // keySizes says what key lengths a cipher takes.
 type keySizes struct {
 	fixed    []int                   // the allowed lengths, ascending; nil when any length from min to max will do
+	every    []int                   // all the lengths the cipher has, when the step asks for some of them (bits=); nil when fixed is all of them
 	min, max int                     // for a cipher with a key of any length
 	nominal  int                     // the length of the generated keys for such a cipher
 	exact    bool                    // a shorter key is not padded: the cipher treats short keys differently, in a way not covered here
@@ -244,12 +245,65 @@ func (ks keySizes) fit(b []byte) (key []byte, ok bool) {
 	return nil, false
 }
 
+// fits lists the keys the cipher takes for a key as somebody wrote it down. A key of one
+// of the cipher's own lengths is that key and no other: YELLOW SUBMARINE is an AES-128
+// key, and filled with zero bytes to 24 it is a key nobody uses. Any other key is a
+// password copied into a zeroed buffer, and the buffer can be the key of any size that
+// holds it: one key for each allowed length above its own.
+func (ks keySizes) fits(b []byte) [][]byte {
+	if ks.fixed == nil {
+		if len(b) >= ks.min && len(b) <= ks.max {
+			return [][]byte{b}
+		}
+		return nil
+	}
+	own := ks.every
+	if own == nil {
+		own = ks.fixed
+	}
+	for _, n := range own {
+		if len(b) != n {
+			continue
+		}
+		for _, m := range ks.fixed {
+			if m == n {
+				return [][]byte{append([]byte(nil), b...)}
+			}
+		}
+		return nil
+	}
+	if ks.exact {
+		return nil
+	}
+	var out [][]byte
+	for _, n := range ks.fixed {
+		if len(b) < n {
+			out = append(out, append(append(make([]byte, 0, n), b...), make([]byte, n-len(b))...))
+		}
+	}
+	return out
+}
+
+// sized names each key of fits: the tag alone for one key, the tag and the key size in
+// bits when the key was filled to several sizes.
+func sized(tag string, keys [][]byte) []Key {
+	out := make([]Key, len(keys))
+	for i, k := range keys {
+		out[i] = Key{Tag: tag, Bytes: k}
+		if len(keys) > 1 {
+			out[i].Tag = tags(tag, fmt.Sprint(len(k)*8))
+		}
+	}
+	return out
+}
+
 var keyParams = []ParamSpec{
-	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does"},
+	{Name: "key", Type: "string", Desc: "One key: text, or hex digits after hex: (hex:00112233). A key shorter than the cipher takes is padded with zero bytes, as code that copies a password into a zeroed buffer does; " +
+		"where the cipher has several key sizes it is padded to each one above its length, one pattern for each (tags 128, 192, 256), and a key that has one of those sizes already is used at that size alone"},
 	{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one pattern for each (null when left out). Keys from --keys-file are added to any set. In a pattern identifier each key has a tag (null, seq0, hexlc, password, f3 for line 3 of the keys file), followed by the key size in bits when the cipher has several",
 		Values: []string{"null", "ff", "seq", "ascii", "common", "rand", "default", "all", "file"}},
-	{Name: "kdf", Type: "enum", Desc: "Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size. capi: Windows CryptDeriveKey over MD5 and SHA-1. " +
-		"evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in every mode that takes one. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; " +
+	{Name: "kdf", Type: "enum", Desc: "Derive the key from a password, as code that hashes a password before it encrypts does (see `cerebro list`). md5, sha1, sha256: the digest, cut to the key size, and to each key size it fills where a cipher has several. capi: Windows CryptDeriveKey over MD5 and SHA-1. " +
+		"evp: OpenSSL EVP_BytesToKey without salt over MD5 and SHA-256, with its IV in every mode that takes one. all: every one. The passwords are the empty one, the passwords of the common set (keys=common or all), the keys of --keys-file, or the one given with key=; a set that holds no passwords (null, ff, seq, ascii, rand, default) is refused; " +
 		"the keys themselves are then not tried, which the step without kdf does. In a pattern identifier the derivation follows the password (password_md5, empty_capisha1)",
 		Default: "none", Values: kdfNames()},
 	{Name: "shape", Type: "enum", Desc: "Try text keys in the shapes a coding slip gives them, in place of the keys as they are (see `cerebro list`). utf16: the text as UTF-16LE. utf16nul, nul: with its terminating zero, as sizeof counts it. " +
@@ -280,8 +334,16 @@ func derivedKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		}
 		pws = []password{{"", b}}
 	} else {
-		if set == "file" && len(p.fileKeys()) == 0 {
-			return nil, fmt.Errorf("keys=file needs a keys file: pass --keys-file FILE")
+		switch set {
+		case "file":
+			if len(p.fileKeys()) == 0 {
+				return nil, fmt.Errorf("keys=file needs a keys file: pass --keys-file FILE")
+			}
+		case "", "common", "all":
+		default:
+			// These sets hold key bytes; nobody hashes those. Taken with kdf= each of them
+			// gave the empty password alone, under its own name.
+			return nil, fmt.Errorf("keys=%s holds keys, not passwords, and kdf= derives the key from a password: with kdf= take keys=common or all for the passwords of the common set, keys=file, one password with key=, or leave keys out for the empty password alone", set)
 		}
 		if set != "file" {
 			pws = append(pws, password{"empty", nil})
@@ -359,11 +421,18 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		if err != nil {
 			return nil, err
 		}
-		k, ok := ks.fit(b)
-		if !ok {
+		if ks.every != nil { // a size asked for by name (bits=): the key is filled to it, whatever its own length
+			k, ok := ks.fit(b)
+			if !ok {
+				return nil, fmt.Errorf("a key of %d bytes does not fit: %s takes %s here", len(b), cipherID, ks)
+			}
+			return []Key{{Tag: "", Bytes: k}}, nil
+		}
+		keys := sized("", ks.fits(b))
+		if len(keys) == 0 {
 			return nil, fmt.Errorf("a key of %d bytes does not fit: %s takes %s", len(b), cipherID, ks)
 		}
-		return []Key{{Tag: "", Bytes: k}}, nil
+		return keys, nil
 	}
 	set := p.Str("keys")
 	if set == "" {
@@ -405,8 +474,8 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 					continue
 				}
 				b, _ := ParseKey(c.Key)
-				if k, ok := ks.fit(b); ok {
-					add(c.Tag, k)
+				for _, k := range sized(c.Tag, ks.fits(b)) {
+					add(k.Tag, k.Bytes)
 				}
 			}
 			continue
@@ -422,8 +491,8 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 		}
 	}
 	for _, k := range p.fileKeys() { // a key of the wrong length for this cipher is left out
-		if b, ok := ks.fit(k.Bytes); ok {
-			add(k.Tag, b)
+		for _, f := range sized(k.Tag, ks.fits(k.Bytes)) {
+			add(f.Tag, f.Bytes)
 		}
 	}
 	if len(out) == 0 {

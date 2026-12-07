@@ -152,20 +152,20 @@ func TestCTRLittleEndianCounter(t *testing.T) {
 func TestModeIVChoices(t *testing.T) {
 	in := []byte("kernel32.dll\x00\x00\x00\x00CreateFileW\x00\x00\x00\x00\x00")
 	for step, want := range map[string]int{
-		"aes(mode=cbc,bits=128,pad=none)":            1,
-		"aes(mode=cbc,bits=128,pad=none,iv=key)":     1,
-		"aes(mode=cbc,bits=128,pad=none,iv=seq)":     4,
-		"aes(mode=cbc,bits=128,pad=none,iv=ascii)":   5,
-		"aes(mode=cbc,bits=128,pad=none,iv=all)":     10, // the all-zero key as the IV is the zero IV
-		"aes(mode=cbc,pad=none,iv=all,key=abc)":      11,
-		"aes(mode=cbc,pad=none,iv=key,keys=seq)":     12,
-		"des(mode=cbc,pad=none,iv=all,key=abcdefgh)": 8, // the key is the IV alpha, and at 8 bytes hexlc, hexuc and dig0 are all 01234567
-		"aes(mode=ctr,bits=128,keys=seq)":            4,
-		"aes(mode=ofb,bits=128,keys=seq,offset=0-3)": 16,
-		"aes(mode=cfb8,iv=all,key=abc)":              11,
-		"tea(mode=ctr,keys=default)":                 11,
-		"xtea(mode=cfb,keys=default,endian=big)":     11,
-		"blowfish(mode=ofb,keys=default,iv=key)":     11,
+		"aes(mode=cbc,bits=128,pad=none)":                1,
+		"aes(mode=cbc,bits=128,pad=none,iv=key)":         1,
+		"aes(mode=cbc,bits=128,pad=none,iv=seq)":         4,
+		"aes(mode=cbc,bits=128,pad=none,iv=ascii)":       5,
+		"aes(mode=cbc,bits=128,pad=none,iv=all)":         10, // the all-zero key as the IV is the zero IV
+		"aes(mode=cbc,pad=none,iv=all,key=abc,bits=128)": 11,
+		"aes(mode=cbc,pad=none,iv=key,keys=seq)":         12,
+		"des(mode=cbc,pad=none,iv=all,key=abcdefgh)":     8, // the key is the IV alpha, and at 8 bytes hexlc, hexuc and dig0 are all 01234567
+		"aes(mode=ctr,bits=128,keys=seq)":                4,
+		"aes(mode=ofb,bits=128,keys=seq,offset=0-3)":     16,
+		"aes(mode=cfb8,iv=all,key=abc,bits=128)":         11,
+		"tea(mode=ctr,keys=default)":                     11,
+		"xtea(mode=cfb,keys=default,endian=big)":         11,
+		"blowfish(mode=ofb,keys=default,iv=key)":         11,
 	} {
 		if got := len(byVariant(t, step, in)); got != want {
 			t.Errorf("%s: %d patterns, want %d", step, got, want)

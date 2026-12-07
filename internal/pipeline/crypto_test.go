@@ -284,10 +284,11 @@ func TestCipherPaddingForms(t *testing.T) {
 		want map[string]string // variant → plaintext
 	}{
 		{short, "auto", map[string]string{"pkcs7": "kernel32.dll\x04\x04\x04\x04", "zero": "kernel32.dll\x00\x00\x00\x00"}},
-		{short, "all", map[string]string{"pkcs7": "kernel32.dll\x04\x04\x04\x04", "zero": "kernel32.dll\x00\x00\x00\x00"}}, // nul is the same bytes as zero
+		{short, "all", map[string]string{"pkcs7": "kernel32.dll\x04\x04\x04\x04", "zero": "kernel32.dll\x00\x00\x00\x00", "nulpkcs7": "kernel32.dll\x00\x03\x03\x03"}}, // nul is the same bytes as zero
+		{short, "nulpkcs7", map[string]string{"": "kernel32.dll\x00\x03\x03\x03"}},
 		{long, "auto", map[string]string{"blk": "CreateRemoteThre"}},
-		{long, "all", map[string]string{"blk": "CreateRemoteThre", "pkcs7": "CreateRemoteThreadEx" + strings.Repeat("\x0c", 12), "zero": "CreateRemoteThreadEx" + strings.Repeat("\x00", 12)}},
-		{exact, "all", map[string]string{"blk": "0123456789abcdef", "pkcs7": "0123456789abcdef" + strings.Repeat("\x10", 16), "nul": "0123456789abcdef" + strings.Repeat("\x00", 16)}}, // zero adds nothing
+		{long, "all", map[string]string{"blk": "CreateRemoteThre", "pkcs7": "CreateRemoteThreadEx" + strings.Repeat("\x0c", 12), "zero": "CreateRemoteThreadEx" + strings.Repeat("\x00", 12), "nulpkcs7": "CreateRemoteThreadEx\x00" + strings.Repeat("\x0b", 11)}},
+		{exact, "all", map[string]string{"blk": "0123456789abcdef", "pkcs7": "0123456789abcdef" + strings.Repeat("\x10", 16), "nul": "0123456789abcdef" + strings.Repeat("\x00", 16), "nulpkcs7": "0123456789abcdef\x00" + strings.Repeat("\x0f", 15)}}, // zero adds nothing
 		{exact, "zero", map[string]string{"": "0123456789abcdef"}},
 		{long, "nul", map[string]string{"": "CreateRemoteThreadEx" + strings.Repeat("\x00", 12)}},
 	} {
@@ -322,7 +323,9 @@ func TestCipherKeySets(t *testing.T) {
 		"rc4": 1, "rc4(keys=default)": 11, "chacha20(keys=default)": 11, "xxtea(keys=default)": 11,
 		"des3": 1, "des3(keys=default,pad=none)": 16, // null, ff and four keys that repeat every 16 bytes are the same Triple DES key at 16 and 24 bytes
 		"chacha20(keys=all)":   11,
-		"aes(secret,pad=none)": 1,
+		"aes(secret,pad=none)": 3, "aes(secret,pad=none,bits=192)": 1, // a text key is filled with zero bytes to each key size, or to the one bits= names
+		"aes(key=0123456789abcdef,pad=none)": 1, "aes(key=0123456789abcdef,pad=none,bits=256)": 1, // a key of one of the sizes is that key; with bits= it is filled to the size asked for
+		"des3(secret,pad=none)": 2,
 	} {
 		if got := count(step); got != want {
 			t.Errorf("%s: %d patterns, want %d", step, got, want)
@@ -332,13 +335,18 @@ func TestCipherKeySets(t *testing.T) {
 	if m := byVariant(t, "des(keys=ascii,pad=none)", in); len(m) != 3 { // 01234567 under three names, 12345678, abcdefgh
 		t.Errorf("des ascii: %d patterns, want 3: %v", len(m), m)
 	}
-	// common: passwords are padded with zero bytes to the key size; the AES example keys only go to AES.
-	a, _ := aes.NewCipher(append([]byte("password"), make([]byte, 8)...))
-	want := make([]byte, 16)
-	a.Encrypt(want, in)
+	// common: passwords are padded with zero bytes to each key size; the AES example keys only go to AES.
 	m := byVariant(t, "aes(keys=common,pad=none)", in)
-	if !bytes.Equal(m["password"], want) {
-		t.Errorf("aes common: password key gives %x, want %x", m["password"], want)
+	for _, n := range []int{16, 24, 32} {
+		a, _ := aes.NewCipher(append([]byte("password"), make([]byte, n-8)...))
+		want := make([]byte, 16)
+		a.Encrypt(want, in)
+		if tag := fmt.Sprintf("password_%d", n*8); !bytes.Equal(m[tag], want) {
+			t.Errorf("aes common: %s gives %x, want %x", tag, m[tag], want)
+		}
+	}
+	if m["password"] != nil || m["yellowsub"] == nil || m["yellowsub_192"] != nil {
+		t.Errorf("aes common: a password has a size in its tag, a published key of one size has none: %v", m)
 	}
 	// A key goes to the steps it names (the AES example keys to aes, the filler constants to rc4 and xorkey), or to every step.
 	keysFor := func(step string) (n int) {
@@ -349,8 +357,12 @@ func TestCipherKeySets(t *testing.T) {
 		}
 		return n
 	}
-	if len(m) != keysFor("aes") || m["sp800a256"] == nil || m["deadbeef"] != nil {
+	// Of the keys for AES, five have an AES key size and are tried at it; the rest are text, tried at all three.
+	if len(m) != 3*keysFor("aes")-2*5 || m["sp800a256"] == nil || m["deadbeef"] != nil {
 		t.Errorf("aes common: %d patterns for %d keys", len(m), keysFor("aes"))
+	}
+	if m := byVariant(t, "aes(keys=common,pad=none,bits=192)", in); len(m) != keysFor("aes")-4 || m["sp800a192"] == nil || m["yellowsub"] != nil || m["password"] == nil {
+		t.Errorf("aes common at 192 bits: %d patterns, want the text keys and the one published 192-bit key: %v", len(m), m)
 	}
 	if m := byVariant(t, "tea(keys=common,pad=none)", in); len(m) != keysFor("tea") || keysFor("tea") != keysFor("aes")-3 {
 		t.Errorf("tea common: %d patterns, want %d", len(m), keysFor("tea"))
@@ -366,7 +378,7 @@ func TestCipherKeySets(t *testing.T) {
 	for _, bad := range []string{
 		"aes(key=hex:" + strings.Repeat("00", 33) + ")", "des(key=123456789)", "chacha20(key=hex:" + strings.Repeat("00", 33) + ")",
 		"aes(key=x,keys=null)", "aes(keys=nope)", "aes(keys=file)", "aes(mode=cbc,offset=1)", "aes(mode=cbc,offset=0-3)", "aes(offset=16)", "des(offset=8)",
-		"aes(key=hex:zz)", "rc4(drop=-1)", "aes(bits=512)", "aes(key=)", `aes(key="")`, "aes(key=secret,bits=256)",
+		"aes(key=hex:zz)", "rc4(drop=-1)", "aes(bits=512)", "aes(key=)", `aes(key="")`, "aes(key=hex:" + strings.Repeat("00", 24) + ",bits=128)",
 		"chacha20(key=0123456789abcdef)", "salsa20(key=0123456789abcdef)", "salsa20(keys=common)",
 	} {
 		if _, err := Resolve(bad); err == nil {
@@ -388,8 +400,8 @@ func TestKeysFile(t *testing.T) {
 	}
 	testFileKeys = keys
 	in := []byte("0123456789abcdef")
-	// keys=file: only the file's keys that fit. AES takes the first three (hunter2 and deadbeef padded); the 40-byte key fits nothing fixed.
-	if m := byVariant(t, "aes(keys=file,pad=none)", in); len(m) != 3 || m["f3"] == nil || m["f4"] == nil || m["f5"] == nil {
+	// keys=file: only the file's keys that fit. AES takes the first three (hunter2 and deadbeef padded to each key size, the 16-byte key as it is); the 40-byte key fits nothing fixed.
+	if m := byVariant(t, "aes(keys=file,pad=none)", in); len(m) != 7 || m["f3_128"] == nil || m["f3_256"] == nil || m["f4"] == nil || m["f5_192"] == nil {
 		t.Errorf("aes keys=file: %v", m)
 	}
 	if m := byVariant(t, "rc4(keys=file)", in); len(m) != 4 {

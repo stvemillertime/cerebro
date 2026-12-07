@@ -183,13 +183,15 @@ func init() {
 				return one(each(in, "^", func(b byte) string { return string(b) }))
 			}}),
 		script(&Transform{ID: "backtick", Label: "PowerShell backtick-escaped", MinLen: 2,
-			Desc:     "A backtick after every character, except where it would form a PowerShell escape (`0 `a `b `f `n `r `t `v).",
-			Examples: []Example{{"backtick", "iex", "i`e`x"}, {"backtick", "net", "n`et"}},
+			Desc: "A backtick after every character, except where it would form a PowerShell escape (`0 `a `b `f `n `r `t `v). The escapes are lowercase only: a backtick before an uppercase letter is the letter, " +
+				"and obfuscators write `N `T `A on purpose, so NET becomes N`E`T where net becomes n`et. With nocase the pattern keeps the backticks where the case of the input put them.",
+			Refs:     []string{"https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_special_characters", "https://github.com/danielbohannon/Invoke-Obfuscation"},
+			Examples: []Example{{"backtick", "iex", "i`e`x"}, {"backtick", "net", "n`et"}, {"backtick", "NET", "N`E`T"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {
 				var out []byte
 				for i, b := range in {
 					out = append(out, b)
-					if i+1 < len(in) && strings.IndexByte("0abfnrtvABFNRTV", in[i+1]) < 0 {
+					if i+1 < len(in) && strings.IndexByte("0abfnrtv", in[i+1]) < 0 {
 						out = append(out, '`')
 					}
 				}

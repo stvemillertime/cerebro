@@ -22,11 +22,12 @@ func TestKDFPublishedDigests(t *testing.T) {
 		{"rc4(key=abc,kdf=sha256)", "sha256", "rc4(key=hex:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)"},
 		{"rc4(kdf=md5)", "empty_md5", "rc4(key=hex:d41d8cd98f00b204e9800998ecf8427e)"},
 		{"rc4(kdf=sha1)", "empty_sha1", "rc4(key=hex:da39a3ee5e6b4b0d3255bfef95601890afd80709)"},
-		{"aes(kdf=sha256,pad=none)", "empty_sha256_256", "aes(key=hex:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,pad=none)"},
+		{"aes(kdf=sha256,bits=256,pad=none)", "empty_sha256", "aes(key=hex:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,pad=none)"},
 		{"aes(key=abc,kdf=md5,pad=none)", "md5_128", "aes(key=hex:900150983cd24fb0d6963f7d28e17f72,pad=none)"},
 		{"aes(key=abc,kdf=sha1,pad=none)", "sha1_128", "aes(key=hex:a9993e364706816aba3e25717850c26c,pad=none)"}, // the first 16 bytes
-		{"aes(key=abc,kdf=sha256,pad=none)", "sha256_256", "aes(key=hex:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad,pad=none)"},
+		{"aes(key=abc,kdf=sha256,bits=256,pad=none)", "sha256", "aes(key=hex:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad,pad=none)"},
 		{"aes(key=abc,kdf=sha256,bits=128,pad=none)", "sha256", "aes(key=hex:ba7816bf8f01cfea414140de5dae2223,pad=none)"},
+		{"aes(key=abc,kdf=sha256,bits=192,pad=none)", "sha256", "aes(key=hex:ba7816bf8f01cfea414140de5dae2223b00361a396177a9c,pad=none)"},
 		{"des(key=abc,kdf=md5,pad=none)", "md5", "des(key=hex:900150983cd24fb0,pad=none)"},
 		{"chacha20(key=abc,kdf=sha256)", "sha256", "chacha20(key=hex:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)"},
 	} {
@@ -152,7 +153,9 @@ func TestKDFKeySets(t *testing.T) {
 	}
 	for step, want := range map[string]int{
 		"aes(kdf=md5,pad=none)":               1,
-		"aes(keys=default,kdf=md5,pad=none)":  1, // the generated keys are not passwords
+		"aes(key=abc,kdf=sha256,pad=none)":    3, // a digest is cut to each key size it fills
+		"aes(key=abc,kdf=sha1,pad=none)":      1,
+		"des3(key=abc,kdf=sha256,pad=none)":   2,
 		"aes(keys=common,kdf=md5,pad=none)":   passwords,
 		"aes(keys=all,kdf=md5,pad=none)":      passwords,
 		"aes(keys=common,kdf=all,pad=none)":   passwords * 13, // md5, sha1, sha256; capimd5 and capisha1 at three sizes; two more sizes each of evpmd5 and evpsha256

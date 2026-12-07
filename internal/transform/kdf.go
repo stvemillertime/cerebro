@@ -30,9 +30,9 @@ type KDF struct {
 // KDFs lists the values the kdf parameter of a cipher takes.
 var KDFs = []KDF{
 	{"none", "The key is used as it is (the default).", ""},
-	{"md5", "The MD5 digest of the password, cut to the key size: a 128-bit key.", refRFC1321},
+	{"md5", "The MD5 digest of the password, cut to the key size: a key of up to 128 bits.", refRFC1321},
 	{"sha1", "The SHA-1 digest of the password, cut to the key size: the first 16 bytes for AES-128.", refFIPS180},
-	{"sha256", "The SHA-256 digest of the password, cut to the key size: a 256-bit key.", refFIPS180},
+	{"sha256", "The SHA-256 digest of the password, cut to the key size: a 256-bit key, and for a cipher with several key sizes each of them, the first 16 bytes for AES-128 and the first 24 for AES-192 (bits= names one).", refFIPS180},
 	{"capi", "Windows CryptDeriveKey over the MD5 and the SHA-1 of the password (tags capimd5, capisha1), as CryptHashData and CryptDeriveKey give with the enhanced and AES providers: the digest cut to the key size for RC4, DES and two-key Triple DES, and stretched through two more digests for three-key Triple DES and every AES key. " +
 		"For rc4, des, des3 and aes; RC4 keys are 128 bits. The 40-bit keys of the base provider are not covered.", refCAPIDerive},
 	{"evp", "OpenSSL EVP_BytesToKey over MD5 and over SHA-256 (tags evpmd5, evpsha256), one round, no salt: what `openssl enc -nosalt -k` does, MD5 before OpenSSL 1.1.0 and SHA-256 since. In every mode that takes an IV, it is the one the same derivation gives, not zero. " +
@@ -143,8 +143,9 @@ var derivations = []derivation{
 	{group: "evp", tag: "evpsha256", only: evpCiphers, derive: evpDerive(digestSHA256)},
 }
 
-// derivedSizes lists the key lengths one derivation gives for a cipher: for a plain digest
-// the largest the digest fills, for the others every length the cipher takes.
+// sizes lists the key lengths one derivation gives for a cipher: for a plain digest every
+// length the digest fills, as code that cuts SHA-256 to an AES-128 key is as common as
+// code that uses all of it; for the others every length the cipher takes.
 func (d derivation) sizes(ks keySizes) []int {
 	if d.size == 0 {
 		if ks.fixed == nil {
@@ -158,10 +159,11 @@ func (d derivation) sizes(ks keySizes) []int {
 		}
 		return nil
 	}
-	for i := len(ks.fixed) - 1; i >= 0; i-- {
-		if ks.fixed[i] <= d.size {
-			return []int{ks.fixed[i]}
+	var out []int
+	for _, n := range ks.fixed {
+		if n <= d.size {
+			out = append(out, n)
 		}
 	}
-	return nil
+	return out
 }

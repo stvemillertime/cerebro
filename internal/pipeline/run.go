@@ -97,31 +97,76 @@ func withoutCaseBit(p ir.Pattern) (ranges [][2]int, ok bool) {
 	return ranges, true
 }
 
+// skips counts the variants one step left out of one run, and keeps the first reason.
+type skips struct {
+	n     int
+	first error
+	hard  bool // a reason that is not a SkipError: the step failed, it did not decline
+}
+
+func (s *skips) add(err error) {
+	if s.n == 0 {
+		s.first = err
+	}
+	s.n++
+	s.hard = s.hard || !errors.As(err, new(transform.SkipError))
+}
+
 // Run applies the pipeline to one input. A step that can't handle the input gives no
-// outputs and one diagnostic.
+// outputs and one diagnostic. A step that can't handle some of the variants an earlier
+// step made leaves those out with one diagnostic, and the others go on: add(1-255) makes
+// one variant with a zero byte, and that is no reason to lose the other 254.
 func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 	cur := []item{{bytes: input}}
 	var emitted []transform.Emitted
 	var emittedVariants [][]string
-	fail := func(sev string, st Step, err error) ([]Output, []diag.Diagnostic) {
-		if errors.As(err, new(transform.SkipError)) {
-			sev = diag.Info
+	var notes []diag.Diagnostic
+	// settle is called after a step has seen every variant: left of them went on. It
+	// reports the ones left out, and says whether the run ends here.
+	settle := func(st Step, sk skips, of, left int) bool {
+		switch {
+		case sk.n == 0 && left > 0:
+			return false
+		case left == 0:
+			err, sev := sk.first, diag.Error
+			if err == nil { // a step that returns nothing and no reason
+				err, sev = fmt.Errorf("gives no pattern for this input, skipped"), diag.Info
+			} else if !sk.hard {
+				sev = diag.Info
+			}
+			notes = []diag.Diagnostic{diag.New(sev, "pipeline/apply", "%s: %v", st.Text, err)}
+			return true
 		}
-		return nil, []diag.Diagnostic{diag.New(sev, "pipeline/apply", "%s: %v", st.Text, err)}
+		sev := diag.Info
+		if sk.hard {
+			sev = diag.Warning
+		}
+		notes = append(notes, diag.New(sev, "pipeline/variants-skipped", "%s: %d of %d variants of the steps before it left out, the first because: %v", st.Text, sk.n, of, sk.first))
+		return false
+	}
+	tooShort := func(st Step) error {
+		return transform.SkipError(fmt.Sprintf("needs at least %d bytes, skipped", st.T.MinLen))
 	}
 	for _, st := range pl.Steps {
+		var sk skips
 		switch st.T.Kind {
 		case transform.Bytes:
 			var next []item
 			for _, c := range cur {
 				if len(c.bytes) < st.T.MinLen {
-					return fail(diag.Info, st, fmt.Errorf("needs at least %d bytes, skipped", st.T.MinLen))
+					sk.add(tooShort(st))
+					continue
 				}
 				vs, err := st.T.Apply(c.bytes, st.Params)
 				if err != nil {
-					return fail(diag.Error, st, err)
+					sk.add(err)
+					continue
 				}
 				for _, v := range vs {
+					if v.Note != "" {
+						notes = append(notes, diag.New(diag.Info, "pipeline/limit", "%s: %s", st.Text, v.Note))
+						continue
+					}
 					limit := c.limit
 					if v.Limit != "" {
 						limit = v.Limit
@@ -129,27 +174,43 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 					next = append(next, item{v.Bytes, join(c.variants, v.Name), limit})
 				}
 			}
+			if settle(st, sk, len(cur), len(next)) {
+				return nil, notes
+			}
 			cur = next
 		case transform.Emitter:
+			before := len(emitted)
 			for _, c := range cur {
 				if len(c.bytes) < st.T.MinLen {
-					return fail(diag.Info, st, fmt.Errorf("needs at least %d bytes, skipped", st.T.MinLen))
+					sk.add(tooShort(st))
+					continue
 				}
 				es, err := st.T.Emit(c.bytes, st.Params)
 				if err != nil {
-					return fail(diag.Error, st, err)
+					sk.add(err)
+					continue
 				}
 				for _, e := range es {
 					emitted = append(emitted, e)
 					emittedVariants = append(emittedVariants, join(c.variants, e.Name))
 				}
 			}
+			if settle(st, sk, len(cur), len(emitted)-before) {
+				return nil, notes
+			}
 		case transform.Modifier:
+			var next []item
 			for _, c := range cur {
 				if len(c.bytes) < st.T.MinLen {
-					return fail(diag.Info, st, fmt.Errorf("needs at least %d bytes, skipped", st.T.MinLen))
+					sk.add(tooShort(st))
+					continue
 				}
+				next = append(next, c)
 			}
+			if settle(st, sk, len(cur), len(next)) {
+				return nil, notes
+			}
+			cur = next
 		}
 	}
 	var outs []Output
@@ -163,9 +224,9 @@ func (pl *Pipeline) Run(input []byte) ([]Output, []diag.Diagnostic) {
 			}
 			outs = append(outs, Output{Pattern: p, Variant: strings.Join(emittedVariants[i], "_"), Limit: e.Limit, Samples: e.Samples, Diagnostics: ds})
 		}
-		return outs, nil
+		return outs, notes
 	}
-	var ds []diag.Diagnostic
+	ds := notes
 	for _, c := range cur {
 		if pl.Family != "modifier" && string(c.bytes) == string(input) {
 			// e.g. rot5 of a string with no digits, or reverse of a palindrome: the pattern

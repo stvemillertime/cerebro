@@ -159,7 +159,7 @@ type blockCipher struct {
 func blockLimits(bs int) string {
 	return fmt.Sprintf("ECB: matches only when the string starts on a %d-byte block boundary of the plaintext, and only whole blocks of it are matched; with offset=0-%d there is one pattern for each position in a block, each without the leading bytes that share a block with unknown data; a position that leaves no whole block gets no pattern unless pad= names a padded form, and then only if at least 4 bytes of the string are in the padded block. "+
 		"CBC: matches only when the string is the very start of the plaintext and the IV is the one tried: all zero, or what iv= names. "+
-		"In ECB and CBC a string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. "+
+		"In ECB and CBC a string shorter than one block can match only as the end of the plaintext with its padding (pkcs7; nulpkcs7 when its terminating zero byte was encrypted with it), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes pkcs7 and zero for it, and pad=all or pad=nulpkcs7 the form with the terminator. "+
 		"CTR, OFB: the string at the given position of the plaintext (offset=, by default the start), whatever its length and whatever follows it; anything encrypted before it under the same IV moves it to another position. "+
 		"CFB, CFB8: only when the string is the very start of the plaintext, whatever follows it. Inside the first block CTR, OFB and CFB give the same bytes, so one pattern finds all three. "+
 		"Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.", bs, bs-1)
@@ -185,6 +185,7 @@ const (
 	limitPKCS7 = ", and only as the end of the plaintext with PKCS#7 padding"
 	limitZero  = ", and only when zero bytes follow it to the end of the block"
 	limitNul   = ", and only when a zero byte and zeros to the end of the block follow it"
+	limitNul7  = ", and only as the end of the plaintext with its terminating zero byte and PKCS#7 padding"
 )
 
 // padForms lists the plaintexts to encrypt for one string: its whole blocks alone (it may
@@ -198,6 +199,11 @@ func padForms(body []byte, bs int, pad string) []padForm {
 	pkcs7 := append(append([]byte(nil), body...), bytes.Repeat([]byte{byte(n)}, n)...)
 	zero := fill(body)
 	nul := fill(append(append([]byte(nil), body...), 0))
+	// The string with its terminator, then PKCS#7: strlen(s) + 1 given as the length to
+	// CryptEncrypt or EVP_EncryptUpdate. A string that fills its block with the terminator
+	// gets a whole block of padding after it.
+	m := bs - (len(body)+1)%bs
+	nul7 := append(append(append([]byte(nil), body...), 0), bytes.Repeat([]byte{byte(m)}, m)...)
 	switch pad {
 	case "none":
 		if len(whole) > 0 {
@@ -209,13 +215,15 @@ func padForms(body []byte, bs int, pad string) []padForm {
 		return []padForm{{"", zero, limitZero}}
 	case "nul":
 		return []padForm{{"", nul, limitNul}}
+	case "nulpkcs7":
+		return []padForm{{"", nul7, limitNul7}}
 	case "auto":
 		if len(whole) > 0 {
 			return []padForm{{"blk", whole, ""}}
 		}
 		return []padForm{{"pkcs7", pkcs7, limitPKCS7}, {"zero", zero, limitZero}}
 	case "all":
-		out := []padForm{{"pkcs7", pkcs7, limitPKCS7}, {"zero", zero, limitZero}, {"nul", nul, limitNul}}
+		out := []padForm{{"pkcs7", pkcs7, limitPKCS7}, {"zero", zero, limitZero}, {"nul", nul, limitNul}, {"nulpkcs7", nul7, limitNul7}}
 		if len(whole) > 0 {
 			out = append([]padForm{{"blk", whole, ""}}, out...)
 		}
@@ -246,7 +254,7 @@ func (c blockCipher) sizes(p Params) keySizes {
 	if b := p.Str("bits"); b != "" && b != "all" {
 		var n int
 		fmt.Sscan(b, &n)
-		ks.fixed = []int{n / 8}
+		ks.every, ks.fixed = ks.fixed, []int{n / 8}
 	}
 	if chained(p.Str("mode")) {
 		ks.iv = c.bs
@@ -257,8 +265,9 @@ func (c blockCipher) sizes(p Params) keySizes {
 func (c blockCipher) transform() *Transform {
 	params := append([]ParamSpec(nil), keyParams...)
 	params = append(params, modeParam, ivParam,
-		enum("pad", "ECB and CBC: what is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul: the string as the end of the plaintext, padded (nul: a zero byte, then zeros). "+
-			"auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form", "auto", "auto", "none", "pkcs7", "zero", "nul", "all"),
+		enum("pad", "ECB and CBC: what is encrypted. none: the whole blocks of the string, whatever follows it. pkcs7, zero, nul, nulpkcs7: the string as the end of the plaintext, padded (nul: a zero byte, then zeros; "+
+			"nulpkcs7: the terminating zero byte, then PKCS#7 padding, as code that encrypts strlen + 1 bytes with CryptEncrypt or EVP gives). "+
+			"auto: none when the string fills a block, else pkcs7 and zero (at offset 0 only). all: every form", "auto", "auto", "none", "pkcs7", "zero", "nul", "nulpkcs7", "all"),
 		ParamSpec{Name: "offset", Type: "range", Desc: fmt.Sprintf("ECB: position of the string within a block, 0-%d. CTR, OFB: its position in the plaintext. Or a range (one pattern each)", c.bs-1), Default: 0, Bounded: true, Min: 0, Max: 65535},
 		counterParam)
 	params = append(params, c.extra...)
@@ -267,9 +276,6 @@ func (c blockCipher) transform() *Transform {
 		Check: func(p Params) error {
 			if err := checkMode(p, c.bs); err != nil {
 				return err
-			}
-			if _, given := p["key"]; given && p.Str("bits") != "" && p.Str("bits") != "all" && (p.Str("kdf") == "" || p.Str("kdf") == "none") && (p.Str("shape") == "" || p.Str("shape") == "none") {
-				return fmt.Errorf("bits chooses the size of the keys of a key set; a key given with key= has the size of its own length")
 			}
 			_, err := resolveKeys(p, c.id, c.sizes(p))
 			return err
@@ -456,7 +462,7 @@ const (
 )
 
 func init() {
-	bitsParam := enum("bits", "Key size for the key sets: 128, 192, 256, or all three", "all", "all", "128", "192", "256")
+	bitsParam := enum("bits", "Key size: 128, 192, 256, or all three. Of the key sets and of keys shorter than a key size it leaves the ones of that size; a key given with key= is padded to it", "all", "all", "128", "192", "256")
 	register(
 		streamCipher{id: "rc4", examples: []Example{{"rc4(key=Key)", "Plaintext", raw("bbf316e8d940af0ad3")}, {"rc4", "kernel32.dll", raw("b57dfb2fc65b6e08a462720b")}}, label: "RC4", ks: keySizes{min: 1, max: 256, nominal: 16}, refs: []string{refRFC6229}, stream: rc4Stream,
 			desc: "The string encrypted with RC4. RC4 has no nonce: the same key always gives the same keystream, so a string that is the first thing encrypted under a default key always comes out as the same bytes. " +
@@ -474,8 +480,9 @@ func init() {
 		}.transform(),
 
 		blockCipher{id: "aes", examples: []Example{{"aes(bits=128,pad=pkcs7)", "kernel32.dll", raw("e7e669b303359431049c4971bd3d07f6")}, {`aes(key="YELLOW SUBMARINE",pad=none)`, "VirtualAllocEx!!", raw("2e42bf348892d71bcfd3b73df899ea3c")}}, label: "AES, in ECB, CBC, CTR, OFB or CFB", bs: 16, ks: keySizes{fixed: []int{16, 24, 32}}, refs: []string{refFIPS197, refSP80038A}, extra: []ParamSpec{bitsParam},
-			desc: "The string encrypted with AES-128, AES-192 and AES-256. The generated key sets (null, ff, seq, ascii) are tried at all three key sizes unless bits= names one. A key given with key=, in a keys file or in the common set has the size of its own length, padded with zero bytes to 16, 24 or 32.",
-			new:  func(key []byte, _ Params) (cipher.Block, error) { return aes.NewCipher(key) },
+			desc: "The string encrypted with AES-128, AES-192 and AES-256. The generated key sets (null, ff, seq, ascii) are tried at all three key sizes unless bits= names one. A key given with key=, in a keys file or in the common set that is 16, 24 or 32 bytes long is a key of that size and is tried at no other; " +
+				"a key of any other length, a password, is padded with zero bytes to each size that holds it. key= with bits= pads the key to that one size.",
+			new: func(key []byte, _ Params) (cipher.Block, error) { return aes.NewCipher(key) },
 		}.transform(),
 		blockCipher{id: "des", examples: []Example{{"des(pad=none)", "kernel32.dll", raw("dffc770b44ba3b89")}}, label: "DES, in ECB, CBC, CTR, OFB or CFB", bs: 8, ks: keySizes{fixed: []int{8}}, refs: []string{refFIPS46},
 			desc: "The string encrypted with single DES. DES ignores the lowest bit of every key byte, so the all-zero key is also 01 01 01 … and all-0xff is also fe fe fe ….",

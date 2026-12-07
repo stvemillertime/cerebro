@@ -44,14 +44,20 @@ func ShortHash(s string) string {
 var intRe = regexp.MustCompile(`(?i)^(0x[0-9a-f]+|\d+)$`)
 var rangeRe = regexp.MustCompile(`(?i)^\s*(0x[0-9a-f]+|\d+)\s*-\s*(0x[0-9a-f]+|\d+)\s*$`)
 
+// leadingZero matches a decimal number written with zeros in front.
+var leadingZero = regexp.MustCompile(`^0\d+$`)
+
+// parseInt reads a decimal or 0x… number. A leading zero is refused, not read as octal
+// and not dropped: 010 is 8 to one reader and 10 to the next, and a key that is not the
+// one meant gives patterns that match nothing. The hash step reads its numbers the same way.
 func parseInt(s string) (int, error) {
+	if leadingZero.MatchString(s) {
+		return 0, fmt.Errorf("%s has a leading zero, which reads as octal to some and as decimal to others: write it without, or as 0x… for hex", s)
+	}
 	if !intRe.MatchString(s) {
 		return 0, fmt.Errorf("not an integer: %q", s)
 	}
 	n, err := strconv.ParseInt(s, 0, 32)
-	if err != nil { // leading zeros would read as octal with base 0
-		n, err = strconv.ParseInt(s, 10, 32)
-	}
 	return int(n), err
 }
 
@@ -62,24 +68,41 @@ func coerce(spec transform.ParamSpec, raw string) (any, error) {
 		}
 		return n, nil
 	}
+	// number reads one number of the parameter; what says why a value that is no number is refused.
+	number := func(text, what string) (int, error) {
+		text = strings.TrimSpace(text)
+		n, err := parseInt(text)
+		if err != nil && leadingZero.MatchString(text) {
+			return 0, fmt.Errorf("%s=%v", spec.Name, err)
+		} else if err != nil {
+			return 0, fmt.Errorf("%s must be %s", spec.Name, what)
+		}
+		return n, nil
+	}
 	switch spec.Type {
 	case "int":
-		n, err := parseInt(strings.TrimSpace(raw))
+		n, err := number(raw, "an integer")
 		if err != nil {
-			return nil, fmt.Errorf("%s must be an integer", spec.Name)
+			return nil, err
 		}
 		return bounds(n)
 	case "range":
 		m := rangeRe.FindStringSubmatch(raw)
 		if m == nil {
-			n, err := parseInt(strings.TrimSpace(raw))
+			n, err := number(raw, "a number or a range like 1-16")
 			if err != nil {
-				return nil, fmt.Errorf("%s must be a number or a range like 1-16", spec.Name)
+				return nil, err
 			}
 			return bounds(n)
 		}
-		lo, _ := parseInt(m[1])
-		hi, _ := parseInt(m[2])
+		lo, err := number(m[1], "a number or a range like 1-16")
+		if err != nil {
+			return nil, err
+		}
+		hi, err := number(m[2], "a number or a range like 1-16")
+		if err != nil {
+			return nil, err
+		}
 		if _, err := bounds(lo); err != nil {
 			return nil, err
 		}
