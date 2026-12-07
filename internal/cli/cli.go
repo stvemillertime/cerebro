@@ -673,6 +673,7 @@ func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validat
 
 // emit writes the report, or the rules. Rules divided into several files go to the
 // numbered paths in files; to standard output nothing is written, and the diagnostic says why.
+// A run with no rules to write, such as one over the budget, writes no rules file.
 func (e env) emit(g *genFlags, rep render.Report, files []render.File) error {
 	if g.format == "yar" && len(files) > 1 {
 		for _, f := range files {
@@ -697,6 +698,9 @@ func (e env) emit(g *genFlags, rep render.Report, files []render.File) error {
 		return nil
 	}
 	w := e.stdout
+	if g.format == "yar" && rep.Yar == "" {
+		return nil // no rules to write: the -o path, and what an earlier run left there, is not touched
+	}
 	if g.out != "" {
 		f, err := os.Create(g.out)
 		if err != nil {
