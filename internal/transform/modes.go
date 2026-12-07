@@ -184,7 +184,8 @@ func applyStreamed(blk cipher.Block, k Key, in []byte, p Params, seen map[string
 		return nil, err
 	}
 	offsets := p.Expand("offset")
-	last := offsets[len(offsets)-1].V
+	at, _ := p.Pos() // not zero only in CTR and OFB
+	last := at + offsets[len(offsets)-1].V
 	var out []Variant
 	for _, v := range ivs {
 		var stream []byte
@@ -192,6 +193,7 @@ func applyStreamed(blk cipher.Block, k Key, in []byte, p Params, seen map[string
 			stream = keystream(blk, mode, p.Str("counter") == "little", v.bytes, last+len(in))
 		}
 		for _, o := range offsets {
+			pos := at + o.V
 			var ct []byte
 			switch mode {
 			case "cfb":
@@ -201,7 +203,7 @@ func applyStreamed(blk cipher.Block, k Key, in []byte, p Params, seen map[string
 			default:
 				ct = make([]byte, len(in))
 				for i, x := range in {
-					ct[i] = x ^ stream[o.V+i]
+					ct[i] = x ^ stream[pos+i]
 				}
 			}
 			if seen[string(ct)] {
@@ -209,10 +211,10 @@ func applyStreamed(blk cipher.Block, k Key, in []byte, p Params, seen map[string
 			}
 			seen[string(ct)] = true
 			limit := "only at the very start of the plaintext, " + v.with
-			if o.V > 0 {
-				limit = fmt.Sprintf("only at position %d of the plaintext, %s", o.V, v.with)
+			if pos > 0 {
+				limit = fmt.Sprintf("only at position %d of the plaintext, %s", pos, v.with)
 			}
-			if mode != "cfb8" && o.V+len(in) <= bs {
+			if mode != "cfb8" && pos+len(in) <= bs {
 				limit += "; inside the first block CTR, OFB and CFB give the same bytes"
 			}
 			out = append(out, Variant{Bytes: ct, Name: tags(k.Tag, v.tag, offsetTag(o)), Limit: limit})

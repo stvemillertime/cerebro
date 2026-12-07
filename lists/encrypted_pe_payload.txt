@@ -1,0 +1,17 @@
+# The start of a Windows executable (PE file), for payloads that are encrypted whole:
+# what a loader decrypts begins with these bytes, at these positions. Each line is
+# @N:VALUE, a string known to start at byte N of the plaintext; the ciphers and xorkey
+# encrypt it at that position (see --at in `cerebro help`).
+#
+# Source: the IMAGE_DOS_HEADER and MS-DOS stub of the PE format,
+# https://learn.microsoft.com/en-us/windows/win32/debug/pe-format, with the values the
+# Microsoft linker and GNU ld write. Nothing here is from a malware family.
+#
+# The DOS header up to e_lfanew (bytes 0-0x3b; e_lfanew at 0x3c differs from file to file).
+# The Go linker writes 8b where this has b8 at 0x10, so a Go executable matches only the
+# two lines below.
+@0:hex:4d5a90000300000004000000ffff0000b800000000000000400000000000000000000000000000000000000000000000000000000000000000000000
+# The DOS stub (bytes 0x40-0x7f): 14 bytes of code, the message with its \r\r\n$, 7 zero bytes.
+@0x40:hex:0e1fba0e00b409cd21b8014ccd21546869732070726f6772616d2063616e6e6f742062652072756e20696e20444f53206d6f64652e0d0d0a2400000000000000
+# The message of the stub alone.
+@0x4e:This program cannot be run in DOS mode.

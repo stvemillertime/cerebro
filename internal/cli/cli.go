@@ -11,8 +11,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +57,10 @@ Inputs (any mix; with none given, lines are read from standard input):
   -f FILE          a file with one string per line; - for standard input (repeatable)
   --list NAME      a built-in wordlist, or a path to one (see: cerebro list)
   --hex HEX        raw bytes given as hex (repeatable)
+  --at N:VALUE     a string known to start at byte N of the plaintext (repeatable): N in decimal
+                   or as 0x…, VALUE as text or as hex digits after hex:. The ciphers and xorkey
+                   encrypt it at that position; every other mutation takes it as any other input.
+                   A line @N:VALUE in a file, a wordlist or standard input says the same
 
 What to generate:
   --set NAMES      comma-separated sets (default: default)
@@ -101,6 +107,8 @@ Examples:
   cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
   cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
   cerebro gen -s kernel32.dll --set crypto --keys-file keys.txt
+  cerebro gen --at '0x4e:This program cannot be run in DOS mode' -t 'rc4(keys=all),aes(keys=all,mode=ctr)'
+  cerebro gen --list encrypted_pe_payload -t 'rc4(keys=all),xorkey(keys=all)' --max-patterns 0
 `
 
 type multi []string
@@ -196,12 +204,12 @@ func isTerminal(r io.Reader) bool {
 }
 
 type genFlags struct {
-	strs, files, lists, hexes, pipes, tags, metas multi
-	set, format, out, validate, yaraX, archs      string
-	strict, quiet                                 bool
-	keysFile                                      string
-	noBudget                                      bool // --set all with no --max-patterns given
-	o                                             gen.Options
+	strs, files, lists, hexes, ats, pipes, tags, metas multi
+	set, format, out, validate, yaraX, archs           string
+	strict, quiet                                      bool
+	keysFile                                           string
+	noBudget                                           bool // --set all with no --max-patterns given
+	o                                                  gen.Options
 }
 
 func (e env) parseGen(args []string) (*genFlags, error) {
@@ -212,6 +220,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.Var(&g.files, "f", "")
 	fl.Var(&g.lists, "list", "")
 	fl.Var(&g.hexes, "hex", "")
+	fl.Var(&g.ats, "at", "")
 	fl.Var(&g.pipes, "t", "")
 	fl.Var(&g.tags, "tag", "")
 	fl.Var(&g.metas, "meta", "")
@@ -317,12 +326,24 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	}
 
 	// Inputs.
-	add := func(v string) { g.o.Inputs = append(g.o.Inputs, gen.Input{Value: []byte(v), Name: v}) }
+	// A line is a string, or @N:VALUE for one that declares its position in the plaintext.
+	var lineErr error
+	add := func(v string) {
+		if m := placedRe.FindStringSubmatch(v); m != nil && strings.HasPrefix(v, "@") {
+			in, err := placedInput(m[1], m[2])
+			if err != nil && lineErr == nil {
+				lineErr = fmt.Errorf("%s: %v", v, err)
+			}
+			g.o.Inputs = append(g.o.Inputs, in)
+			return
+		}
+		g.o.Inputs = append(g.o.Inputs, gen.Input{Value: []byte(v), Name: v})
+	}
 	for _, s := range g.strs {
 		if s == "" {
 			return g, fmt.Errorf("-s got an empty string")
 		}
-		add(s)
+		g.o.Inputs = append(g.o.Inputs, gen.Input{Value: []byte(s), Name: s}) // always the string itself: --at is the flag for a position
 	}
 	stdinUsed := false
 	for _, f := range g.files {
@@ -370,6 +391,17 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		}
 		g.o.Inputs = append(g.o.Inputs, gen.Input{Value: b, Name: "hex_" + name, Hex: true})
 	}
+	for _, a := range g.ats {
+		m := placedRe.FindStringSubmatch(a)
+		if m == nil || strings.HasPrefix(a, "@") {
+			return g, fmt.Errorf("--at wants N:VALUE, a position in the plaintext and the string there (--at 0x4e:\"This program\", --at 0:hex:4d5a9000), got %q", a)
+		}
+		in, err := placedInput(m[1], m[2])
+		if err != nil {
+			return g, fmt.Errorf("--at %s: %v", a, err)
+		}
+		g.o.Inputs = append(g.o.Inputs, in)
+	}
 	if len(g.o.Inputs) == 0 && !stdinUsed && !isTerminal(e.stdin) {
 		lines, err := readLines(e.stdin)
 		if err != nil {
@@ -379,8 +411,11 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 			add(l)
 		}
 	}
+	if lineErr != nil {
+		return g, lineErr
+	}
 	if len(g.o.Inputs) == 0 {
-		return g, fmt.Errorf("no input: give strings with -s, -f, --list or --hex, or pipe one per line on standard input")
+		return g, fmt.Errorf("no input: give strings with -s, -f, --list, --hex or --at, or pipe one per line on standard input")
 	}
 
 	// Pipelines.
@@ -409,6 +444,33 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		g.o.Pipelines = append(g.o.Pipelines, list...)
 	}
 	return g, nil
+}
+
+// placedRe is an input that declares its position: N:VALUE after --at, @N:VALUE as a line.
+var placedRe = regexp.MustCompile(`^@?(0[xX][0-9a-fA-F]+|[0-9]+):(.*)$`)
+
+// placedInput builds the input for a string at a known position of the plaintext.
+func placedInput(pos, value string) (gen.Input, error) {
+	n, err := strconv.ParseInt(pos, 0, 64)
+	if strings.HasPrefix(pos, "0") && !strings.HasPrefix(strings.ToLower(pos), "0x") {
+		n, err = strconv.ParseInt(pos, 10, 64) // 010 is ten, not eight
+	}
+	if err != nil || n > transform.MaxPos {
+		return gen.Input{}, fmt.Errorf("the position must be between 0 and %d (%#x)", transform.MaxPos, transform.MaxPos)
+	}
+	b, err := transform.ParseKey(value)
+	if err != nil {
+		return gen.Input{}, fmt.Errorf("after the position comes the string, as text or as hex digits after hex:")
+	}
+	in := gen.Input{Value: b, Name: value, Placed: true, At: int(n)}
+	if strings.HasPrefix(value, "hex:") {
+		name := hex.EncodeToString(b)
+		if len(name) > 16 {
+			name = name[:16]
+		}
+		in.Name, in.Hex = "hex_"+name, true
+	}
+	return in, nil
 }
 
 func sizeOK(s string) bool {
@@ -1013,6 +1075,8 @@ func (e env) list(args []string) int {
 	for _, n := range listNames() {
 		fmt.Fprintf(e.stdout, "  %s\n", n)
 	}
+	fmt.Fprintln(e.stdout, "  A line @N:VALUE of a list is a string known to start at byte N of the plaintext, for the ciphers and xorkey (see --at); "+
+		"encrypted_pe_payload is such a list: the DOS header and the DOS stub of a Windows executable, for payloads encrypted whole.")
 	return ExitOK
 }
 

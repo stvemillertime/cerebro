@@ -67,7 +67,8 @@ func (c streamCipher) limits() string {
 		other = "A different key or a non-zero nonce gives unrelated bytes."
 	}
 	return "Matches only when the string starts at the given position of the keystream: by default position 0, the first bytes encrypted under that key. " +
-		"Anything encrypted before the string moves it to another position, where this pattern will not match; offset=a-b writes one pattern for each position in a range. " + other
+		"Anything encrypted before the string moves it to another position, where this pattern will not match; offset=a-b writes one pattern for each position in a range. " +
+		"An input that declares its own position in the plaintext (--at, or an @ line of a wordlist) is encrypted there, and offset= is added to that. " + other
 }
 
 var offsetParam = ParamSpec{Name: "offset", Type: "range", Desc: "Position of the string in the encrypted data, or a range of positions (one pattern each)", Default: 0, Bounded: true, Min: 0, Max: 65535}
@@ -75,6 +76,7 @@ var offsetParam = ParamSpec{Name: "offset", Type: "range", Desc: "Position of th
 func (c streamCipher) transform() *Transform {
 	c.ks.nonce = c.nonce
 	return &Transform{ValueRefs: kdfRefs(), ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: c.limits(), Align: AlignStart, CaseSensitive: true, NamedIdents: true,
+		Positional: true, SamePos: true,
 		Refs: c.refs, Examples: c.examples, MinLen: 4, // fewer bytes of ciphertext than that match everywhere
 		Params: append(append(append([]ParamSpec(nil), keyParams...), offsetParam), c.extra...),
 		Check:  func(p Params) error { _, err := resolveKeys(p, c.id, c.ks); return err },
@@ -83,7 +85,8 @@ func (c streamCipher) transform() *Transform {
 			if err != nil {
 				return nil, err
 			}
-			base := p.Int("drop") + 64*p.Int("counter")
+			at, _ := p.Pos()
+			base := p.Int("drop") + 64*p.Int("counter") + at
 			offsets := p.Expand("offset")
 			last := offsets[len(offsets)-1].V
 			var out []Variant
@@ -162,6 +165,8 @@ func blockLimits(bs int) string {
 		"In ECB and CBC a string shorter than one block can match only as the end of the plaintext with its padding (pkcs7), or followed by zero bytes up to the block boundary (zero, nul); pad=auto writes those two forms for it. "+
 		"CTR, OFB: the string at the given position of the plaintext (offset=, by default the start), whatever its length and whatever follows it; anything encrypted before it under the same IV moves it to another position. "+
 		"CFB, CFB8: only when the string is the very start of the plaintext, whatever follows it. Inside the first block CTR, OFB and CFB give the same bytes, so one pattern finds all three. "+
+		"An input that declares its own position in the plaintext (--at, or an @ line of a wordlist) is encrypted there: in ECB at that position of its block, in CTR and OFB at that position of the keystream, with offset= added; "+
+		"in CBC, CFB and CFB8 only an input at position 0 gets a pattern. "+
 		"Each pattern's comment in the rule file says which case it is. A different key, IV or mode gives unrelated bytes.", bs, bs-1)
 }
 
@@ -259,7 +264,8 @@ func (c blockCipher) transform() *Transform {
 		counterParam)
 	params = append(params, c.extra...)
 	return &Transform{ValueRefs: kdfRefs(), ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + modesNote + keysNote, Limits: blockLimits(c.bs), Align: AlignBlock, CaseSensitive: true, NamedIdents: true,
-		Refs: modeRefs(c.refs), Examples: c.examples, MinLen: 1, Params: params,
+		Positional: true,
+		Refs:       modeRefs(c.refs), Examples: c.examples, MinLen: 1, Params: params,
 		Check: func(p Params) error {
 			if err := checkMode(p, c.bs); err != nil {
 				return err
@@ -278,6 +284,10 @@ func (c blockCipher) transform() *Transform {
 			mode := p.Str("mode")
 			if streamed(mode) && len(in) < 4 {
 				return nil, SkipError(fmt.Sprintf("%s gives as many bytes as the string has, and fewer than 4 match everywhere, skipped", mode))
+			}
+			at, _ := p.Pos()
+			if at != 0 && chained(mode) && !keystreamed(mode) {
+				return nil, SkipError(fmt.Sprintf("in %s every block depends on all the plaintext before it, so a string at position %d of the plaintext has no fixed ciphertext, skipped", mode, at))
 			}
 			var out []Variant
 			for _, k := range keys {
@@ -301,13 +311,14 @@ func (c blockCipher) transform() *Transform {
 					}
 				}
 				for _, o := range p.Expand("offset") {
-					skip := (c.bs - o.V) % c.bs // bytes that share a block with whatever precedes the string
-					if skip >= len(in) || (p.Str("pad") == "auto" && o.V != 0 && len(in)-skip < c.bs) {
+					pos := (at + o.V) % c.bs    // where in its block the string starts
+					skip := (c.bs - pos) % c.bs // bytes that share a block with whatever precedes the string
+					if skip >= len(in) || (p.Str("pad") == "auto" && pos != 0 && len(in)-skip < c.bs) {
 						continue // nothing whole to match here; the padded forms are for a string that starts its block
 					}
 					where := fmt.Sprintf("only on a %d-byte block boundary of the plaintext", c.bs)
-					if o.V != 0 {
-						where = fmt.Sprintf("only at position %d of a %d-byte block; its first %d bytes are not matched", o.V, c.bs, skip)
+					if pos != 0 {
+						where = fmt.Sprintf("only at position %d of a %d-byte block; its first %d bytes are not matched", pos, c.bs, skip)
 					}
 					for _, v := range ivs {
 						if mode == "cbc" {
@@ -392,6 +403,9 @@ func xxteaApply(in []byte, p Params) ([]Variant, error) {
 	keys, err := resolveKeys(p, "xxtea", keySizes{fixed: []int{16}})
 	if err != nil {
 		return nil, err
+	}
+	if at, _ := p.Pos(); at != 0 {
+		return nil, SkipError(fmt.Sprintf("XXTEA encrypts the whole message as one block, so a string at position %d of the plaintext has no fixed ciphertext, skipped", at))
 	}
 	var order interface {
 		binary.ByteOrder
@@ -491,7 +505,7 @@ func init() {
 			new:  teaLike(func(key []byte) (cipher.Block, error) { return xtea.NewCipher(key) }),
 		}.transform(),
 
-		&Transform{ValueRefs: kdfRefs(), ID: "xxtea", Family: "crypto", Kind: Bytes, Label: "XXTEA over the whole string", Align: AlignStart, CaseSensitive: true, NamedIdents: true, MinLen: 1, Refs: []string{refXXTEA},
+		&Transform{ValueRefs: kdfRefs(), ID: "xxtea", Family: "crypto", Kind: Bytes, Label: "XXTEA over the whole string", Positional: true, Align: AlignStart, CaseSensitive: true, NamedIdents: true, MinLen: 1, Refs: []string{refXXTEA},
 			Examples: []Example{{"xxtea", "kernel32.dll", raw("87ff7c2bb7c78eee337a9636")}, {"xxtea(length=true)", "kernel32.dll", raw("ee8f90f08fb7b72725f1e28bdeddc67d")}},
 			Desc: "The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats the whole message as one block, so the string must be the entire plaintext: " +
 				"it is padded with zero bytes to a multiple of 4, and with length=true its length is appended as one more word, which is what the widespread xxtea libraries do." + keysNote,

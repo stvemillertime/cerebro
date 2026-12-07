@@ -180,6 +180,28 @@ are not removed. Dividing is reported as a warning, so `--strict` fails on it.
 are the files in [`lists/`](lists/). Mind the budget: patterns multiply by the number of
 inputs.
 
+**Strings at a known position.** A cipher gives a string different bytes at every position
+of the plaintext, so the cipher mutations assume position 0 unless told otherwise. An input
+can say where it is: `--at N:VALUE` (N in decimal or as `0x…`, VALUE as text or as hex
+digits after `hex:`), or a line `@N:VALUE` in a file, a wordlist or standard input.
+
+```sh
+cerebro gen --at '0x4e:This program cannot be run in DOS mode' -t 'rc4(keys=all),aes(keys=all,mode=ctr)'
+cerebro gen --list encrypted_pe_payload -t 'rc4(keys=all),xorkey(keys=all)' --max-patterns 0
+```
+
+The stream ciphers and the block ciphers in CTR and OFB encrypt the string at that position
+of the keystream, and a step's own `offset=` is added to it (`rc4(offset=0-8)` for a payload
+behind up to 8 bytes of something else). ECB encrypts it at that position of its block.
+`xorkey` writes one pattern for each key, not one for each position of the key. CBC, CFB,
+CFB8 and XXTEA give a pattern only for an input at position 0, because there the
+ciphertext depends on everything before the string. The position holds through steps
+that keep every byte in its place (`add`, `not`, `rot13`, …) and is lost after any other
+(`reverse`, `base64x`, …): a cipher step that comes after one of those is skipped for an
+input at a position other than 0. Every other mutation takes the input as it takes any
+other. The list `encrypted_pe_payload` is the DOS header (position 0), the DOS stub
+(0x40) and its message (0x4e) of a Windows executable, for payloads encrypted whole.
+
 ## For agents
 
 Cerebro is meant to be driven by programs.
