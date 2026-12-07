@@ -4,6 +4,7 @@ package gen
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/stvemillertime/cerebro/internal/arch"
@@ -382,22 +383,28 @@ func Generate(o Options) *Result {
 	return res
 }
 
+// MaxRulePatterns is the most patterns YARA-X accepts in one rule ("too many patterns in a
+// rule", E035, above it).
+const MaxRulePatterns = 100_000
+
 // splitRule divides a rule whose patterns hold more atoms than one YARA-X compilation
-// takes into rules named name_001, name_002, … that each fit. Other rules come back as they are.
+// takes, or that are more than one rule takes, into rules named name_001, name_002, … that
+// each fit. Other rules come back as they are.
 func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
 	atoms := make([]int, len(r.Patterns))
 	for i, p := range r.Patterns {
 		atoms[i] = p.IR.Atoms()
 		r.Atoms += atoms[i]
 	}
-	if maxAtoms <= 0 || r.Atoms <= maxAtoms {
+	overAtoms := maxAtoms > 0 && r.Atoms > maxAtoms
+	if !overAtoms && len(r.Patterns) <= MaxRulePatterns {
 		return []*Rule{r}
 	}
 	var parts []*Rule
 	var cur *Rule
 	for i, p := range r.Patterns {
 		a := atoms[i]
-		if cur == nil || cur.Atoms+a > maxAtoms {
+		if cur == nil || (overAtoms && cur.Atoms+a > maxAtoms) || len(cur.Patterns) == MaxRulePatterns {
 			cur = &Rule{Tags: r.Tags}
 			parts = append(parts, cur)
 		}
@@ -418,6 +425,10 @@ func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
 	}
 	d := diag.New(diag.Warning, "rule/split", "rule %s holds about %d atoms, over the limit of %d for one file (--max-atoms), so it was divided into %s to %s; a condition that counts patterns now counts within each part",
 		r.Name, r.Atoms, maxAtoms, parts[0].Name, parts[len(parts)-1].Name)
+	if !overAtoms {
+		d = diag.New(diag.Warning, "rule/split", "rule %s holds %d patterns and YARA-X takes at most %d in a rule, so it was divided into %s to %s; a condition that counts patterns now counts within each part",
+			r.Name, len(r.Patterns), MaxRulePatterns, parts[0].Name, parts[len(parts)-1].Name)
+	}
 	res.Diagnostics = append(res.Diagnostics, d)
 	return parts
 }
@@ -492,6 +503,12 @@ func archGate(o Options, r *Rule) (string, []diag.Diagnostic) {
 		return terms[0], nil
 	}
 	return "(" + strings.Join(terms, " or ") + ")", nil
+}
+
+// ConditionOK reports whether c is a condition Options takes: any, all or a positive number.
+func ConditionOK(c string) bool {
+	_, d := condition(Options{Condition: c}, math.MaxInt, "")
+	return d == nil
 }
 
 func condition(o Options, n int, archGate string) (string, *diag.Diagnostic) {

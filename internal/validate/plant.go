@@ -141,12 +141,14 @@ func forms(t Target, r *rand.Rand) []form {
 		}
 		bases = next
 	}
+	// base64 and base64wide together are alternatives: YARA-X looks for the text in either
+	// encoding, never in one inside the other.
+	var encoded []form
 	for _, kind := range []string{ir.Base64, ir.Base64Wide} {
 		m, ok := p.Mod(kind)
 		if !ok {
 			continue
 		}
-		var next []form
 		for _, b := range bases {
 			for a := 0; a < 3; a++ {
 				data := append(append(randBytes(r, a), b.bytes...), randBytes(r, 3)...)
@@ -154,10 +156,12 @@ func forms(t Target, r *rand.Rand) []form {
 				if kind == ir.Base64Wide {
 					e = widen(e)
 				}
-				next = append(next, form{fmt.Sprintf("%s %s align %d", b.label, kind, a), e})
+				encoded = append(encoded, form{fmt.Sprintf("%s %s align %d", b.label, kind, a), e})
 			}
 		}
-		bases = next
+	}
+	if encoded != nil {
+		return encoded
 	}
 	return bases
 }

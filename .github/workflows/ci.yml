@@ -66,8 +66,10 @@ jobs:
           printf 'kernel32.dll\n' | ./cerebro gen --set stack,tight --arch x64 --max-patterns 10000 --validate yara-x -o stack.yar
           yr check stack.yar
           ./cerebro gen -s kernel32.dll --set encodings,ciphers,crypto --validate yara-x --format json -q -o report.json
-          # More atoms than one YARA-X compilation takes: numbered files, each compiled.
-          ./cerebro gen -s kernel32.dll --set tight --arch sparc --max-patterns 0 --validate yara-x -q -o big.yar
+          # More atoms than --max-atoms allows one file: numbered files, each compiled. The
+          # limit is given, so the step does not depend on how many atoms the set holds
+          # today; internal/cli TestWorkflowSplitStep runs this line as it is written here.
+          ./cerebro gen -s kernel32.dll --set tight --arch sparc --max-patterns 0 --max-atoms 50000 --validate yara-x -o big.yar 2>&1 | grep -q 'in 3 files'
           test ! -e big.yar
           test -e big_002.yar
           ./cerebro check --json default.yar > /dev/null

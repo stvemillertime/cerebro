@@ -13,7 +13,9 @@ var keywords = map[string]bool{}
 func init() {
 	for _, k := range strings.Fields("all and any ascii at base64 base64wide condition contains defined endswith entrypoint false filesize for fullword global " +
 		"icontains iendswith iequals import in include int16 int16be int32 int32be int8 int8be istartswith matches meta nocase none " +
-		"not of or private rule startswith strings them true uint16 uint16be uint32 uint32be uint8 uint8be wide with xor") {
+		"not of or private rule startswith strings them true uint16 uint16be uint32 uint32be uint8 uint8be wide with xor " +
+		// Not keywords, but functions YARA-X defines: a rule of the same name is refused.
+		"float32 float32be float64 float64be int64 int64be uint64 uint64be") {
 		keywords[k] = true
 	}
 }

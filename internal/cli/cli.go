@@ -9,10 +9,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -87,7 +90,7 @@ Rules:
 
 Output:
   --format F       yar (default), json, jsonl; --json is short for --format json
-  -o FILE          write there instead of standard output
+  -o FILE          write there instead of standard output; a run that fails writes no rules
   --validate V     auto (default: use YARA-X if installed), yara-x (require it), none
   --yara-x PATH    path to the YARA-X command-line tool (yr); or set CEREBRO_YARA_X
   --strict         treat warnings as failures
@@ -150,12 +153,25 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	return ExitInvalid
 }
 
+// readLines reads one string a line. The text is taken as the bytes it is, so it must be
+// in the encoding the strings are looked for in: a UTF-8 byte order mark at the start is
+// not part of the first string, and UTF-16 text, or any line holding a NUL, is refused.
 func readLines(r io.Reader) ([]string, error) {
 	var out []string
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<16), 1<<24)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
+	for n := 1; sc.Scan(); n++ {
+		text := sc.Text()
+		if n == 1 {
+			if strings.HasPrefix(text, "\xff\xfe") || strings.HasPrefix(text, "\xfe\xff") {
+				return nil, fmt.Errorf("the input is UTF-16 text (it starts with a UTF-16 byte order mark): save it as UTF-8, or give the bytes of a string with --hex")
+			}
+			text = strings.TrimPrefix(text, "\xef\xbb\xbf")
+		}
+		if strings.IndexByte(text, 0) >= 0 {
+			return nil, fmt.Errorf("line %d of the input holds a NUL byte: it is not one string a line (UTF-16 text reads like this; save it as UTF-8), and bytes go in with --hex", n)
+		}
+		line := strings.TrimSpace(text)
 		if line != "" && !strings.HasPrefix(line, "#") {
 			out = append(out, line)
 		}
@@ -279,9 +295,11 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		return g, fmt.Errorf("--date must be YYYY-MM-DD, got %q", g.o.Date)
 	}
 	if g.o.MaxFilesize != "" && !sizeOK(g.o.MaxFilesize) {
-		return g, fmt.Errorf("--max-filesize must be a number with an optional KB or MB, got %q", g.o.MaxFilesize)
+		return g, fmt.Errorf("--max-filesize must be a number of bytes below 2^63 with an optional KB or MB, got %q", g.o.MaxFilesize)
 	}
-	g.o.Tags = g.tags
+	if !gen.ConditionOK(g.o.Condition) {
+		return g, fmt.Errorf("--condition must be any, all or a positive number, got %q", g.o.Condition)
+	}
 	if g.archs != "" {
 		ids, err := arch.ParseList(g.archs)
 		if err != nil {
@@ -306,6 +324,9 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	for _, t := range g.tags {
 		if gen.RuleName(t) != t {
 			return g, fmt.Errorf("--tag %q is not a valid identifier", t)
+		}
+		if !slices.Contains(g.o.Tags, t) { // YARA-X refuses a rule that names a tag twice
+			g.o.Tags = append(g.o.Tags, t)
 		}
 	}
 	for _, m := range g.metas {
@@ -411,8 +432,15 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	return g, nil
 }
 
+// sizeOK reports whether s is a size as YARA-X reads one: digits with an optional KB or
+// MB, and in bytes no more than its integers hold.
 func sizeOK(s string) bool {
-	d := strings.TrimSuffix(strings.TrimSuffix(s, "KB"), "MB")
+	d, unit := s, int64(1)
+	if v, ok := strings.CutSuffix(s, "KB"); ok {
+		d, unit = v, 1<<10
+	} else if v, ok := strings.CutSuffix(s, "MB"); ok {
+		d, unit = v, 1<<20
+	}
 	if d == "" || d[0] == '0' {
 		return false
 	}
@@ -421,7 +449,8 @@ func sizeOK(s string) bool {
 			return false
 		}
 	}
-	return true
+	n, err := strconv.ParseInt(d, 10, 64)
+	return err == nil && n <= math.MaxInt64/unit
 }
 
 // DefaultMaxAtoms is the estimated number of atoms above which the output is divided into
@@ -515,7 +544,15 @@ func (e env) gen(args []string, estimateOnly bool) int {
 			}
 		}
 	}
-	if werr := e.emit(g, render.NewReport(res, vr, yar, files, code), files); werr != nil {
+	rep := render.NewReport(res, vr, yar, files, code)
+	if code != ExitOK && !jsonOut {
+		// Rules that failed are not written anywhere a scanner could pick them up, and what
+		// an earlier run left at the -o path stays. The JSON report carries them with the
+		// reasons.
+		if !g.quiet && len(res.Rules) > 0 && (yar != "" || len(files) > 1) {
+			fmt.Fprintln(e.stderr, "cerebro: the run failed, so no rules were written (--format json gives them with the diagnostics)")
+		}
+	} else if werr := e.emit(g, rep, files); werr != nil {
 		fmt.Fprintf(e.stderr, "cerebro: %v\n", werr)
 		return ExitInvalid
 	}
@@ -606,8 +643,11 @@ func totalAtoms(res *gen.Result) int {
 func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validate.Report {
 	eng, err := validate.Find(g.yaraX)
 	if err != nil {
-		sev := diag.Info
-		if g.validate == "yara-x" || g.yaraX != "" {
+		// Rules nothing has checked are not the rules of a validated run: say so even under
+		// -q, and let --strict fail on it. A tool that was asked for or named, by flag or
+		// by the environment, and cannot be used is an error.
+		sev := diag.Warning
+		if g.validate == "yara-x" || g.yaraX != "" || os.Getenv(validate.EnvPath) != "" {
 			sev = diag.Error
 		}
 		res.Diagnostics = append(res.Diagnostics, diag.New(sev, "validate/skipped", "%v", err))
@@ -691,7 +731,7 @@ func (e env) emit(g *genFlags, rep render.Report, files []render.File) error {
 			if f.Path == "" {
 				return nil
 			}
-			if err := os.WriteFile(f.Path, []byte(f.Yar), 0o644); err != nil {
+			if err := writeFile(f.Path, func(w io.Writer) error { _, err := io.WriteString(w, f.Yar); return err }); err != nil {
 				return fmt.Errorf("%v (files before %s were written)", err, filepath.Base(f.Path))
 			}
 		}
@@ -708,25 +748,67 @@ func (e env) emit(g *genFlags, rep render.Report, files []render.File) error {
 		}
 		return nil
 	}
-	w := e.stdout
 	if g.format == "yar" && rep.Yar == "" {
 		return nil // no rules to write: the -o path, and what an earlier run left there, is not touched
 	}
-	if g.out != "" {
-		f, err := os.Create(g.out)
-		if err != nil {
-			return err
+	write := func(w io.Writer) error {
+		switch g.format {
+		case "json":
+			return rep.JSON(w)
+		case "jsonl":
+			return rep.JSONL(w)
 		}
-		defer f.Close()
-		w = f
+		_, err := io.WriteString(w, rep.Yar)
+		return err
 	}
-	switch g.format {
-	case "json":
-		return rep.JSON(w)
-	case "jsonl":
-		return rep.JSONL(w)
+	if g.out == "" {
+		return write(e.stdout)
 	}
-	_, err := io.WriteString(w, rep.Yar)
+	return writeFile(g.out, write)
+}
+
+// writeFile puts what write produces at path, whole or not at all: it goes to a temporary
+// file in the same directory, which takes the path's place once it is complete. A path
+// that is something other than a regular file (a link, a device such as /dev/null) is
+// written to directly.
+func writeFile(path string, write func(io.Writer) error) error {
+	mode := os.FileMode(0o644)
+	if fi, err := os.Lstat(path); err == nil {
+		if !fi.Mode().IsRegular() {
+			f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
+			if err != nil {
+				return err
+			}
+			if err := write(f); err != nil {
+				f.Close()
+				return err
+			}
+			return f.Close()
+		}
+		mode = fi.Mode().Perm()
+	}
+	var f *os.File
+	var err error
+	for i := 0; ; i++ {
+		// Created as any new file is, so the umask applies as it would to the path itself.
+		f, err = os.OpenFile(fmt.Sprintf("%s.%d-%d.tmp", path, os.Getpid(), i), os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if err == nil || !os.IsExist(err) || i == 100 {
+			break
+		}
+	}
+	if err != nil {
+		return err
+	}
+	err = write(f)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
 	return err
 }
 

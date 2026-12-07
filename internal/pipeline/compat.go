@@ -27,12 +27,12 @@ func foldModifiers(steps []namedMod) ([]ir.Modifier, error) {
 	}
 	for _, s := range steps {
 		if s.m.Kind == ir.Wide {
+			if idx(ir.Base64Wide) >= 0 {
+				return nil, fmt.Errorf("wide can't follow base64wide: the output is already wide")
+			}
 			if i := idx(ir.Base64); i >= 0 {
 				out[i].Kind = ir.Base64Wide
 				continue
-			}
-			if idx(ir.Base64Wide) >= 0 {
-				return nil, fmt.Errorf("wide can't follow base64wide: the output is already wide")
 			}
 			if idx(ir.Xor) >= 0 {
 				return nil, fmt.Errorf("wide can't follow xor: YARA-X has no form for it; write `wide | xor` to XOR the wide text")

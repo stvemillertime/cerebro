@@ -35,7 +35,9 @@ Validation needs YARA-X, which is a separate install from classic YARA. Its comm
 `yr`. See the [YARA-X installation page](https://virustotal.github.io/yara-x/docs/intro/installation/)
 (`brew install yara-x`, `cargo install yara-x-cli`, or a release binary). Cerebro looks for
 `yr` on your `PATH`; `--yara-x PATH` or the `CEREBRO_YARA_X` variable points it elsewhere.
-Without YARA-X the rules are still written, and validation is reported as skipped.
+Without YARA-X the rules are still written, and a warning (`validate/skipped`) says that
+nothing checked them: it is printed under `-q` too, and `--strict` fails on it. A tool
+named with `--yara-x` or `CEREBRO_YARA_X` that cannot be run is an error.
 `cerebro version` shows which engine it found.
 
 ## A 60-second example
@@ -185,6 +187,8 @@ inputs.
 Cerebro is meant to be driven by programs.
 
 - **Input.** With no input flag, lines are read from standard input. It never prompts.
+  Lines are taken as the bytes they are: a UTF-8 byte order mark at the start is dropped,
+  and UTF-16 text or a line holding a NUL is refused (bytes go in with `--hex`).
 - **Discovery.** `cerebro list --json` returns every mutation, set, alphabet, key set,
   architecture and wordlist. `cerebro describe ID --json` returns one mutation
   (`id, family, kind, label, description, params, align, references, examples`, plus
@@ -247,8 +251,12 @@ Cerebro is meant to be driven by programs.
   `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
   `rule/split`, `output/split`, `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed` and `selftest/miss`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
-  with a `reason` means YARA-X was not found and the rules are unchecked; `--validate
-  yara-x` makes that an error instead.
+  with a `reason` means YARA-X was not found and the rules are unchecked: a warning, which
+  `--validate yara-x`, `--yara-x` or a set `CEREBRO_YARA_X` makes an error instead.
+- **Rules are written only by a run that exits `0`.** A run that fails writes no rules to
+  `-o` or to standard output, and leaves what an earlier run wrote at the `-o` path as it
+  was; a file is replaced whole, never left half written. `--format json` and `jsonl`
+  are reports, and are written either way, with the rules and the reasons in them.
 - **Exit codes.**
 
   | Code | Meaning |
