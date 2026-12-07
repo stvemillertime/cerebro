@@ -349,7 +349,7 @@ func TestFlagValuesYaraXRefuses(t *testing.T) {
 
 	// A tag given twice is one tag.
 	code, out, errOut := run("", append(base, "--tag", "a", "--tag", "b", "--tag", "a")...)
-	if code != ExitOK || !strings.Contains(out, "rule cerebro_str_virtualalloc_rearrange : a b {") {
+	if code != ExitOK || !strings.Contains(out, "rule cerebro_str_VirtualAlloc_rearrange : a b {") {
 		t.Errorf("duplicate tags: exit %d, stderr %q\n%s", code, errOut, out)
 	}
 

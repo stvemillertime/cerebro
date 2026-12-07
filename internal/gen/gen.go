@@ -4,7 +4,9 @@ package gen
 import (
 	"bytes"
 	"fmt"
+	"hash/fnv"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/stvemillertime/cerebro/internal/arch"
@@ -80,6 +82,7 @@ type Pattern struct {
 	Rendered string     `json:"rendered"`
 	Gloss    string     `json:"-"` // a hex pattern's bytes as ASCII, when part of the input reads in them
 	Noise    Noise      `json:"noise"`
+	Atoms    int        `json:"atoms"` // what the pattern costs a scan: the estimate of the atoms YARA-X searches for; see ir.Pattern.Atoms
 	Sources  []Source   `json:"sources"`
 	IR       ir.Pattern `json:"-"`
 	Samples  [][]byte   `json:"-"`
@@ -232,7 +235,10 @@ func Generate(o Options) *Result {
 			pls = append(pls, pl)
 		}
 	}
-	// A lone input is named in every rule: cerebro_str_virtualalloc_stack_arm.
+	// Rule names say what the rules were made from, so that the files of two runs compile
+	// together. A lone input is named in every rule, in its own case:
+	// cerebro_str_VirtualAlloc_stack_arm. Several inputs are named by a hash of the set:
+	// cerebro_set_1a2b3c4d_stack_arm.
 	prefix := o.Prefix
 	if len(o.Inputs) == 1 && o.Grouping != PerInput {
 		in := o.Inputs[0]
@@ -240,7 +246,9 @@ func Generate(o Options) *Result {
 		if in.Hex {
 			kind = "_"
 		}
-		prefix += kind + strings.ToLower(Sanitize(in.Name))
+		prefix += kind + Sanitize(in.Name)
+	} else if len(o.Inputs) > 1 && o.Grouping != PerInput {
+		prefix += "_set_" + setHash(o.Inputs)
 	}
 	pls, folded := foldTwins(o, pls, res)
 	names := allocator{}
@@ -302,7 +310,7 @@ func Generate(o Options) *Result {
 					res.Diagnostics = append(res.Diagnostics, d)
 					continue
 				}
-				noise := Score(out.Pattern, string(in.Value))
+				noise := Score(out.Pattern)
 				if o.MinQuality != "" && qualityRank(noise.Quality) < qualityRank(o.MinQuality) {
 					d := diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; "))
 					d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, b.rule.Name
@@ -331,7 +339,7 @@ func Generate(o Options) *Result {
 					kind = ir.Hex
 				}
 				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
-					Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limit, Rendered: rendered, Noise: noise, Sources: []Source{{in.Name, pl.Text}},
+					Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limit, Rendered: rendered, Noise: noise, Atoms: out.Pattern.Atoms(), Sources: []Source{{in.Name, pl.Text}},
 					IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value)}
 				b.seen[key] = p
 				b.rule.Patterns = append(b.rule.Patterns, p)
@@ -390,6 +398,23 @@ func Generate(o Options) *Result {
 	return res
 }
 
+// setHash names a set of inputs: eight hex digits that are the same for the same values in
+// any order, and with any value given twice.
+func setHash(inputs []Input) string {
+	values := make([]string, 0, len(inputs))
+	for _, in := range inputs {
+		values = append(values, string(in.Value))
+	}
+	slices.Sort(values)
+	values = slices.Compact(values)
+	h := fnv.New32a()
+	for _, v := range values {
+		fmt.Fprintf(h, "%d:", len(v))
+		h.Write([]byte(v))
+	}
+	return fmt.Sprintf("%08x", h.Sum32())
+}
+
 // MaxRulePatterns is the most patterns YARA-X accepts in one rule ("too many patterns in a
 // rule", E035, above it).
 const MaxRulePatterns = 100_000
@@ -400,7 +425,7 @@ const MaxRulePatterns = 100_000
 func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
 	atoms := make([]int, len(r.Patterns))
 	for i, p := range r.Patterns {
-		atoms[i] = p.IR.Atoms()
+		atoms[i] = p.Atoms
 		r.Atoms += atoms[i]
 	}
 	overAtoms := maxAtoms > 0 && r.Atoms > maxAtoms

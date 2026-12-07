@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -486,7 +487,7 @@ func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
 		if len(f) != 2 {
 			continue
 		}
-		rule := strings.TrimPrefix(f[0], "cerebro_stack_")
+		rule := stackRule(f[0])
 		arch, object := filepath.Base(filepath.Dir(f[1])), filepath.Base(f[1])
 		if class(rule) != class(strings.TrimSuffix(arch, "-gcc")) { // x86-gcc holds GCC's output for x86
 			t.Errorf("rule for %s matches %s/%s", rule, arch, object)
@@ -510,6 +511,12 @@ func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
 	}
 }
 
+// stackRule returns the architecture a rule of several inputs is named for:
+// cerebro_set_1a2b3c4d_stack_mips gives mips.
+func stackRule(name string) string {
+	return regexp.MustCompile(`^cerebro_set_[0-9a-f]{8}_stack_`).ReplaceAllString(name, "")
+}
+
 // Without a header gate an architecture that gives its twin's patterns has no rule of its
 // own: the twin's rule finds its objects.
 func TestTwinRuleFindsBothArchitectures(t *testing.T) {
@@ -522,7 +529,7 @@ func TestTwinRuleFindsBothArchitectures(t *testing.T) {
 	}
 	// Named in --arch, every one has its rule: this run is what the folded one is checked against.
 	src, err := os.ReadFile(rules)
-	if err != nil || !strings.Contains(string(src), "rule cerebro_stack_mips64 ") {
+	if err != nil || !regexp.MustCompile(`(?m)^rule cerebro_set_[0-9a-f]{8}_stack_mips64 `).Match(src) {
 		t.Fatalf("an architecture named in --arch has no rule (%v)", err)
 	}
 	if code, _, e := run("", "gen", "-s", "kernel32.dll", "-s", "VirtualAllocEx", "--set", "stack", "-o", rules, "-q", "--max-patterns", "0", "--validate", "none"); code != 0 {
@@ -535,11 +542,11 @@ func TestTwinRuleFindsBothArchitectures(t *testing.T) {
 	hit := map[string]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		if f := strings.Fields(line); len(f) == 2 {
-			hit[strings.TrimPrefix(f[0], "cerebro_stack_")+" "+filepath.Base(filepath.Dir(f[1]))+"/"+filepath.Base(f[1])] = true
+			hit[stackRule(f[0])+" "+filepath.Base(filepath.Dir(f[1]))+"/"+filepath.Base(f[1])] = true
 		}
 	}
 	for twin, rule := range map[string]string{"mips64": "mips", "mips64el": "mipsel", "ppc64": "ppc", "ppc64le": "ppcle", "sparc64": "sparc"} {
-		if strings.Contains(string(out), "cerebro_stack_"+twin+" ") {
+		if strings.Contains(string(out), "_stack_"+twin+" ") {
 			t.Errorf("stack_%s has a rule of its own", twin)
 		}
 		for _, object := range []string{twin + "/chars.O0.o", rule + "/chars.O0.o"} {

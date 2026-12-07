@@ -27,7 +27,8 @@ type Noise struct {
 	Atom        int      `json:"atom"`      // longest run of fixed bytes; YARA-X wants at least 4
 	FixedBits   int      `json:"fixedBits"` // bits the pattern pins down, counting partly masked bytes
 	UniqueBytes int      `json:"uniqueBytes"`
-	Entropy     float64  `json:"entropy"` // bits per byte
+	Entropy     float64  `json:"entropy"`  // bits per byte
+	Evidence    int      `json:"evidence"` // FixedBits less what letters and modifiers take away; see Score
 	Quality     string   `json:"quality"`
 	Reasons     []string `json:"reasons"`
 }
@@ -35,6 +36,24 @@ type Noise struct {
 // minCodeBits is the fewest fixed bits a code pattern without a 4-byte atom may have and
 // not be rated weak: about four characters' worth of load-and-store instructions.
 const minCodeBits = 128
+
+// A pattern is rated by its evidence: the bits a match pins down. A letter of a text
+// pattern counts 6 bits and not 8, because text is everywhere in files and a run of letters
+// is found in it far more often than a run of arbitrary bytes. nocase gives a bit back for
+// every letter, and an xor range gives back the bits of its key, since the pattern matches
+// under any of them.
+//
+// The thresholds come from scanning 2,150 system binaries (1.2 GB) with the default set for
+// fourteen strings of 4 to 12 bytes. Every pattern that matched a file had under 36 bits by
+// this count: four bytes of any kind, five letters ("hconn"), and four- and five-byte text
+// under xor. No pattern of six letters or more matched anything.
+const (
+	letterBits   = 6
+	minEvidence  = 36 // below this a pattern is weak: six letters, or five bytes that are not letters
+	goodEvidence = 64 // and from here, with eight fixed bytes in a row, it is good
+)
+
+func isLetter(b byte) bool { return b|0x20 >= 'a' && b|0x20 <= 'z' }
 
 var commonTokens = map[string]bool{}
 
@@ -133,8 +152,10 @@ func stats(tokens []ir.HexToken) hexStats {
 	return s
 }
 
-// Score rates a pattern. plain is the input value it was derived from.
-func Score(p ir.Pattern, plain string) Noise {
+// Score rates a pattern by what its own bytes and modifiers say. The input it was derived
+// from plays no part: a long encoding of a short or common word is as selective as its
+// length makes it.
+func Score(p ir.Pattern) Noise {
 	var fixed []byte
 	n := Noise{Reasons: []string{}}
 	if p.Kind == ir.Text {
@@ -144,9 +165,32 @@ func Score(p ir.Pattern, plain string) Noise {
 		s := stats(p.Tokens)
 		fixed, n.Atom, n.Length, n.FixedBits = s.fixed, s.atom, s.length, s.bits
 	}
-	n.Quality = "good"
-	if n.Atom < 8 {
-		n.Quality = "ok"
+	n.Evidence = n.FixedBits
+	var short []string // what the evidence was counted down for, for the reason
+	if p.Kind == ir.Text {
+		letters := 0
+		for _, b := range p.Value {
+			if isLetter(b) {
+				letters++
+			}
+		}
+		n.Evidence -= (8 - letterBits) * letters
+		if letters == len(p.Value) && letters > 0 {
+			short = append(short, "all letters")
+		}
+		if p.Has(ir.Nocase) && letters > 0 {
+			n.Evidence -= letters
+			short = append(short, "in either case")
+		}
+		if m, ok := p.Mod(ir.Xor); ok && m.Max > m.Min {
+			keys := m.Max - m.Min + 1
+			n.Evidence -= bits.Len(uint(keys - 1))
+			short = append(short, fmt.Sprintf("under any of %d xor keys", keys))
+		}
+	}
+	n.Quality = "ok"
+	if n.Atom >= 8 && n.Evidence >= goodEvidence {
+		n.Quality = "good"
 	}
 	weak := func(why string) { n.Reasons = append(n.Reasons, why); n.Quality = "weak" }
 	switch {
@@ -158,13 +202,19 @@ func Score(p ir.Pattern, plain string) Noise {
 		weak(fmt.Sprintf("only %d fixed byte(s) in a row and %d fixed bits in all", n.Atom, n.FixedBits))
 	case n.Atom < 4:
 		weak(fmt.Sprintf("only %d fixed byte(s) in a row", n.Atom))
+	case n.Evidence < minEvidence:
+		weak(fmt.Sprintf("%s: too little to tell a match from chance", strings.Join(append([]string{fmt.Sprintf("only %d byte(s)", n.Length)}, short...), ", ")))
 	}
 	n.Entropy = entropy(fixed)
 	if len(fixed) >= 4 && n.Entropy < 1.5 {
 		weak(fmt.Sprintf("low entropy (%v bits/byte)", n.Entropy))
 	}
-	if t := strings.ToLower(strings.TrimSpace(plain)); commonTokens[t] {
-		weak(fmt.Sprintf("%q is a common token", strings.TrimSpace(plain)))
+	// A common word is weak where the file would hold it as it reads: as the pattern's own
+	// text, not encoded by a modifier.
+	if p.Kind == ir.Text && !p.Has(ir.Xor) && !p.Has(ir.Base64) && !p.Has(ir.Base64Wide) {
+		if t := strings.ToLower(strings.TrimSpace(string(p.Value))); commonTokens[t] {
+			weak(fmt.Sprintf("%q is a common token", strings.TrimSpace(string(p.Value))))
+		}
 	}
 	seen := map[byte]bool{}
 	for _, b := range fixed {

@@ -71,7 +71,7 @@ What to generate:
 
 Rules:
   --group MODE     per-family (default), per-pipeline, per-input, combined
-  --prefix TEXT    rule name prefix (default: cerebro); a lone input is named too: cerebro_str_virtualalloc_stack_arm
+  --prefix TEXT    rule name prefix (default: cerebro); then the input (cerebro_str_VirtualAlloc_stack_arm) or, for several, a hash of them (cerebro_set_1a2b3c4d_stack_arm)
   --name TEXT      rule name, with --group combined
   --condition C    any (default), all, or a number N for "N of them"
   --pe --elf --macho           only match that file format

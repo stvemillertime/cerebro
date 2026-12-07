@@ -92,10 +92,11 @@ func TestGroupingNamingDedupe(t *testing.T) {
 		rules[p.Rule]++
 	}
 	// rot13 and caesar(13) merge; hex lower/upper under nocase merge.
-	if rules["cerebro_rearrange"] != 3 || rules["cerebro_substitute"] != 3 || rules["cerebro_encoding"] != 3 {
+	set := "cerebro_set_" + setHash(inputs("kernel32.dll", "kernel32dll", "KERNEL32.DLL"))
+	if rules[set+"_rearrange"] != 3 || rules[set+"_substitute"] != 3 || rules[set+"_encoding"] != 3 {
 		t.Errorf("unexpected grouping: %v", rules)
 	}
-	if !ids["cerebro_rearrange$kernel32_dll_reverse"] || !ids["cerebro_rearrange$kernel32dll_reverse"] || !ids["cerebro_rearrange$KERNEL32_DLL_reverse_2"] {
+	if !ids[set+"_rearrange$kernel32_dll_reverse"] || !ids[set+"_rearrange$kernel32dll_reverse"] || !ids[set+"_rearrange$KERNEL32_DLL_reverse_2"] {
 		t.Errorf("identifier collisions not resolved: %v", ids)
 	}
 	one := Generate(Options{Inputs: inputs("a b", "a.b"), Pipelines: []string{"reverse"}, Grouping: PerInput})
@@ -156,6 +157,34 @@ func TestScore(t *testing.T) {
 	if q("VirtualAlloc") != "good" || q("cmdexe") != "ok" || q("abc") != "weak" || q("aaaaaaaaaaaa") != "weak" || q("windows") != "weak" {
 		t.Errorf("scores: %s %s %s %s %s", q("VirtualAlloc"), q("cmdexe"), q("abc"), q("aaaaaaaaaaaa"), q("windows"))
 	}
+	text := func(v string, mods ...ir.Modifier) ir.Pattern {
+		return ir.Pattern{Kind: ir.Text, Value: []byte(v), Mods: mods}
+	}
+	xor := ir.Modifier{Kind: ir.Xor, Min: 1, Max: 255}
+	for _, c := range []struct {
+		name     string
+		p        ir.Pattern
+		evidence int
+		quality  string
+	}{
+		{"four letters", text("rpar"), 24, "weak"},
+		{"four bytes that are not letters", text("\xc6\xc2\xd8\xc6"), 32, "weak"},
+		{"five letters", text("hconn"), 30, "weak"},
+		{"five bytes that are not letters", text("12.34"), 40, "ok"},
+		{"six letters", text("tpdlfu"), 36, "ok"},
+		{"six letters under xor", text("socket", xor), 28, "weak"},
+		{"six letters in either case", text("socket", ir.Modifier{Kind: ir.Nocase}), 30, "weak"},
+		{"eight letters", text("password"), 48, "ok"},
+		{"twelve letters under xor", text("VirtualAlloc", xor), 64, "good"},
+		{"an xor range of one key takes nothing", text("socket", ir.Modifier{Kind: ir.Xor, Min: 7, Max: 7}), 36, "ok"},
+		{"a common word encoded by a modifier", text("windows", ir.Modifier{Kind: ir.Base64}), 42, "ok"},
+		{"a common word as it reads", text("Windows", ir.Modifier{Kind: ir.Wide}), 42, "weak"},
+	} {
+		n := Score(c.p)
+		if n.Evidence != c.evidence || n.Quality != c.quality || (n.Quality == "weak") != (len(n.Reasons) > 0) {
+			t.Errorf("%s: evidence %d, %s %v; want %d, %s", c.name, n.Evidence, n.Quality, n.Reasons, c.evidence, c.quality)
+		}
+	}
 }
 
 // Patterns that match the same bytes merge even when their source text differs.
@@ -212,19 +241,28 @@ func TestSingleInputRuleNames(t *testing.T) {
 	}
 	pls := []string{"reverse", "stack_arm(load)"}
 	one := inputs("VirtualAlloc")
+	two := setHash(inputs("VirtualAlloc", "LoadLibraryA"))
+	if other := setHash(inputs("VirtualAlloc", "LoadLibraryW")); len(two) != 8 || other == two {
+		t.Fatalf("set hashes %q and %q", two, other)
+	}
 	for _, c := range []struct {
 		o    Options
 		want string
 	}{
-		{Options{Inputs: one, Pipelines: pls}, "cerebro_str_virtualalloc_rearrange cerebro_str_virtualalloc_stack_arm"},
-		{Options{Inputs: one, Pipelines: pls, Prefix: "apt"}, "apt_str_virtualalloc_rearrange apt_str_virtualalloc_stack_arm"},
-		{Options{Inputs: one, Pipelines: pls, Grouping: PerPipeline}, "cerebro_str_virtualalloc_reverse cerebro_str_virtualalloc_stack_arm_load"},
-		{Options{Inputs: one, Pipelines: pls, Grouping: Combined}, "cerebro_str_virtualalloc"},
+		{Options{Inputs: one, Pipelines: pls}, "cerebro_str_VirtualAlloc_rearrange cerebro_str_VirtualAlloc_stack_arm"},
+		{Options{Inputs: inputs("virtualalloc"), Pipelines: pls}, "cerebro_str_virtualalloc_rearrange cerebro_str_virtualalloc_stack_arm"},
+		{Options{Inputs: one, Pipelines: pls, Prefix: "apt"}, "apt_str_VirtualAlloc_rearrange apt_str_VirtualAlloc_stack_arm"},
+		{Options{Inputs: one, Pipelines: pls, Grouping: PerPipeline}, "cerebro_str_VirtualAlloc_reverse cerebro_str_VirtualAlloc_stack_arm_load"},
+		{Options{Inputs: one, Pipelines: pls, Grouping: Combined}, "cerebro_str_VirtualAlloc"},
 		{Options{Inputs: one, Pipelines: pls, Grouping: Combined, Name: "mine"}, "mine"},
 		{Options{Inputs: one, Pipelines: pls, Grouping: PerInput}, "cerebro_VirtualAlloc"},
 		{Options{Inputs: inputs("kernel32.dll"), Pipelines: pls[:1]}, "cerebro_str_kernel32_dll_rearrange"},
 		{Options{Inputs: []Input{{Value: []byte("AB"), Name: "hex_4142", Hex: true}}, Pipelines: pls[:1]}, "cerebro_hex_4142_rearrange"},
-		{Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: pls}, "cerebro_rearrange cerebro_stack_arm"},
+		{Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: pls}, "cerebro_set_" + two + "_rearrange cerebro_set_" + two + "_stack_arm"},
+		{Options{Inputs: inputs("LoadLibraryA", "VirtualAlloc", "LoadLibraryA"), Pipelines: pls[:1]}, "cerebro_set_" + two + "_rearrange"},
+		{Options{Inputs: inputs("VirtualAlloc", "LoadLibraryW"), Pipelines: pls[:1]}, "cerebro_set_" + setHash(inputs("VirtualAlloc", "LoadLibraryW")) + "_rearrange"},
+		{Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: pls, Grouping: Combined}, "cerebro_set_" + two},
+		{Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: pls, Grouping: Combined, Name: "mine"}, "mine"},
 	} {
 		if got := names(c.o); got != c.want {
 			t.Errorf("%+v: got %q, want %q", c.o.Grouping, got, c.want)
@@ -287,7 +325,7 @@ func TestTwinArchitecturesFold(t *testing.T) {
 		}
 		return ""
 	}
-	const base, twin = "cerebro_str_virtualalloc_stack_mips", "cerebro_str_virtualalloc_stack_mips64"
+	const base, twin = "cerebro_str_VirtualAlloc_stack_mips", "cerebro_str_VirtualAlloc_stack_mips64"
 
 	// By default the twin is not emitted, the rule that stands for it says so, and so
 	// does a diagnostic.
@@ -298,7 +336,7 @@ func TestTwinArchitecturesFold(t *testing.T) {
 	if got := metaOf(rs[base], "cerebro_arch"); got != "mips, mips64" {
 		t.Errorf("cerebro_arch = %q, want \"mips, mips64\"", got)
 	}
-	if got := metaOf(rs["cerebro_str_virtualalloc_stack_x86"], "cerebro_arch"); got != "" {
+	if got := metaOf(rs["cerebro_str_VirtualAlloc_stack_x86"], "cerebro_arch"); got != "" {
 		t.Errorf("x86 has no twin, got cerebro_arch = %q", got)
 	}
 	folded := 0
@@ -314,12 +352,12 @@ func TestTwinArchitecturesFold(t *testing.T) {
 		t.Errorf("%d arch/folded diagnostics, want one for each of the 5 twins", folded)
 	}
 	for _, name := range []string{"mips64el", "ppc64", "ppc64le", "sparc64"} {
-		if rs["cerebro_str_virtualalloc_stack_"+name] != nil {
+		if rs["cerebro_str_VirtualAlloc_stack_"+name] != nil {
 			t.Errorf("default: stack_%s was emitted", name)
 		}
 	}
 	for _, name := range []string{"riscv64", "arm64be", "x64"} { // these differ from their relatives
-		if rs["cerebro_str_virtualalloc_stack_"+name] == nil {
+		if rs["cerebro_str_VirtualAlloc_stack_"+name] == nil {
 			t.Errorf("default: stack_%s is missing", name)
 		}
 	}

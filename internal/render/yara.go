@@ -15,6 +15,11 @@ type Options struct {
 	AnyCondition bool // replace every condition with `any of them` (for the self-test)
 }
 
+// costNote is the atom count above which a pattern's comment says what it costs a scan.
+// 16 is the most a nocase text pattern takes; full xor ranges and code patterns with masked
+// bytes take hundreds to thousands, and a few of them outweigh the rest of a rule.
+const costNote = 16
+
 func preview(s string) string {
 	s = strings.NewReplacer("\r", " ", "\n", " ").Replace(s)
 	if len(s) > 60 {
@@ -53,6 +58,9 @@ func Yara(rules []*gen.Rule, o Options) string {
 					c += " [weak: " + p.Noise.Reasons[0] + "]"
 				} else {
 					c += " [" + p.Noise.Quality + "]"
+				}
+				if p.Atoms > costNote {
+					c += fmt.Sprintf(" [cost: %d atoms]", p.Atoms)
 				}
 				switch align := p.Align; { // where the string has to sit for the pattern to match; see `cerebro describe`
 				case p.Limit != "":
