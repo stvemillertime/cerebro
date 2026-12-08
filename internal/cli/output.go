@@ -488,7 +488,13 @@ func place(tmp, path string) error {
 // written to directly.
 func writeFile(path string, write func(io.Writer) error) error {
 	if fi, err := os.Lstat(path); err == nil && !fi.Mode().IsRegular() {
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
+		// A device (os.DevNull, a terminal) or a pipe is written to as it is: Windows refuses
+		// to truncate NUL. A link to a regular file is emptied first.
+		flags := os.O_WRONLY
+		if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() {
+			flags |= os.O_TRUNC
+		}
+		f, err := os.OpenFile(path, flags, 0)
 		if err != nil {
 			return err
 		}

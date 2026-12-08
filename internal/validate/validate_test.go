@@ -3,6 +3,7 @@ package validate
 import (
 	"os"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/stvemillertime/cerebro/internal/ir"
@@ -83,6 +84,9 @@ func TestCheckAndSelfTestAgreesWithTheTwoSteps(t *testing.T) {
 
 // A tool is asked for its version once, and again when the file at its path changes.
 func TestFindAsksOnce(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in tool is a shell script")
+	}
 	dir := t.TempDir()
 	tool, count := dir+"/yr", dir+"/count"
 	write := func(version string) {

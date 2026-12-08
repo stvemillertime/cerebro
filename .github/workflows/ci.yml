@@ -113,13 +113,16 @@ jobs:
           go-version-file: go.mod
 
       - name: golangci-lint
-        run: go run "$GOLANGCI_LINT" run ./...
+        run: |
+          go install "$GOLANGCI_LINT"
+          "$(go env GOPATH)/bin/golangci-lint" run ./...
 
-      # The files built only for Windows are linted too.
+      # The files built only for Windows are linted too: the linter built for Linux, run on
+      # the code as built for Windows.
       - name: golangci-lint, as built for Windows
         env:
           GOOS: windows
-        run: go run "$GOLANGCI_LINT" run ./...
+        run: GOOS=linux go install "$GOLANGCI_LINT" && "$(go env GOPATH)/bin/golangci-lint" run ./...
 
   # The release ships binaries for macOS and Windows: they are built and tested there. YARA-X
   # is not installed on these two, so the tests that need it skip themselves; the Linux job

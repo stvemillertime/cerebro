@@ -115,7 +115,7 @@ func TestGoodRunReplacesTheFile(t *testing.T) {
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 		t.Errorf("%d files in the directory, want only the rules", len(entries))
 	}
-	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(path); runtime.GOOS != "windows" && (err != nil || fi.Mode().Perm() != 0o600) { // Windows has no such modes
 		t.Errorf("the file an earlier run left had mode 0600; now %v (%v)", fi.Mode().Perm(), err)
 	}
 	// A path that is not a regular file is written to, not replaced.
