@@ -12,12 +12,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/stvemillertime/cerebro/internal/arch"
@@ -478,7 +476,7 @@ func (e env) gen(args []string, estimateOnly bool) int {
 		}
 		d := diag.New(diag.Error, "usage/invalid", "%v", err)
 		if jsonOut {
-			if werr := e.emit(g, render.NewReport(&gen.Result{Diagnostics: []diag.Diagnostic{d}}, validate.Report{Status: "skipped", Reason: "nothing generated"}, "", nil, ExitInvalid), nil); werr != nil {
+			if werr := e.writeReport(g, render.NewReport(&gen.Result{Diagnostics: []diag.Diagnostic{d}}, validate.Report{Status: "skipped", Reason: "nothing generated"}, "", nil, ExitInvalid)); werr != nil {
 				fmt.Fprintf(e.stderr, "cerebro: %v\n", werr)
 			}
 		} else {
@@ -489,76 +487,108 @@ func (e env) gen(args []string, estimateOnly bool) int {
 	if estimateOnly {
 		return e.estimate(g)
 	}
-	var (
-		res   *gen.Result
-		files []render.File
-		yar   string
-		vr    validate.Report
-	)
-	first, before := g.o.MaxAtoms, 0
+	// The rules are made, checked and written a file at a time. A file YARA-X refuses for
+	// too many atoms (the estimate was too low for these patterns) starts the run again with
+	// the limit halved, until every file compiles; YARA-X has the last word.
+	before := map[[16]byte]bool{}
+	first := g.o.MaxAtoms
+	var p *produced
 	for {
-		res, files, yar, vr = e.build(g)
-		refused := false
-		for _, d := range res.Diagnostics {
-			refused = refused || (d.Origin == "yara-x" && strings.Contains(d.Message, "too many atoms"))
-		}
-		if !refused {
+		p = e.produce(g, before)
+		if !p.refused.Load() {
 			break
 		}
-		// The atom estimate was too low for these patterns. YARA-X has the last word: halve
-		// the limit and divide again, until every file compiles.
-		if g.o.MaxAtoms <= 1 || (g.o.MaxAtoms != first && len(files) <= before) { // dividing is off, or no longer changes anything
-			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "output/atoms",
-				"YARA-X compiles at most %d atoms at once and these rules hold more; let Cerebro divide them into files (--max-atoms, default %d) or narrow the sets", ir.MaxAtoms, DefaultMaxAtoms))
+		if g.o.MaxAtoms <= 1 || p.indivisible.Load() { // dividing is off, or can't divide that file
+			d := diag.New(diag.Error, "output/atoms",
+				"YARA-X compiles at most %d atoms at once and these rules hold more; let Cerebro divide them into files (--max-atoms, default %d) or narrow the sets", ir.MaxAtoms, DefaultMaxAtoms)
+			p.count(d)
+			p.res.Diagnostics = append(p.res.Diagnostics, d)
 			break
 		}
-		before = len(files)
+		p.discard()
+		for k := range p.said {
+			before[k] = true
+		}
 		g.o.MaxAtoms /= 2
 	}
+	defer p.discard() // what was not put in place: a failed run writes nothing
 	if g.o.MaxAtoms != first {
-		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Warning, "output/resplit",
-			"YARA-X refused a file divided at --max-atoms %d (too many atoms: the estimate was too low for these patterns), so the rules were divided again at %d", first, g.o.MaxAtoms))
+		d := diag.New(diag.Warning, "output/resplit",
+			"YARA-X refused a file divided at --max-atoms %d (too many atoms: the estimate was too low for these patterns), so the rules were divided again at %d", first, g.o.MaxAtoms)
+		p.count(d)
+		p.res.Diagnostics = append(p.res.Diagnostics, d)
 	}
 
 	code := ExitOK
-	errs, warns := 0, 0
-	for _, d := range res.Diagnostics {
-		switch d.Severity {
-		case diag.Error:
-			errs++
-			if d.Origin == "yara-x" {
-				code = ExitCompile
-			}
-		case diag.Warning:
-			warns++
-		}
+	if p.compile {
+		code = ExitCompile
 	}
-	if code == ExitOK && (errs > 0 || len(res.Rules) == 0 || vr.Status == "failed" || (g.strict && warns > 0)) {
+	vr := p.vr
+	if code == ExitOK && (p.errs > 0 || p.rules == 0 || vr.Status == "failed" || (g.strict && p.warns > 0)) {
 		code = ExitInvalid
 	}
-	if len(res.Rules) == 0 && errs == 0 {
-		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "rule/none", "no patterns were generated for these inputs and pipelines"))
-		errs++
+	if p.rules == 0 && p.errs == 0 {
+		d := diag.New(diag.Error, "rule/none", "no patterns were generated for these inputs and pipelines")
+		p.count(d)
+		p.res.Diagnostics = append(p.res.Diagnostics, d)
 	}
 
 	if !jsonOut {
-		for _, d := range res.Diagnostics {
-			if d.Severity != diag.Info || (len(res.Rules) == 0 && !res.Over) { // with nothing generated, the notes say why; over the budget the error does
+		if p.rules == 0 && !p.over { // with nothing generated, the notes say why; over the budget the error does
+			for _, d := range p.notes {
+				fmt.Fprintln(e.stderr, d)
+			}
+		}
+		for _, d := range p.res.Diagnostics {
+			if d.Severity != diag.Info || (p.rules == 0 && !p.over) {
 				fmt.Fprintln(e.stderr, d)
 			}
 		}
 	}
-	rep := render.NewReport(res, vr, yar, files, code)
-	if code != ExitOK && !jsonOut {
+	if p.writeErr != nil { // a file could not be written beside its path: the run stopped there
+		fmt.Fprintf(e.stderr, "cerebro: %v\n", p.writeErr)
+		return ExitInvalid
+	}
+	yar := ""
+	if len(p.files) == 1 {
+		yar = p.first
+		if p.keep {
+			yar = p.files[0].Yar
+		}
+	}
+	switch {
+	case jsonOut:
+		files := p.files
+		if p.over || p.nowhere {
+			files = nil
+		}
+		if err := e.writeReport(g, render.NewReport(p.res, vr, yar, files, code)); err != nil {
+			fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+			return ExitInvalid
+		}
+	case code != ExitOK:
 		// Rules that failed are not written anywhere a scanner could pick them up, and what
 		// an earlier run left at the -o path stays. The JSON report carries them with the
 		// reasons.
-		if !g.quiet && len(res.Rules) > 0 && (yar != "" || len(files) > 1) {
+		if !g.quiet && p.rules > 0 {
 			fmt.Fprintln(e.stderr, "cerebro: the run failed, so no rules were written (--format json gives them with the diagnostics)")
 		}
-	} else if werr := e.emit(g, rep, files); werr != nil {
-		fmt.Fprintf(e.stderr, "cerebro: %v\n", werr)
-		return ExitInvalid
+	case len(p.files) > 1:
+		if err := p.commit(); err != nil {
+			fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+			return ExitInvalid
+		}
+	case yar != "":
+		var err error
+		if g.out == "" {
+			_, err = io.WriteString(e.stdout, yar)
+		} else {
+			err = writeFile(g.out, func(w io.Writer) error { _, err := io.WriteString(w, yar); return err })
+		}
+		if err != nil {
+			fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+			return ExitInvalid
+		}
 	}
 	if !g.quiet {
 		v := "validation skipped (" + vr.Reason + ")"
@@ -572,54 +602,13 @@ func (e env) gen(args []string, estimateOnly bool) int {
 			}
 		}
 		n := ""
-		if len(files) > 1 {
-			n = fmt.Sprintf(" in %d files", len(files))
+		if len(p.files) > 1 && !p.nowhere {
+			n = fmt.Sprintf(" in %d files", len(p.files))
 		}
 		fmt.Fprintf(e.stderr, "cerebro: %d rule(s), %d pattern(s)%s · %s · %d error(s), %d warning(s) · exit %d\n",
-			len(res.Rules), len(res.Patterns), n, v, errs, warns, code)
+			p.rules, p.patterns, n, v, p.errs, p.warns, code)
 	}
 	return code
-}
-
-// build generates the rules, divides them into files and validates each file.
-func (e env) build(g *genFlags) (*gen.Result, []render.File, string, validate.Report) {
-	res := gen.Generate(g.o)
-	var files []render.File
-	for i, f := range res.Files {
-		rf := render.File{Index: i + 1, Atoms: f.Atoms, Yar: render.Yara(f.Rules, render.Options{NoComments: g.o.NoComments})}
-		for _, r := range f.Rules {
-			rf.Rules = append(rf.Rules, r.Name)
-		}
-		if len(res.Files) > 1 && g.format == "yar" && g.out != "" {
-			rf.Path = partPath(g.out, i)
-		}
-		files = append(files, rf)
-	}
-	yar := ""
-	if len(files) == 1 {
-		yar = files[0].Yar
-	}
-	nowhere := len(files) > 1 && g.format == "yar" && g.out == ""
-	vr := validate.Report{Status: "skipped", Reason: "--validate none"}
-	over := res.Over // the run stopped there: there are no rules, and no files
-	if len(files) > 1 {
-		d := diag.New(diag.Warning, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), so they are divided into %d files; compile and scan with each file on its own", totalAtoms(res), g.o.MaxAtoms, len(files))
-		if nowhere {
-			d = diag.New(diag.Error, "output/split", "the rules hold about %d atoms, over the limit of %d for one file (--max-atoms), and need %d files: give -o FILE to have them written as numbered files, use --format json, or narrow the sets", totalAtoms(res), g.o.MaxAtoms, len(files))
-		}
-		res.Diagnostics = append(res.Diagnostics, d)
-	}
-	switch {
-	case over:
-		vr.Reason, yar, files = "pattern budget exceeded", "", nil
-	case len(res.Rules) == 0:
-		vr.Reason = "nothing generated"
-	case nowhere:
-		vr.Reason = "the rules need several files and no -o was given"
-	case g.validate != "none":
-		vr = e.validate(g, res, files)
-	}
-	return res, files, yar, vr
 }
 
 // report writes v, the JSON a command was asked for, to standard output and returns the
@@ -632,203 +621,12 @@ func (e env) report(enc *json.Encoder, v any, code int) int {
 	return code
 }
 
-func patternsOf(f *gen.File) int {
-	n := 0
-	for _, r := range f.Rules {
-		n += len(r.Patterns)
-	}
-	return n
-}
-
 func totalAtoms(res *gen.Result) int {
 	n := 0
 	for _, f := range res.Files {
 		n += f.Atoms
 	}
 	return n
-}
-
-// validate compiles each output file with YARA-X and scans its planted samples.
-func (e env) validate(g *genFlags, res *gen.Result, files []render.File) validate.Report {
-	eng, err := validate.Find(g.yaraX)
-	if err != nil {
-		// Rules nothing has checked are not the rules of a validated run: say so even under
-		// -q, and let --strict fail on it. A tool that was asked for or named, by flag or
-		// by the environment, and cannot be used is an error.
-		sev := diag.Warning
-		if g.validate == "yara-x" || g.yaraX != "" || os.Getenv(validate.EnvPath) != "" {
-			sev = diag.Error
-		}
-		if _, bad := validate.Timeout(); bad != nil { // a time for YARA-X that is none was meant as one
-			sev = diag.Error
-		}
-		res.Diagnostics = append(res.Diagnostics, diag.New(sev, "validate/skipped", "%v", err))
-		return validate.Report{Status: "skipped", Reason: err.Error()}
-	}
-	// Compiling is nearly all of the time, and each file is its own compilation: the files
-	// are validated side by side, a few at a time (a large one takes half a gigabyte to
-	// compile), and reported in order.
-	outcomes := make([]validate.Outcome, len(res.Files))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, max(1, min(runtime.GOMAXPROCS(0), 4)))
-	for i, f := range res.Files {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			var targets []validate.Target
-			plain := true // every condition is `any of them` and no pattern is private, as the self-test needs it
-			for _, r := range f.Rules {
-				for _, p := range r.Patterns {
-					targets = append(targets, validate.Target{Rule: p.Rule, ID: p.ID, Pattern: p.IR, Samples: p.Samples})
-					plain = plain && !p.IR.Has(ir.Private)
-				}
-				plain = plain && r.Condition == "any of them"
-			}
-			anySrc := ""
-			if !plain {
-				anySrc = render.Yara(f.Rules, render.Options{NoComments: true, SelfTest: true})
-			}
-			outcomes[i] = eng.CheckAndSelfTest(files[i].Yar, anySrc, targets)
-		}()
-	}
-	wg.Wait()
-	vr := validate.Report{Status: "ok", Engine: eng.Version, Compiled: true}
-	for i, o := range outcomes {
-		if o.Err != nil {
-			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", o.Err))
-			return validate.Report{Status: "failed", Engine: eng.Version, Reason: o.Err.Error()}
-		}
-		locate(o.Diagnostics, files[i].Yar)
-		res.Diagnostics = append(res.Diagnostics, o.Diagnostics...)
-		for _, d := range o.Diagnostics {
-			if d.Severity == diag.Error {
-				vr.Status, vr.Compiled = "failed", false
-			}
-		}
-		if !vr.Compiled {
-			continue // the remaining files are still compiled, so every error is reported
-		}
-		if o.SelfTestErr != nil {
-			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "validate/failed", "%v", o.SelfTestErr))
-			vr.Status, vr.Reason = "failed", o.SelfTestErr.Error()
-			return vr
-		}
-		st := o.SelfTest
-		if vr.SelfTest == nil {
-			vr.SelfTest = &validate.SelfTest{Failed: []validate.Miss{}}
-		}
-		vr.SelfTest.Patterns += st.Patterns
-		if n := patternsOf(res.Files[i]) - st.Patterns; n > 0 {
-			// Not reached today: every pattern has a sample. A form of pattern that the
-			// self-test cannot build one for must not pass as tested.
-			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Warning, "selftest/untested", "%d pattern(s) had no sample to be scanned against: they are compiled, and not self-tested", n))
-		}
-		vr.SelfTest.Samples += st.Samples
-		vr.SelfTest.Passed += st.Passed
-		vr.SelfTest.Failed = append(vr.SelfTest.Failed, st.Failed...)
-		for _, m := range st.Failed {
-			d := diag.New(diag.Error, "selftest/miss", "a planted sample (%s) was not matched by its own pattern; sample starts %s", m.Form, m.SampleHex)
-			d.Rule, d.Pattern = m.Rule, m.Pattern
-			res.Diagnostics = append(res.Diagnostics, d)
-			vr.Status = "failed"
-		}
-	}
-	if !vr.Compiled {
-		vr.SelfTest = nil
-	}
-	return vr
-}
-
-// emit writes the report, or the rules. Rules divided into several files go to the
-// numbered paths in files; to standard output nothing is written, and the diagnostic says why.
-// A run with no rules to write, such as one over the budget, writes no rules file.
-func (e env) emit(g *genFlags, rep render.Report, files []render.File) error {
-	if g.format == "yar" && len(files) > 1 {
-		for _, f := range files {
-			if f.Path == "" {
-				return nil
-			}
-			if err := writeFile(f.Path, func(w io.Writer) error { _, err := io.WriteString(w, f.Yar); return err }); err != nil {
-				return fmt.Errorf("%v (files before %s were written)", err, filepath.Base(f.Path))
-			}
-		}
-		fmt.Fprintf(e.stderr, "cerebro: wrote %s to %s\n", files[0].Path, filepath.Base(files[len(files)-1].Path))
-		// Files of an earlier run are left alone, but they would be picked up by a glob.
-		var stale []string
-		for _, old := range []string{g.out, partPath(g.out, len(files))} {
-			if _, err := os.Stat(old); err == nil {
-				stale = append(stale, old)
-			}
-		}
-		if len(stale) > 0 {
-			fmt.Fprintf(e.stderr, "cerebro: %s is from an earlier run and is not part of this output; remove it before scanning with these files\n", strings.Join(stale, " and "))
-		}
-		return nil
-	}
-	if g.format == "yar" && rep.Yar == "" {
-		return nil // no rules to write: the -o path, and what an earlier run left there, is not touched
-	}
-	write := func(w io.Writer) error {
-		switch g.format {
-		case "json":
-			return rep.JSON(w)
-		case "jsonl":
-			return rep.JSONL(w)
-		}
-		_, err := io.WriteString(w, rep.Yar)
-		return err
-	}
-	if g.out == "" {
-		return write(e.stdout)
-	}
-	return writeFile(g.out, write)
-}
-
-// writeFile puts what write produces at path, whole or not at all: it goes to a temporary
-// file in the same directory, which takes the path's place once it is complete. A path
-// that is something other than a regular file (a link, a device such as /dev/null) is
-// written to directly.
-func writeFile(path string, write func(io.Writer) error) error {
-	mode := os.FileMode(0o644)
-	if fi, err := os.Lstat(path); err == nil {
-		if !fi.Mode().IsRegular() {
-			f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
-			if err != nil {
-				return err
-			}
-			if err := write(f); err != nil {
-				_ = f.Close() // the write failed, and that is the error to give
-				return err
-			}
-			return f.Close()
-		}
-		mode = fi.Mode().Perm()
-	}
-	var f *os.File
-	var err error
-	for i := 0; ; i++ {
-		// Created as any new file is, so the umask applies as it would to the path itself.
-		f, err = os.OpenFile(fmt.Sprintf("%s.%d-%d.tmp", path, os.Getpid(), i), os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-		if err == nil || !os.IsExist(err) || i == 100 {
-			break
-		}
-	}
-	if err != nil {
-		return err
-	}
-	err = write(f)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		_ = os.Remove(f.Name()) // the error to give is the one that left it behind
-	}
-	return err
 }
 
 type count struct {

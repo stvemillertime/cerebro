@@ -12,13 +12,14 @@ import (
 )
 
 func main() {
-	// Told to end, cerebro ends YARA-X as well and removes the samples it wrote for it,
-	// which the signal alone leaves behind. The exit code is the shell's for the signal.
+	// Told to end, cerebro ends YARA-X as well and removes the samples it wrote for it, and
+	// the rules files it had not yet put in place, which the signal alone leaves behind. The exit code is the shell's for the signal.
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		s := <-sig
 		validate.Stop()
+		cli.Abandon()
 		fmt.Fprintf(os.Stderr, "cerebro: stopped by %s\n", s)
 		if s == syscall.SIGTERM {
 			os.Exit(143)

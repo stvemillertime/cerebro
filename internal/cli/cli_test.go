@@ -406,7 +406,7 @@ func TestArchFlags(t *testing.T) {
 	t.Parallel()
 	code, out, _ := run("", "gen", "-s", "kernel32.dll", "--set", "stack", "--arch", "x64, arm64", "--format", "json", "--validate", "none")
 	r := parse(t, out)
-	if code != 0 || ruleNames(r) != "cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64 cerebro_str_kernel32_dll_stack_arm64_parts cerebro_str_kernel32_dll_stack_arm64_parts_2 cerebro_str_kernel32_dll_stack_arm64_parts_4 cerebro_str_kernel32_dll_stack_arm64_parts_8" || len(r.Patterns) < 25 {
+	if code != 0 || ruleNames(r) != "cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64_parts cerebro_str_kernel32_dll_stack_arm64_parts_2 cerebro_str_kernel32_dll_stack_arm64_parts_4 cerebro_str_kernel32_dll_stack_arm64_parts_8 cerebro_str_kernel32_dll_stack_arm64" || len(r.Patterns) < 25 {
 		t.Fatalf("exit %d, rules %q, %d patterns: %+v", code, ruleNames(r), len(r.Patterns), r.Diagnostics)
 	}
 	// Without --arch the stack set covers every architecture; --arch all says the same.
@@ -441,7 +441,7 @@ func TestArchFlags(t *testing.T) {
 	}
 	// The default set carries the main forms for x86, x64, arm64 and arm, and --arch narrows it.
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--format", "json", "--validate", "none")
-	if got := ruleNames(parse(t, out)); !strings.HasSuffix(got, "cerebro_str_kernel32_dll_stack_x86 cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64 cerebro_str_kernel32_dll_stack_arm64_parts cerebro_str_kernel32_dll_stack_arm64_parts_8 cerebro_str_kernel32_dll_stack_arm") {
+	if got := ruleNames(parse(t, out)); !strings.HasSuffix(got, "cerebro_str_kernel32_dll_stack_x86 cerebro_str_kernel32_dll_stack_x64 cerebro_str_kernel32_dll_stack_arm64_parts cerebro_str_kernel32_dll_stack_arm64_parts_8 cerebro_str_kernel32_dll_stack_arm64 cerebro_str_kernel32_dll_stack_arm") {
 		t.Errorf("default set rules: %s", got)
 	}
 	_, out, _ = run("", "gen", "-s", "kernel32.dll", "--arch", "arm", "--format", "json", "--validate", "none")

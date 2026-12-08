@@ -181,8 +181,29 @@ or `--condition N` dividing a rule is an error (`rule/split-count`) and nothing 
 Each file is compiled and
 self-tested on its own, and has to be compiled and scanned on its own: `yr scan` given
 several rule files compiles them together and meets the same limit. Without `-o` there is
-nowhere to put several files, so Cerebro stops with exit code 2 (`output/split`);
-`--format json` returns them in `files`. `--max-atoms 0` turns this off.
+nowhere to put several files, so Cerebro stops at the second with exit code 2
+(`output/split`; `cerebro estimate` gives the number of files); `--format json` returns
+them in `files`. `--max-atoms 0` turns this off.
+
+**Memory.** The rules are made a file at a time. A rule is finished when every input has
+been run through its pipelines, and a rule that outgrows one file is divided as it grows;
+each file is rendered, compiled and self-tested (a few side by side) and written beside its
+path as `rules_001.yar.<pid>-0.tmp` as soon as it is complete, and Cerebro lets go of it.
+Only when the whole run has passed do the files take their names; a run that fails, or is
+stopped with Ctrl-C, removes them and leaves what an earlier run wrote. So an unbudgeted
+`gen` holds a few files' worth of patterns at once, whatever its size: the 27 names of
+`common_windows_dlls` with `--set all` (over a million patterns in 38 files) peak at
+about 3 GB without validation. What does not shrink: a run whose rules fit in one file
+holds that file; `--max-atoms 0` makes everything one file; and `--format json` or
+`jsonl` is one report of every pattern, so it holds the whole run. Under a budget the
+files are held until the run is known to be within it, which the budget bounds.
+
+Two things follow from making rules one at a time. Rules come in the order of their
+pipelines (or, with `--group per-input`, their inputs), and the rule of a stack string's
+`parts` comes before the rule of its family's other stack strings. And the `(+N merged)`
+comment counts the copies of a pattern found while the part holding its first copy was
+still being filled: a copy found after that part was written is dropped, as every copy is,
+and not counted.
 
 The estimate is a model of YARA-X, not YARA-X. When YARA-X is installed it has the last
 word: if it refuses a file, Cerebro halves the limit and divides again (`output/resplit`).
@@ -373,7 +394,8 @@ mutation's limit, and rule comments repeat it per pattern.
   keys of the `decoded` set give one pattern (a rising key from 0 and from 16 differ by a
   constant on a short string), and base64 alphabets that differ only in characters the
   encoded string does not use give one pattern. The first is kept and lists the others
-  as its sources; `--no-dedupe` keeps them all. A pipeline whose result the `xor` modifier
+  as its sources (in a rule divided into files, those found while it was still held; see
+  Memory); `--no-dedupe` keeps them all. A pipeline whose result the `xor` modifier
   turns back into the input (`add(96) | xor` on lowercase text) is skipped, because it
   would match the plain string.
 - **`utf16be` and `halves`.** `utf16be` on its own matches ordinary UTF-16LE text that

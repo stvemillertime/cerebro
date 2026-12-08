@@ -24,7 +24,6 @@ type Report struct {
 // File is one output file: rules that fit in a single YARA-X compilation.
 type File struct {
 	Index int      `json:"index"`
-	Path  string   `json:"-"` // where it is written, when the rules are divided on disk
 	Rules []string `json:"rules"`
 	Atoms int      `json:"atoms"` // estimate
 	Yar   string   `json:"yar"`

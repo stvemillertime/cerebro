@@ -1,0 +1,524 @@
+package gen
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
+
+	"github.com/stvemillertime/cerebro/internal/diag"
+	"github.com/stvemillertime/cerebro/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/pipeline"
+	"github.com/stvemillertime/cerebro/internal/transform"
+)
+
+// PatternHook, when set, is given every pattern a run makes. Tests set it to follow what a
+// run holds; it is nil in a run.
+var PatternHook func(*Pattern)
+
+// Generate runs every pipeline over every input and groups the patterns into rules. It
+// keeps everything the run makes: Stream is the run that keeps one file at a time.
+func Generate(o Options) *Result {
+	res := &Result{}
+	var later []diag.Diagnostic // what was said of the rules, after what the run said
+	res.Over = Stream(o, func(d diag.Diagnostic) { res.Diagnostics = append(res.Diagnostics, d) }, func(f *File) bool {
+		res.Files = append(res.Files, f)
+		later = append(later, f.Diagnostics...)
+		return true
+	})
+	if res.Over {
+		res.Files = nil // the run stopped over the budget, and nothing it made is kept
+		return res
+	}
+	res.Diagnostics = append(res.Diagnostics, later...)
+	for _, f := range res.Files {
+		for _, r := range f.Rules {
+			res.Rules = append(res.Rules, r)
+			res.Patterns = append(res.Patterns, r.Patterns...)
+		}
+	}
+	return res
+}
+
+// ruleBuild is a rule being made. A rule that grows past what one file takes is divided as
+// it grows: each part is handed over when it is full, and only the part being filled is held.
+type ruleBuild struct {
+	name     string // the rule's name; the base of its parts' names, once it is divided
+	rule     *Rule  // the part being filled: the whole rule, while it is not divided
+	ids      allocator
+	seen     map[[16]byte]string   // every pattern of the rule, by a digest of its text: its ID
+	live     map[[16]byte]*Pattern // the patterns of the part being filled, by the same digest
+	group    bool                  // the parts of one string, which are never divided
+	parts    int                   // the parts handed over
+	first    string                // the name of the first part
+	atoms    int                   // of the whole rule
+	patterns int                   // of the whole rule
+	held     []diag.Diagnostic     // warnings and errors that name the rule, while it is not known whether it will be divided
+}
+
+// leanKey is what a counting run keeps of a pattern.
+type leanKey struct {
+	pl    *pipeline.Pipeline
+	atoms int
+	group bool
+}
+
+// unit is the inputs and pipelines whose patterns go into the same rule: the rule is
+// finished, and handed over, when they have all been run.
+type unit struct{ ins, pls []int }
+
+type streamer struct {
+	o       Options
+	say     func(diag.Diagnostic)
+	emit    func(*File) bool
+	names   allocator
+	refsOf  map[string][]string // pipeline text → the sources its steps cite
+	folded  map[string][]string
+	file    *File // the file being filled
+	stopped bool  // emit said to stop
+}
+
+// Stream runs every pipeline over every input and hands the rules over as they are
+// finished, a file at a time: the rules that fit in one YARA-X compilation (Options.MaxAtoms),
+// with what is said of them. It lets go of a file once emit has it, so that it holds about
+// one file of patterns, whatever the size of the run. emit returns false to stop the run
+// there. Everything else the run says goes to say, as it is said.
+//
+// Stream reports whether the run went over the pattern budget. It stops there, and what it
+// handed over before is not the run's: a run over the budget makes no rules.
+//
+// A rule is finished when every input has been run through every pipeline whose patterns go
+// into it, so the rules come in the order of their pipelines (per-family, per-pipeline) or
+// inputs (per-input). Two things are not what a run that kept everything would give: a
+// pattern made again after the part holding its first copy was handed over is dropped
+// without being listed among that copy's sources, and a note (not a warning) said of a
+// rule before it was divided names the undivided rule.
+func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over bool) {
+	if o.Grouping == "" {
+		o.Grouping = PerFamily
+	}
+	if o.Prefix == "" {
+		o.Prefix = "cerebro"
+	}
+	s := &streamer{o: o, say: say, emit: emit, names: allocator{}, refsOf: map[string][]string{}}
+	var pls []*pipeline.Pipeline
+	seenPl := map[string]bool{}
+	for _, text := range o.Pipelines {
+		pl, err := pipeline.ResolveWithKeys(text, o.FileKeys)
+		if err != nil {
+			d := diag.New(diag.Error, "pipeline/invalid", "%v", err)
+			d.Pipeline = text
+			say(d)
+			continue
+		}
+		if !seenPl[pl.Text] {
+			seenPl[pl.Text] = true
+			for _, d := range pl.Hints {
+				say(d)
+			}
+			pls = append(pls, pl)
+		}
+	}
+	// Rule names say what the rules were made from, so that the files of two runs compile
+	// together. A lone input is named in every rule, in its own case:
+	// cerebro_str_VirtualAlloc_stack_arm. Several inputs are named by a hash of the set:
+	// cerebro_set_1a2b3c4d_stack_arm.
+	prefix := o.Prefix
+	if len(o.Inputs) == 1 && o.Grouping != PerInput {
+		in := o.Inputs[0]
+		kind := "_str_"
+		if in.Hex {
+			kind = "_"
+		}
+		prefix += kind + Sanitize(in.Name)
+	} else if len(o.Inputs) > 1 && o.Grouping != PerInput {
+		prefix += "_set_" + setHash(o.Inputs)
+	}
+	folding := &Result{}
+	pls, s.folded = foldTwins(o, pls, folding)
+	for _, d := range folding.Diagnostics {
+		say(d)
+	}
+	for _, pl := range pls {
+		if _, known := s.refsOf[pl.Text]; !known {
+			s.refsOf[pl.Text] = nil
+			for _, st := range pl.Steps {
+				s.refsOf[pl.Text] = append(s.refsOf[pl.Text], st.T.RefsFor(st.Params)...)
+			}
+		}
+	}
+	// kept counts the patterns as they are made. Over the budget the run stops: the inputs
+	// and pipelines that are left are not run to learn a number, which is what estimate
+	// is for, and nothing that was made is kept.
+	kept := 0
+	lean := map[leanKey]*Pattern{}
+	told := make([]bool, len(o.Inputs))
+	for _, u := range units(o, pls, prefix) {
+		var main *ruleBuild // made when the unit's first pattern is: a unit that gives none makes no rule
+		for _, ii := range u.ins {
+			in := o.Inputs[ii]
+			if !told[ii] {
+				told[ii] = true
+				for _, d := range nonASCII(in) {
+					say(d)
+				}
+			}
+			for _, pi := range u.pls {
+				pl := pls[pi]
+				base := ruleBase(o, prefix, in, pl)
+				note := func(d diag.Diagnostic, b *ruleBuild) {
+					if o.CountOnly && d.Severity == diag.Info {
+						return // a counting run reports no notes, and there can be one for every pattern
+					}
+					d.Input, d.Pipeline = in.Name, pl.Text
+					s.tell(d, b)
+				}
+				limitOf := func(out pipeline.Output) string {
+					if out.Limit != "" {
+						return out.Limit
+					}
+					switch align(pl) { // the general statement, when the mutation gives no more exact one
+					case transform.AlignStart:
+						return "only at the start of the encoded data"
+					case transform.AlignBlock:
+						return "only on a cipher block boundary"
+					}
+					return ""
+				}
+				pattern := func(b *ruleBuild, id string, out pipeline.Output, rendered string, noise Noise) *Pattern {
+					kept++
+					if o.CountOnly {
+						// All that is counted of a pattern is its rule, its pipeline and its atoms:
+						// the patterns alike in those are one Pattern, listed once for each.
+						k := leanKey{pl, out.Pattern.Atoms(), out.Group != 0}
+						p := lean[k]
+						if p == nil {
+							p = &Pattern{Pipeline: pl.Text, Family: pl.Family, Arch: pl.Arch, Atoms: k.atoms}
+							if k.group {
+								p.Group = "group"
+							}
+							lean[k] = p
+						}
+						s.add(b, p)
+						return p
+					}
+					kind := out.Pattern.Kind
+					if out.Pattern.WrittenAsHex() { // the form in the rule, which for text with unprintable bytes is hex
+						kind = ir.Hex
+					}
+					p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
+						Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limitOf(out), Rendered: rendered, Noise: noise, Atoms: out.Pattern.Atoms(), Sources: []Source{{in.Name, pl.Text}},
+						IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value)}
+					if PatternHook != nil {
+						PatternHook(p)
+					}
+					s.add(b, p)
+					return p
+				}
+				one := func(out pipeline.Output, id string) {
+					if main == nil {
+						main = s.build(base, false)
+					}
+					b := main
+					bad := false
+					for _, d := range out.Diagnostics {
+						note(d, b)
+						bad = bad || d.Severity == diag.Error
+					}
+					if bad {
+						return
+					}
+					rendered, err := out.Pattern.Render()
+					if err != nil {
+						note(diag.New(diag.Error, "pattern/render", "%v", err), nil)
+						return
+					}
+					var noise Noise
+					if !o.CountOnly || o.MinQuality != "" {
+						noise = Score(out.Pattern)
+					}
+					if o.MinQuality != "" && qualityRank(noise.Quality) < qualityRank(o.MinQuality) {
+						note(diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; ")), b)
+						return
+					}
+					if o.NoDedupe {
+						pattern(b, id, out, rendered, noise)
+						return
+					}
+					// The same patterns are one. They are told apart by a digest of their text,
+					// which is all that is kept of the patterns handed over.
+					h := sha256.Sum256([]byte(dedupeKey(out.Pattern, rendered)))
+					sum := [16]byte(h[:16])
+					if firstID, dup := b.seen[sum]; dup {
+						if o.CountOnly {
+							return
+						}
+						if first := b.live[sum]; first != nil {
+							first.Sources = append(first.Sources, Source{in.Name, pl.Text})
+						}
+						note(diag.New(diag.Info, "pattern/duplicate", "same pattern as %s, merged", firstID), b)
+						return
+					}
+					p := pattern(b, id, out, rendered, noise)
+					b.seen[sum] = p.ID
+					if !o.CountOnly {
+						b.live[sum] = p
+					}
+				}
+				groups := map[string]*ruleBuild{} // the rules of the groups this input and pipeline give, finished with them
+				var made []*ruleBuild
+				ds := pl.Each(in.Value, in.Hex, func(outs []pipeline.Output) bool {
+					out := outs[0]
+					id := "$" + Sanitize(in.Name) + "_" + pl.Ident
+					if out.Variant != "" {
+						id += "_" + out.Variant
+					}
+					if out.Group == 0 {
+						one(out, id)
+					} else {
+						// The parts of a group are one string: they go in together or not at all,
+						// into a rule of their own, whose condition ties them together.
+						// The rule is named for the input and the pipeline, whatever the grouping:
+						// cerebro_str_VirtualAlloc_stack_arm64_parts.
+						name := prefix
+						switch {
+						case o.Grouping == PerInput:
+							name = o.Prefix + "_" + Sanitize(in.Name)
+						case o.Grouping == Combined && o.Name != "":
+							name = o.Name + "_" + Sanitize(in.Name)
+						case len(o.Inputs) > 1:
+							name += "_" + Sanitize(in.Name)
+						}
+						name += strings.TrimPrefix(id, "$"+Sanitize(in.Name))
+						g := groups[name]
+						if g == nil {
+							g = s.build(name, true)
+							groups[name] = g
+							made = append(made, g)
+						}
+						addGroup(o, g, id, outs, pattern, note)
+					}
+					return !s.stopped && (o.MaxPatterns <= 0 || kept <= o.MaxPatterns)
+				})
+				for _, d := range ds {
+					if o.CountOnly && d.Severity == diag.Info {
+						continue
+					}
+					d.Input, d.Pipeline = in.Name, pl.Text
+					say(d)
+				}
+				if o.MaxPatterns > 0 && kept > o.MaxPatterns {
+					if main != nil {
+						for _, d := range main.held {
+							say(d)
+						}
+					}
+					say(diag.New(diag.Error, "budget/exceeded",
+						"the patterns exceed the budget of %d: the run stopped there, at input %d of %d (%s), pipeline %d of %d (%s), and made no rules. `cerebro estimate` with the same inputs and sets counts them all and says whether the rules need -o as well; then add --max-patterns with that count (or 0 for no limit), or narrow the sets or pipelines",
+						o.MaxPatterns, ii+1, len(o.Inputs), in.Name, pi+1, len(pls), pl.Text))
+					return true
+				}
+				for _, g := range made {
+					s.finish(g)
+				}
+				if s.stopped {
+					return false
+				}
+			}
+		}
+		if main != nil {
+			s.finish(main)
+		}
+		if s.stopped {
+			return false
+		}
+	}
+	if s.file != nil {
+		s.flush()
+	}
+	return false
+}
+
+// ruleBase is the name a rule is given, before it is made unique, for a pattern of in and pl.
+func ruleBase(o Options, prefix string, in Input, pl *pipeline.Pipeline) string {
+	switch o.Grouping {
+	case PerPipeline:
+		return prefix + "_" + pl.Ident
+	case PerInput:
+		return o.Prefix + "_" + Sanitize(in.Name)
+	case Combined:
+		if o.Name != "" {
+			return o.Name
+		}
+		return prefix
+	}
+	return prefix + "_" + pl.Family
+}
+
+// units divides the run into the inputs and pipelines of each rule, in the order of the
+// rules. Inputs are run in their order, and pipelines in theirs, within each.
+func units(o Options, pls []*pipeline.Pipeline, prefix string) []unit {
+	all := func(n int) []int {
+		s := make([]int, n)
+		for i := range s {
+			s[i] = i
+		}
+		return s
+	}
+	var us []unit
+	at := map[string]int{}
+	switch o.Grouping {
+	case Combined:
+		return []unit{{all(len(o.Inputs)), all(len(pls))}}
+	case PerInput:
+		every := all(len(pls))
+		for i, in := range o.Inputs {
+			j, ok := at[in.Name]
+			if !ok {
+				j, at[in.Name] = len(us), len(us)
+				us = append(us, unit{pls: every})
+			}
+			us[j].ins = append(us[j].ins, i)
+		}
+		return us
+	}
+	every := all(len(o.Inputs))
+	for i, pl := range pls {
+		k := ruleBase(o, prefix, Input{}, pl)
+		j, ok := at[k]
+		if !ok {
+			j, at[k] = len(us), len(us)
+			us = append(us, unit{ins: every})
+		}
+		us[j].pls = append(us[j].pls, i)
+	}
+	return us
+}
+
+func (s *streamer) build(base string, group bool) *ruleBuild {
+	name := s.names.allocate(RuleName(base))
+	return &ruleBuild{name: name, rule: &Rule{Name: name, Tags: s.o.Tags}, ids: allocator{}, seen: map[[16]byte]string{}, live: map[[16]byte]*Pattern{}, group: group}
+}
+
+// tell says d of the rule b is building (nil: of no rule). What is said of a rule that may
+// yet be divided waits until that is known: a divided rule is no longer there to be named.
+func (s *streamer) tell(d diag.Diagnostic, b *ruleBuild) {
+	d.Rule = ""
+	if b != nil && b.parts == 0 { // once a rule is divided, its notes name none of its parts
+		d.Rule = b.rule.Name
+		if d.Severity != diag.Info && !b.group {
+			b.held = append(b.held, d)
+			return
+		}
+	}
+	s.say(d)
+}
+
+// add puts p into the rule b is building. A rule that would grow past one file, or past the
+// patterns one rule takes, is divided there: the part that is full is handed over.
+func (s *streamer) add(b *ruleBuild, p *Pattern) {
+	r := b.rule
+	if !b.group && len(r.Patterns) > 0 && ((s.o.MaxAtoms > 0 && r.Atoms+p.Atoms > s.o.MaxAtoms) || len(r.Patterns) == MaxRulePatterns) {
+		s.handOver(b)
+		r = b.rule
+	}
+	r.Patterns = append(r.Patterns, p)
+	if !s.o.CountOnly {
+		r.IDs = append(r.IDs, p.ID)
+	}
+	r.Atoms += p.Atoms
+	b.atoms += p.Atoms
+	b.patterns++
+}
+
+// handOver names the part of b that is full, puts it in a file and starts the next part.
+func (s *streamer) handOver(b *ruleBuild) string {
+	part := b.rule
+	b.parts++
+	part.Name = s.names.allocate(fmt.Sprintf("%s_%03d", b.name, b.parts))
+	if !s.o.CountOnly {
+		for _, p := range part.Patterns {
+			p.Rule = part.Name
+		}
+	}
+	if b.parts == 1 {
+		b.first = part.Name
+		for _, d := range b.held { // said of the undivided rule, which is not there to be named
+			d.Rule = ""
+			s.say(d)
+		}
+		b.held = nil
+	}
+	b.rule = &Rule{Tags: part.Tags}
+	b.live = map[[16]byte]*Pattern{}
+	s.place(part)
+	return part.Name
+}
+
+// finish puts the rest of b into a file, and says how a divided rule was divided.
+func (s *streamer) finish(b *ruleBuild) {
+	if b.parts == 0 {
+		for _, d := range b.held {
+			s.say(d)
+		}
+		b.held = nil
+		if len(b.rule.Patterns) > 0 {
+			s.place(b.rule)
+		}
+		return
+	}
+	last := s.handOver(b)
+	d := diag.New(diag.Warning, "rule/split", "rule %s holds about %d atoms, over the limit of %d for one file (--max-atoms), so it was divided into %s to %s",
+		b.name, b.atoms, s.o.MaxAtoms, b.first, last)
+	if s.o.MaxAtoms <= 0 || b.atoms <= s.o.MaxAtoms {
+		d = diag.New(diag.Warning, "rule/split", "rule %s holds %d patterns and YARA-X takes at most %d in a rule, so it was divided into %s to %s",
+			b.name, b.patterns, MaxRulePatterns, b.first, last)
+	}
+	ds := []diag.Diagnostic{d}
+	if c := strings.TrimSpace(s.o.Condition); c != "" && c != "any" {
+		// `all of them` or `3 of them` in each part would hold for a part's patterns
+		// alone: one pattern, where the last part has one. No rule that says less
+		// than what was asked for is written.
+		ds = append(ds, diag.New(diag.Error, "rule/split-count",
+			"rule %s had to be divided into %d rules, and --condition %s counts patterns across all of it, which no part can do: use --condition any, raise --max-atoms, or narrow the sets or pipelines until the rule fits",
+			b.name, b.parts, c))
+	}
+	if s.file != nil { // the file that holds the last part
+		s.file.Diagnostics = append(s.file.Diagnostics, ds...)
+	}
+}
+
+// place puts r, finished, into the file being filled, and hands that file over first when r
+// does not fit in it.
+func (s *streamer) place(r *Rule) {
+	if s.file != nil && s.o.MaxAtoms > 0 && s.file.Atoms+r.Atoms > s.o.MaxAtoms {
+		s.flush()
+	}
+	if s.file == nil {
+		s.file = &File{}
+	}
+	f := s.file
+	f.Rules = append(f.Rules, r)
+	f.Atoms += r.Atoms
+	if s.o.CountOnly {
+		return // sized and divided, which is what is counted; not written
+	}
+	// Each part says what its own patterns are for, not what the undivided rule held.
+	m := meta(s.o, r.Patterns, s.refsOf, s.folded)
+	gate, gd := archGate(s.o, r)
+	f.Diagnostics = append(f.Diagnostics, gd...)
+	cond, d := condition(s.o, len(r.Patterns), gate, groupClause(r.Patterns))
+	if d != nil {
+		d.Rule = r.Name
+		f.Diagnostics = append(f.Diagnostics, *d)
+	}
+	r.Condition, r.Meta = cond, m
+}
+
+// flush hands the file being filled over, unless the run was told to stop.
+func (s *streamer) flush() {
+	f := s.file
+	s.file = nil
+	if !s.stopped && !s.emit(f) {
+		s.stopped = true
+	}
+}

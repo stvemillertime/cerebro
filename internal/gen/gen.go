@@ -3,7 +3,6 @@ package gen
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -108,8 +107,9 @@ type Rule struct {
 
 // File is a group of rules that YARA-X can compile together.
 type File struct {
-	Rules []*Rule
-	Atoms int
+	Rules       []*Rule
+	Atoms       int
+	Diagnostics []diag.Diagnostic // what is said of these rules: how they were divided, their conditions
 }
 
 // Result is everything a run produced.
@@ -119,20 +119,6 @@ type Result struct {
 	Patterns    []*Pattern
 	Over        bool // the run stopped over the pattern budget: no rules, no patterns
 	Diagnostics []diag.Diagnostic
-}
-
-type ruleBuild struct {
-	rule *Rule
-	ids  allocator
-	seen map[string]*Pattern
-	sums map[[16]byte]struct{} // a counting run: the patterns seen, by a digest of their text
-}
-
-// leanKey is what a counting run keeps of a pattern.
-type leanKey struct {
-	pl    *pipeline.Pipeline
-	atoms int
-	group bool
 }
 
 func addUnique(list []string, v string) []string {
@@ -226,271 +212,6 @@ func dedupeKey(p ir.Pattern, rendered string) string {
 	return rendered
 }
 
-// Generate runs every pipeline over every input and groups the patterns into rules.
-func Generate(o Options) *Result {
-	res := &Result{}
-	if o.Grouping == "" {
-		o.Grouping = PerFamily
-	}
-	if o.Prefix == "" {
-		o.Prefix = "cerebro"
-	}
-	var pls []*pipeline.Pipeline
-	seenPl := map[string]bool{}
-	for _, text := range o.Pipelines {
-		pl, err := pipeline.ResolveWithKeys(text, o.FileKeys)
-		if err != nil {
-			d := diag.New(diag.Error, "pipeline/invalid", "%v", err)
-			d.Pipeline = text
-			res.Diagnostics = append(res.Diagnostics, d)
-			continue
-		}
-		if !seenPl[pl.Text] {
-			seenPl[pl.Text] = true
-			res.Diagnostics = append(res.Diagnostics, pl.Hints...)
-			pls = append(pls, pl)
-		}
-	}
-	// Rule names say what the rules were made from, so that the files of two runs compile
-	// together. A lone input is named in every rule, in its own case:
-	// cerebro_str_VirtualAlloc_stack_arm. Several inputs are named by a hash of the set:
-	// cerebro_set_1a2b3c4d_stack_arm.
-	prefix := o.Prefix
-	if len(o.Inputs) == 1 && o.Grouping != PerInput {
-		in := o.Inputs[0]
-		kind := "_str_"
-		if in.Hex {
-			kind = "_"
-		}
-		prefix += kind + Sanitize(in.Name)
-	} else if len(o.Inputs) > 1 && o.Grouping != PerInput {
-		prefix += "_set_" + setHash(o.Inputs)
-	}
-	pls, folded := foldTwins(o, pls, res)
-	names := allocator{}
-	builds := map[string]*ruleBuild{}
-	refsOf := map[string][]string{} // pipeline text → the sources its steps cite
-	var order []*ruleBuild
-	// kept counts the patterns as they are made. Over the budget the run stops: the inputs
-	// and pipelines that are left are not run to learn a number, which is what estimate
-	// is for, and nothing that was made is kept.
-	kept := 0
-	lean := map[leanKey]*Pattern{}
-	var stopped string
-inputs:
-	for ii, in := range o.Inputs {
-		res.Diagnostics = append(res.Diagnostics, nonASCII(in)...)
-		for pi, pl := range pls {
-			var base string
-			switch o.Grouping {
-			case PerPipeline:
-				base = prefix + "_" + pl.Ident
-			case PerInput:
-				base = o.Prefix + "_" + Sanitize(in.Name)
-			case Combined:
-				base = o.Name
-				if base == "" {
-					base = prefix
-				}
-			default:
-				base = prefix + "_" + pl.Family
-			}
-			// What the outputs have to say comes after what the run says of all of them,
-			// and the run says it last.
-			var said []diag.Diagnostic
-			note := func(d diag.Diagnostic, rule string) {
-				if o.CountOnly && d.Severity == diag.Info {
-					return // a counting run reports no notes, and there can be one for every pattern
-				}
-				d.Input, d.Pipeline, d.Rule = in.Name, pl.Text, rule
-				said = append(said, d)
-			}
-			build := func(base, key string) *ruleBuild {
-				if o.Grouping == PerInput {
-					key += "\x00" + in.Name // two inputs can sanitise to the same name
-				}
-				b := builds[key]
-				if b == nil {
-					b = &ruleBuild{rule: &Rule{Name: names.allocate(RuleName(base)), Tags: o.Tags}, ids: allocator{}, seen: map[string]*Pattern{}, sums: map[[16]byte]struct{}{}}
-					builds[key] = b
-					order = append(order, b)
-				}
-				return b
-			}
-			limitOf := func(out pipeline.Output) string {
-				if out.Limit != "" {
-					return out.Limit
-				}
-				switch align(pl) { // the general statement, when the mutation gives no more exact one
-				case transform.AlignStart:
-					return "only at the start of the encoded data"
-				case transform.AlignBlock:
-					return "only on a cipher block boundary"
-				}
-				return ""
-			}
-			pattern := func(b *ruleBuild, id string, out pipeline.Output, rendered string, noise Noise) *Pattern {
-				kept++
-				if o.CountOnly {
-					// All that is counted of a pattern is its rule, its pipeline and its atoms:
-					// the patterns alike in those are one Pattern, listed once for each.
-					k := leanKey{pl, out.Pattern.Atoms(), out.Group != 0}
-					p := lean[k]
-					if p == nil {
-						p = &Pattern{Pipeline: pl.Text, Family: pl.Family, Arch: pl.Arch, Atoms: k.atoms}
-						if k.group {
-							p.Group = "group"
-						}
-						lean[k] = p
-					}
-					b.rule.Patterns = append(b.rule.Patterns, p)
-					return p
-				}
-				kind := out.Pattern.Kind
-				if out.Pattern.WrittenAsHex() { // the form in the rule, which for text with unprintable bytes is hex
-					kind = ir.Hex
-				}
-				p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
-					Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limitOf(out), Rendered: rendered, Noise: noise, Atoms: out.Pattern.Atoms(), Sources: []Source{{in.Name, pl.Text}},
-					IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value)}
-				b.rule.Patterns = append(b.rule.Patterns, p)
-				b.rule.IDs = append(b.rule.IDs, p.ID)
-				return p
-			}
-			var b *ruleBuild // made when the first pattern is: a run that gives none makes no rule
-			one := func(out pipeline.Output, id string) {
-				if b == nil {
-					b = build(base, base)
-				}
-				bad := false
-				for _, d := range out.Diagnostics {
-					note(d, b.rule.Name)
-					bad = bad || d.Severity == diag.Error
-				}
-				if bad {
-					return
-				}
-				rendered, err := out.Pattern.Render()
-				if err != nil {
-					note(diag.New(diag.Error, "pattern/render", "%v", err), "")
-					return
-				}
-				var noise Noise
-				if !o.CountOnly || o.MinQuality != "" {
-					noise = Score(out.Pattern)
-				}
-				if o.MinQuality != "" && qualityRank(noise.Quality) < qualityRank(o.MinQuality) {
-					note(diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; ")), b.rule.Name)
-					return
-				}
-				key := dedupeKey(out.Pattern, rendered)
-				if o.CountOnly { // the same patterns are one, as in a full run, and their text is not kept to tell
-					sum := sha256.Sum256([]byte(key))
-					if _, dup := b.sums[[16]byte(sum[:16])]; !dup || o.NoDedupe {
-						b.sums[[16]byte(sum[:16])] = struct{}{}
-						pattern(b, id, out, rendered, noise)
-					}
-					return
-				}
-				if first := b.seen[key]; first != nil && !o.NoDedupe {
-					first.Sources = append(first.Sources, Source{in.Name, pl.Text})
-					note(diag.New(diag.Info, "pattern/duplicate", "same pattern as %s, merged", first.ID), b.rule.Name)
-					return
-				}
-				b.seen[key] = pattern(b, id, out, rendered, noise)
-			}
-			made := false
-			ds := pl.Each(in.Value, in.Hex, func(outs []pipeline.Output) bool {
-				made = true
-				out := outs[0]
-				id := "$" + Sanitize(in.Name) + "_" + pl.Ident
-				if out.Variant != "" {
-					id += "_" + out.Variant
-				}
-				if out.Group == 0 {
-					one(out, id)
-				} else {
-					// The parts of a group are one string: they go in together or not at all,
-					// into a rule of their own, whose condition ties them together.
-					// The rule is named for the input and the pipeline, whatever the grouping:
-					// cerebro_str_VirtualAlloc_stack_arm64_parts.
-					name := prefix
-					switch {
-					case o.Grouping == PerInput:
-						name = o.Prefix + "_" + Sanitize(in.Name)
-					case o.Grouping == Combined && o.Name != "":
-						name = o.Name + "_" + Sanitize(in.Name)
-					case len(o.Inputs) > 1:
-						name += "_" + Sanitize(in.Name)
-					}
-					name += strings.TrimPrefix(id, "$"+Sanitize(in.Name))
-					addGroup(o, build(name, name+"\x00group"), id, outs, pattern, note)
-				}
-				return o.MaxPatterns <= 0 || kept <= o.MaxPatterns
-			})
-			for _, d := range ds {
-				if o.CountOnly && d.Severity == diag.Info {
-					continue
-				}
-				d.Input, d.Pipeline = in.Name, pl.Text
-				res.Diagnostics = append(res.Diagnostics, d)
-			}
-			res.Diagnostics = append(res.Diagnostics, said...)
-			if _, known := refsOf[pl.Text]; made && !known {
-				refsOf[pl.Text] = nil
-				for _, s := range pl.Steps {
-					refsOf[pl.Text] = append(refsOf[pl.Text], s.T.RefsFor(s.Params)...)
-				}
-			}
-			if o.MaxPatterns > 0 && kept > o.MaxPatterns {
-				stopped = fmt.Sprintf("input %d of %d (%s), pipeline %d of %d (%s)", ii+1, len(o.Inputs), in.Name, pi+1, len(pls), pl.Text)
-				break inputs
-			}
-		}
-	}
-	if stopped != "" {
-		res.Over = true
-		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "budget/exceeded",
-			"the patterns exceed the budget of %d: the run stopped there, at %s, and made no rules. `cerebro estimate` with the same inputs and sets counts them all and says whether the rules need -o as well; then add --max-patterns with that count (or 0 for no limit), or narrow the sets or pipelines",
-			o.MaxPatterns, stopped))
-		return res
-	}
-	for _, b := range order {
-		if len(b.rule.Patterns) == 0 {
-			continue
-		}
-		parts := splitRule(b.rule, o.MaxAtoms, names, res)
-		if c := strings.TrimSpace(o.Condition); len(parts) > 1 && c != "" && c != "any" {
-			// `all of them` or `3 of them` in each part would hold for a part's patterns
-			// alone: one pattern, where the last part has one. No rule that says less
-			// than what was asked for is written.
-			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Error, "rule/split-count",
-				"rule %s had to be divided into %d rules, and --condition %s counts patterns across all of it, which no part can do: use --condition any, raise --max-atoms, or narrow the sets or pipelines until the rule fits",
-				b.rule.Name, len(parts), c))
-		}
-		for _, r := range parts {
-			res.Rules = append(res.Rules, r)
-			res.Patterns = append(res.Patterns, r.Patterns...)
-			if o.CountOnly {
-				continue // sized and divided, which is what is counted; not written
-			}
-			// Each part says what its own patterns are for, not what the undivided rule held.
-			m := meta(o, r.Patterns, refsOf, folded)
-			gate, gd := archGate(o, r)
-			res.Diagnostics = append(res.Diagnostics, gd...)
-			cond, d := condition(o, len(r.Patterns), gate, groupClause(r.Patterns))
-			if d != nil {
-				d.Rule = r.Name
-				res.Diagnostics = append(res.Diagnostics, *d)
-			}
-			r.Condition = cond
-			r.Meta = m
-		}
-	}
-	res.Files = pack(res.Rules, o.MaxAtoms)
-	return res
-}
-
 // anchorTries is how many places the first part of a group is looked at. The condition
 // can't loop over every match of a pattern without YARA-X calling the loop slow, so it
 // loops over a fixed number: a group is missed only in a file where the part chosen, the
@@ -499,10 +220,10 @@ const anchorTries = 1024
 
 // addGroup adds the outputs of one group to b, the rule made for it, as patterns named
 // id_p0, id_p1, … It adds all of them or none.
-func addGroup(o Options, b *ruleBuild, id string, outs []pipeline.Output, pattern func(*ruleBuild, string, pipeline.Output, string, Noise) *Pattern, note func(diag.Diagnostic, string)) {
+func addGroup(o Options, b *ruleBuild, id string, outs []pipeline.Output, pattern func(*ruleBuild, string, pipeline.Output, string, Noise) *Pattern, note func(diag.Diagnostic, *ruleBuild)) {
 	if c := strings.TrimSpace(o.Condition); c != "" && c != "any" {
 		note(diag.New(diag.Warning, "stack/parts-condition",
-			"left out: its %d patterns are the parts of one string and count together, and --condition %s counts patterns one by one. Generate it in a run of its own without --condition", len(outs), c), "")
+			"left out: its %d patterns are the parts of one string and count together, and --condition %s counts patterns one by one. Generate it in a run of its own without --condition", len(outs), c), nil)
 		return
 	}
 	rendered := make([]string, len(outs))
@@ -510,16 +231,16 @@ func addGroup(o Options, b *ruleBuild, id string, outs []pipeline.Output, patter
 	for i, out := range outs {
 		bad := false
 		for _, d := range out.Diagnostics {
-			note(d, b.rule.Name)
+			note(d, b)
 			bad = bad || d.Severity == diag.Error
 		}
 		r, err := out.Pattern.Render()
 		if err != nil {
-			note(diag.New(diag.Error, "pattern/render", "%v", err), "")
+			note(diag.New(diag.Error, "pattern/render", "%v", err), nil)
 			bad = true
 		}
 		if bad {
-			note(diag.New(diag.Info, "stack/parts-incomplete", "one part can't be written, so none of the %d is", len(outs)), b.rule.Name)
+			note(diag.New(diag.Info, "stack/parts-incomplete", "one part can't be written, so none of the %d is", len(outs)), b)
 			return
 		}
 		rendered[i] = r
@@ -528,7 +249,7 @@ func addGroup(o Options, b *ruleBuild, id string, outs []pipeline.Output, patter
 	// Rated as one pattern: a part alone is one instruction, and never counts alone.
 	noise := Score(ir.Pattern{Kind: ir.Hex, Tokens: whole})
 	if o.MinQuality != "" && qualityRank(noise.Quality) < qualityRank(o.MinQuality) {
-		note(diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; ")), b.rule.Name)
+		note(diag.New(diag.Info, "pattern/low-quality", "dropped (%s): %s", noise.Quality, strings.Join(noise.Reasons, "; ")), b)
 		return
 	}
 	group := b.ids.allocate(id)
@@ -601,66 +322,6 @@ func setHash(inputs []Input) string {
 // MaxRulePatterns is the most patterns YARA-X accepts in one rule ("too many patterns in a
 // rule", E035, above it).
 const MaxRulePatterns = 100_000
-
-// splitRule divides a rule whose patterns hold more atoms than one YARA-X compilation
-// takes, or that are more than one rule takes, into rules named name_001, name_002, … that
-// each fit. Other rules come back as they are.
-func splitRule(r *Rule, maxAtoms int, names allocator, res *Result) []*Rule {
-	atoms := make([]int, len(r.Patterns))
-	for i, p := range r.Patterns {
-		atoms[i] = p.Atoms
-		r.Atoms += atoms[i]
-	}
-	overAtoms := maxAtoms > 0 && r.Atoms > maxAtoms
-	if (!overAtoms && len(r.Patterns) <= MaxRulePatterns) || r.Patterns[0].Group != "" {
-		return []*Rule{r} // a group stays whole: its condition names every part
-	}
-	var parts []*Rule
-	var cur *Rule
-	for i, p := range r.Patterns {
-		a := atoms[i]
-		if cur == nil || (overAtoms && cur.Atoms+a > maxAtoms) || len(cur.Patterns) == MaxRulePatterns {
-			cur = &Rule{Tags: r.Tags}
-			parts = append(parts, cur)
-		}
-		cur.Atoms += a
-		cur.Patterns = append(cur.Patterns, p)
-		cur.IDs = append(cur.IDs, p.ID)
-	}
-	for i, part := range parts {
-		part.Name = names.allocate(fmt.Sprintf("%s_%03d", r.Name, i+1))
-		for _, p := range part.Patterns {
-			p.Rule = part.Name
-		}
-	}
-	for i := range res.Diagnostics { // diagnostics already written against the undivided rule
-		if d := &res.Diagnostics[i]; d.Rule == r.Name {
-			d.Rule = ""
-		}
-	}
-	d := diag.New(diag.Warning, "rule/split", "rule %s holds about %d atoms, over the limit of %d for one file (--max-atoms), so it was divided into %s to %s",
-		r.Name, r.Atoms, maxAtoms, parts[0].Name, parts[len(parts)-1].Name)
-	if !overAtoms {
-		d = diag.New(diag.Warning, "rule/split", "rule %s holds %d patterns and YARA-X takes at most %d in a rule, so it was divided into %s to %s",
-			r.Name, len(r.Patterns), MaxRulePatterns, parts[0].Name, parts[len(parts)-1].Name)
-	}
-	res.Diagnostics = append(res.Diagnostics, d)
-	return parts
-}
-
-// pack puts the rules, in order, into as few files as keep each under maxAtoms.
-func pack(rules []*Rule, maxAtoms int) []*File {
-	var files []*File
-	for _, r := range rules {
-		if n := len(files); n == 0 || (maxAtoms > 0 && files[n-1].Atoms+r.Atoms > maxAtoms) {
-			files = append(files, &File{})
-		}
-		f := files[len(files)-1]
-		f.Rules = append(f.Rules, r)
-		f.Atoms += r.Atoms
-	}
-	return files
-}
 
 func contains(list []string, v string) bool {
 	for _, x := range list {

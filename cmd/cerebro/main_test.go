@@ -89,3 +89,54 @@ func TestASignalStopsYRAndRemovesTheSamples(t *testing.T) {
 		}
 	}
 }
+
+// Rules written as several files are written beside their paths as they come, and put in
+// place when the run has passed. A run stopped before then removes what it wrote.
+func TestASignalRemovesTheFilesWrittenSoFar(t *testing.T) {
+	dir, tmp := t.TempDir(), t.TempDir()
+	yr := filepath.Join(dir, "yr") // a stand-in that never finishes
+	if err := os.WriteFile(yr, []byte("#!/bin/sh\ncase \"$1\" in --version) echo 'yara-x-cli 1.25.0'; exit 0;; esac\nexec sleep 60\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	outDir := filepath.Join(dir, "out")
+	if err := os.Mkdir(outDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"gen", "-t", "xor", "--group", "combined", "--name", "big", "--max-atoms", "600", "--max-patterns", "0", "--yara-x", yr, "-o", filepath.Join(outDir, "rules.yar")}
+	for i := range 40 {
+		args = append(args, "-s", "Signal"+strconv.Itoa(1000+i))
+	}
+	cmd := exec.Command(os.Args[0], args...)
+	cmd.Env = append(os.Environ(), "CEREBRO_TEST_MAIN=1", "TMPDIR="+tmp)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	written := func() []string {
+		es, _ := os.ReadDir(outDir)
+		var names []string
+		for _, e := range es {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+	for start := time.Now(); len(written()) < 2; time.Sleep(20 * time.Millisecond) {
+		if time.Since(start) > 20*time.Second {
+			_ = cmd.Process.Kill()
+			t.Fatalf("no files were written: %s", stderr.String())
+		}
+	}
+	_ = cmd.Process.Signal(syscall.SIGINT)
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case <-done: //nolint:errcheck // a process stopped by a signal ends with an error: that it ended is what is tested
+	case <-time.After(10 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatal("cerebro went on waiting for yr")
+	}
+	if left := written(); len(left) != 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}
