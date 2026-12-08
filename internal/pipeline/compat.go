@@ -83,7 +83,7 @@ func checkModifiers(kind string, mods []ir.Modifier, caseSensitive string) []dia
 		out = append(out, diag.New(diag.Error, "compat/case-sensitive", "nocase makes no sense after %s: its output is case-sensitive", caseSensitive))
 	}
 	if has[ir.Xor] && has[ir.Fullword] {
-		out = append(out, diag.New(diag.Warning, "compat/xor-fullword", "xor with fullword checks the delimiters after XOR, which is rarely what is wanted"))
+		out = append(out, diag.New(diag.Warning, "compat/xor-fullword", "xor with fullword: YARA-X XORs the bytes on either side of the string with the key too, so it matches between encoded delimiters (a NUL encoded is the key byte), not between plain NULs or spaces"))
 	}
 	return out
 }

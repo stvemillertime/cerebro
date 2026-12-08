@@ -102,6 +102,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	s := &streamer{o: o, say: say, emit: emit, names: allocator{}, refsOf: map[string][]string{}}
 	var pls []*pipeline.Pipeline
 	seenPl := map[string]bool{}
+	identOf := map[string]string{} // a pipeline identifier and the pipeline that has it
 	for _, text := range o.Pipelines {
 		pl, err := pipeline.ResolveWithKeys(text, o.FileKeys)
 		if err != nil {
@@ -112,6 +113,13 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 		}
 		if !seenPl[pl.Text] {
 			seenPl[pl.Text] = true
+			// Two pipelines can give one identifier (rc4(keys=ascii) and rc4(key=ascii) are both
+			// rc4_ascii); the later one is told apart by a hash of its text, so that it gets
+			// its own patterns and, with --group per-pipeline, its own rule.
+			if other, taken := identOf[pl.Ident]; taken && other != pl.Text {
+				pl.Ident += "_" + pipeline.ShortHash(pl.Text)
+			}
+			identOf[pl.Ident] = pl.Text
 			for _, d := range pl.Hints {
 				say(d)
 			}

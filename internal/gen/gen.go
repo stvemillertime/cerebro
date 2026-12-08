@@ -418,7 +418,8 @@ func condition(o Options, n int, archGate string, group string) (string, *diag.D
 		magics = append(magics, "uint32be(0) == 0x7f454c46")
 	}
 	if o.MachO {
-		magics = append(magics, "uint32be(0) == 0xfeedface", "uint32be(0) == 0xfeedfacf", "uint32be(0) == 0xcefaedfe", "uint32be(0) == 0xcffaedfe", "uint32be(0) == 0xcafebabe")
+		magics = append(magics, "uint32be(0) == 0xfeedface", "uint32be(0) == 0xfeedfacf", "uint32be(0) == 0xcefaedfe", "uint32be(0) == 0xcffaedfe",
+			"(uint32be(0) == 0xcafebabe and uint32be(4) < 45)") // a fat binary's count of architectures; a Java class file has the same magic and a version of 45 or more there
 	}
 	if archGate != "" {
 		gates = append(gates, archGate) // it checks the format's magic itself

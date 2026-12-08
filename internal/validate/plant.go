@@ -140,6 +140,11 @@ func forms(t Target, r *rand.Rand) []form {
 				for i, c := range b.bytes {
 					e[i] = c ^ byte(k)
 				}
+				if p.Has(ir.Fullword) {
+					// YARA-X XORs the bytes around a match with the key before it checks them,
+					// so the delimiters are encoded too: a NUL is the key byte.
+					e = append(append([]byte{byte(k)}, e...), byte(k))
+				}
 				next = append(next, form{fmt.Sprintf("%s xor %#02x", b.label, k), e})
 			}
 		}

@@ -279,7 +279,15 @@ func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
 	pl.Mods = ir.SortMods(folded)
 	pl.Text = strings.Join(texts, " | ")
 	pl.Ident = strings.Join(idents, "_")
-	if !pl.hasEmitter() {
+	if pl.hasEmitter() {
+		// A code-pattern step writes hex patterns, which take no modifier but private: refused
+		// here once, not for each variant of a run.
+		for _, m := range pl.Mods {
+			if m.Kind != ir.Private {
+				return nil, fmt.Errorf("%s: a code-pattern step writes hex patterns, which take only the private modifier, not %s", pl.Text, m.Kind)
+			}
+		}
+	} else {
 		for i := len(pl.Steps) - 1; i >= 0; i-- {
 			if st := pl.Steps[i]; st.T.Kind == transform.Bytes {
 				if st.T.StepOnly && !pl.has(ir.Wide) && !pl.has(ir.Base64) && !pl.has(ir.Base64Wide) {
@@ -296,6 +304,8 @@ func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
 			if d.Severity == "error" {
 				return nil, fmt.Errorf("%s", d.Message)
 			}
+			d.Pipeline = pl.Text
+			pl.Hints = append(pl.Hints, d)
 		}
 	}
 	for _, d := range keyNotes {

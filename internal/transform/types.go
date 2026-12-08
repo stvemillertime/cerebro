@@ -180,6 +180,9 @@ func (t *Transform) RefsFor(p Params) []string {
 	out := append([]string(nil), t.Refs...)
 	for _, spec := range t.Params {
 		v := p.Str(spec.Name)
+		if spec.Name == "key" { // a literal key is the key, whatever word it is (key=capi is no CryptDeriveKey)
+			continue
+		}
 		if r := t.ValueRefs[v]; r != "" {
 			out = append(out, r)
 		}

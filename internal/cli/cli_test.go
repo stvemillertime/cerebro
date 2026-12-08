@@ -626,7 +626,7 @@ func TestFileConditionsAgainstYaraX(t *testing.T) {
 	for _, c := range []struct{ what, rules, want string }{
 		{"--pe", gen("--pe"), "pe32 pe64"},
 		{"--elf", gen("--elf"), "elf64 elfmips"},
-		{"--macho", gen("--macho"), "class fat macho64 machoppc"}, // without an architecture nothing tells a fat file from a class file
+		{"--macho", gen("--macho"), "fat macho64 machoppc"}, // a class file has its version where a fat file has its count of architectures
 		{"--pe --elf", gen("--pe", "--elf"), "elf64 elfmips pe32 pe64"},
 		{"no format", gen(), "class dex elf64 elfmips fat macho64 machoppc pe32 pe64 text wasm"},
 		{"x64 gate", gate("x64", true, true, true), "elf64 fat macho64 pe64"},

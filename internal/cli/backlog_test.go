@@ -2,9 +2,12 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stvemillertime/cerebro/internal/validate"
 )
 
 // The last review items: commands that used to succeed quietly where they should not.
@@ -83,4 +86,72 @@ func TestArchFilterIsSaid(t *testing.T) {
 	if !strings.Contains(errOut, "gate/unused") {
 		t.Errorf("--arch-gate with no stack pipelines is not said:\n%s", errOut)
 	}
+}
+
+// P8: two pipelines that give one identifier get their own rules.
+func TestPipelinesWithOneIdentifierStayApart(t *testing.T) {
+	_, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "rc4(keys=ascii)", "-t", "rc4(key=ascii)", "--group", "per-pipeline", "--validate", "none", "-q")
+	if n := strings.Count(out, "\nrule "); n != 2 {
+		t.Errorf("rc4(keys=ascii) and rc4(key=ascii) gave %d rules, want 2:\n%s", n, out)
+	}
+}
+
+// P10: a modifier after a code-pattern step is refused once, at resolve.
+func TestModifierAfterCodeStepRefusedOnce(t *testing.T) {
+	code, _, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "xorb(1-255) | stack_x86(store) | nocase", "--validate", "none")
+	if code != ExitInvalid || strings.Count(errOut, "error[") != 1 || !strings.Contains(errOut, "pipeline/invalid") {
+		t.Errorf("exit %d, want one pipeline/invalid error:\n%s", code, errOut)
+	}
+}
+
+// P11: xor | fullword passes its self-test, and the warning about its delimiters is shown.
+func TestXorFullword(t *testing.T) {
+	needEngine(t)
+	code, _, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "xor | fullword")
+	if code != ExitOK || !strings.Contains(errOut, "compat/xor-fullword") {
+		t.Errorf("exit %d:\n%s", code, errOut)
+	}
+}
+
+// P15: a literal key that happens to be a derivation's name cites nothing for it.
+func TestLiteralKeyCitesNoDerivation(t *testing.T) {
+	_, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "rc4(key=capi)", "--validate", "none", "-q")
+	if strings.Contains(out, "cryptderivekey") {
+		t.Errorf("rc4(key=capi) cites CryptDeriveKey:\n%s", out)
+	}
+	_, out, _ = run("", "gen", "-s", "VirtualAlloc", "-t", "rc4(key=hunter2,kdf=capi)", "--validate", "none", "-q")
+	if !strings.Contains(out, "cryptderivekey") {
+		t.Errorf("rc4(kdf=capi) no longer cites CryptDeriveKey:\n%s", out)
+	}
+}
+
+// S11: --macho matches a fat binary but not a Java class file, which shares its magic.
+func TestMachOGateLeavesOutClassFiles(t *testing.T) {
+	needEngine(t)
+	dir := t.TempDir()
+	rules := filepath.Join(dir, "m.yar")
+	if code, _, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "reverse", "--macho", "-q", "-o", rules); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	for name, head := range map[string]string{"fat": "\xca\xfe\xba\xbe\x00\x00\x00\x02", "class": "\xca\xfe\xba\xbe\x00\x00\x00\x34"} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(head+"collAlautriV"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		hit := yrMatches(t, rules, path)
+		if hit != (name == "fat") {
+			t.Errorf("%s: matched %v", name, hit)
+		}
+	}
+}
+
+// yrMatches reports whether YARA-X matches any rule of rules in the file at path.
+func yrMatches(t *testing.T, rules, path string) bool {
+	t.Helper()
+	eng, _ := validate.Find("")
+	out, err := exec.Command(eng.Path, "scan", "--disable-console-logs", rules, path).Output()
+	if err != nil {
+		t.Fatalf("yr scan: %v", err)
+	}
+	return strings.TrimSpace(string(out)) != ""
 }
