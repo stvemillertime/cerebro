@@ -46,6 +46,13 @@ func codes(res *Result, code string) []diag.Diagnostic {
 	return out
 }
 
+// sameAlg stands for the condition of a hash rule for several names by family: any 8-byte
+// value, or two names' values under one algorithm.
+const sameAlg = "same algorithm"
+
+// onePipeline stands for the condition of a hash rule by pipeline: two of its values.
+const onePipeline = "one pipeline"
+
 // No rule is written that one 4-byte hash value sets off: such values go only into a rule
 // that needs two patterns or more.
 func TestChanceHashNeedsTwo(t *testing.T) {
@@ -57,8 +64,8 @@ func TestChanceHashNeedsTwo(t *testing.T) {
 		condition string // of every rule that holds 4-byte values, when they are kept
 	}{
 		{"one name", Options{Inputs: inputs("VirtualAlloc"), Pipelines: set, SetCount: len(set)}, false, ""},
-		{"several names", Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: set, SetCount: len(set)}, true, "2 of them"},
-		{"several names by pipeline", Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: set, SetCount: len(set), Grouping: PerPipeline}, true, "2 of them"},
+		{"several names", Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: set, SetCount: len(set)}, true, sameAlg},
+		{"several names by pipeline", Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: set, SetCount: len(set), Grouping: PerPipeline}, true, onePipeline},
 		{"one name twice", Options{Inputs: []Input{{Value: []byte("VirtualAlloc"), Name: "a"}, {Value: []byte("VirtualAlloc"), Name: "b"}}, Pipelines: set, SetCount: len(set)}, false, ""},
 		{"several names, combined", Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: set, SetCount: len(set), Grouping: Combined}, false, ""},
 		{"several names, per input", Options{Inputs: inputs("VirtualAlloc", "LoadLibraryA"), Pipelines: set, SetCount: len(set), Grouping: PerInput}, false, ""},
@@ -74,6 +81,13 @@ func TestChanceHashNeedsTwo(t *testing.T) {
 			t.Errorf("%s: %d 4-byte hash value(s) written, want kept=%v", c.name, n, c.kept)
 		}
 		for _, cond := range conds {
+			if c.condition == sameAlg && strings.Contains(cond, "2 of ($VirtualAlloc_hash_ror13, $LoadLibraryA_hash_ror13)") && strings.Contains(cond, "any of ($VirtualAlloc_hash_fnv64") {
+				continue
+			}
+			// A rule by pipeline is one algorithm, but blockapi(module=common) is one for each library.
+			if c.condition == onePipeline && (cond == "2 of them" || strings.HasPrefix(cond, "(\n      2 of ($VirtualAlloc_hash_blockapi_common_kernel32, $LoadLibraryA_hash_blockapi_common_kernel32) or")) {
+				continue
+			}
 			if cond != c.condition {
 				t.Errorf("%s: a rule with 4-byte hash values has condition %q, want %q", c.name, cond, c.condition)
 			}
@@ -139,15 +153,51 @@ func TestChanceHashConditionNote(t *testing.T) {
 		t.Fatalf("hash/condition notes: %+v", notes)
 	}
 	for _, r := range res.Rules {
-		want := "any of them"
 		if strings.HasSuffix(r.Name, "_hash") {
-			want = "2 of them"
 			if notes[0].Rule != r.Name {
 				t.Errorf("note names %s, not %s", notes[0].Rule, r.Name)
 			}
+			if !strings.Contains(r.Condition, "2 of ($VirtualAlloc_hash_ror13, $LoadLibraryA_hash_ror13)") {
+				t.Errorf("%s: condition %q", r.Name, r.Condition)
+			}
+		} else if r.Condition != "any of them" {
+			t.Errorf("%s: condition %q, want any of them", r.Name, r.Condition)
 		}
-		if r.Condition != want {
-			t.Errorf("%s: condition %q, want %q", r.Name, r.Condition, want)
+	}
+}
+
+// The condition takes two values from one algorithm, a value two pipelines share in both,
+// and a library of blockapi as an algorithm of its own; a 4-byte value that no other
+// name's shares an algorithm with is handed back to be left out.
+func TestSameAlgClause(t *testing.T) {
+	pat := func(id, variant string, chance bool, pipelines ...string) *Pattern {
+		p := &Pattern{ID: id, Variant: variant, chance: chance}
+		for _, pl := range pipelines {
+			p.Sources = append(p.Sources, Source{Pipeline: pl})
 		}
+		return p
+	}
+	a1 := pat("$a_ror13", "", true, "hash(alg=ror13)", "hash(alg=ror13,case=lower)")
+	b1 := pat("$b_ror13", "", true, "hash(alg=ror13)")
+	b2 := pat("$b_ror13_lower", "", true, "hash(alg=ror13,case=lower)")
+	ak := pat("$a_k32", "kernel32", true, "hash(alg=blockapi,module=common)")
+	an := pat("$a_ntdll", "ntdll", true, "hash(alg=blockapi,module=common)")
+	bk := pat("$b_k32", "kernel32", true, "hash(alg=blockapi,module=common)")
+	lone := pat("$a_djb2", "", true, "hash(alg=djb2)")
+	strong := pat("$a_fnv64", "", false, "hash(alg=fnv64)")
+	clause, lonely := sameAlgClause([]*Pattern{a1, b1, b2, ak, an, bk, lone, strong})
+	for _, want := range []string{"any of ($a_fnv64)", "2 of ($a_ror13, $b_ror13)", "2 of ($a_ror13, $b_ror13_lower)", "2 of ($a_k32, $b_k32)"} {
+		if !strings.Contains(clause, want) {
+			t.Errorf("no %q in %q", want, clause)
+		}
+	}
+	if strings.Contains(clause, "$a_ntdll") || strings.Contains(clause, "$a_djb2") {
+		t.Errorf("a lone value is in %q", clause)
+	}
+	if len(lonely) != 2 || lonely[0] != an || lonely[1] != lone {
+		t.Errorf("lonely: %v", lonely)
+	}
+	if c, l := sameAlgClause([]*Pattern{a1, b1}); c != "2 of them" || len(l) != 0 {
+		t.Errorf("one algorithm: %q %v", c, l)
 	}
 }

@@ -75,7 +75,7 @@ func hashTransform() *Transform {
 			"Give a name as the input (LoadLibraryA, kernel32.dll). Algorithms: " + strings.Join(labels, "; ") + "; blockapi (the block_api stub of Metasploit and Cobalt Strike: ROR13 of the library name in upper case as UTF-16LE with its terminator, plus ROR13 of the function name with its terminator). " +
 			"case, wide and nul change what is hashed, seed the value the hash starts from, xor the value at the end. Follow it with imm_x86 for the value inside an instruction.",
 		Limits: "The pattern is the hash value alone, so it matches a table or an instruction that holds it, wherever that is, and anything else that happens to hold the same bytes: a 4-byte value is a weak signal. " +
-			"A 4-byte value is written only in a rule that needs two patterns or more: hash several names, whose rule then needs 2 of them, or give --condition 2 or more. A build that changes the algorithm, the seed or the case gives other values.",
+			"A 4-byte value is written only in a rule that needs two patterns or more: hash several names, whose rule then needs two of them under one algorithm, or give --condition 2 or more. A build that changes the algorithm, the seed or the case gives other values.",
 		Params: []ParamSpec{
 			{Name: "alg", Type: "enum", Desc: "Hash algorithm", Required: true, Values: ids},
 			enum("case", "Case of the name when it is hashed. or20 sets bit 5 of every byte, as loaders do in place of lower-casing: it also changes _ and @", "asis", "asis", "lower", "upper", "or20"),

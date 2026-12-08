@@ -186,7 +186,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 			}
 			d := diag.New(sev, "hash/chance",
 				"%d hash value(s) of 4 bytes, from %s, were left out: one alone turns up by chance about once in every 4 GB scanned, and the rule would fire on one. "+
-					"Give several names, whose hash rule then needs 2 of its patterns, or --condition 2 or more; or follow hash with imm_x86 for the value inside an instruction%s",
+					"Give several names, whose hash rule then needs two of them under one algorithm, or --condition 2 or more; or follow hash with imm_x86 for the value inside an instruction%s",
 				len(list), quoteList(unique(list)), kept)
 			d.Input = o.Inputs[ii].Name
 			if u := unique(list); len(u) == 1 {
@@ -592,6 +592,35 @@ func (s *streamer) place(r *Rule) {
 		s.file = &File{}
 	}
 	f := s.file
+	var clause string
+	if s.twoHash && !s.o.CountOnly && slices.ContainsFunc(r.Patterns, func(p *Pattern) bool { return p.chance }) {
+		var lonely []*Pattern
+		clause, lonely = sameAlgClause(r.Patterns)
+		if len(lonely) > 0 {
+			// A 4-byte value with no other name's value under its algorithm in the rule
+			// would have to fire alone, or not be named in the condition, which YARA-X refuses.
+			r.Patterns = slices.DeleteFunc(r.Patterns, func(p *Pattern) bool { return slices.Contains(lonely, p) })
+			r.IDs = r.IDs[:0]
+			r.Atoms = 0
+			for _, p := range r.Patterns {
+				r.IDs = append(r.IDs, p.ID)
+				r.Atoms += p.Atoms
+			}
+			ids := make([]string, len(lonely))
+			for i, p := range lonely {
+				ids[i] = p.ID
+			}
+			n := diag.New(diag.Info, "hash/chance", "%d hash value(s) of 4 bytes left out, as no other name in the rule has a value under the same algorithm: %s", len(lonely), quoteList(ids))
+			n.Rule = r.Name
+			f.Diagnostics = append(f.Diagnostics, n)
+			if len(r.Patterns) == 0 {
+				return
+			}
+		}
+		n := diag.New(diag.Info, "hash/condition", "the rule's 4-byte hash values count only two at a time, from two names under one algorithm, as each turns up by chance about once in every 4 GB scanned and a program that resolves functions by hash uses one algorithm for all of them; its other patterns count alone. --condition sets another")
+		n.Rule = r.Name
+		f.Diagnostics = append(f.Diagnostics, n)
+	}
 	f.Rules = append(f.Rules, r)
 	f.Atoms += r.Atoms
 	if s.o.CountOnly {
@@ -601,14 +630,10 @@ func (s *streamer) place(r *Rule) {
 	m := meta(s.o, r.Patterns, s.refsOf, s.folded)
 	gate, gd := archGate(s.o, r)
 	f.Diagnostics = append(f.Diagnostics, gd...)
-	o := s.o
-	if s.twoHash && slices.ContainsFunc(r.Patterns, func(p *Pattern) bool { return p.chance }) {
-		o.Condition = "2"
-		n := diag.New(diag.Info, "hash/condition", "the rule needs 2 of its patterns, as it holds hash values of 4 bytes, each of which turns up by chance about once in every 4 GB scanned; --condition sets another")
-		n.Rule = r.Name
-		f.Diagnostics = append(f.Diagnostics, n)
+	if clause == "" {
+		clause = groupClause(r.Patterns)
 	}
-	cond, d := condition(o, len(r.Patterns), gate, groupClause(r.Patterns))
+	cond, d := condition(s.o, len(r.Patterns), gate, clause)
 	if d != nil {
 		d.Rule = r.Name
 		f.Diagnostics = append(f.Diagnostics, *d)
@@ -665,4 +690,64 @@ func distinctInputs(inputs []Input) int {
 		seen[string(in.Value)] = true
 	}
 	return len(seen)
+}
+
+// sameAlgClause gives the condition of a rule that holds 4-byte hash values from several
+// names: any pattern that is not one of them, or two of them from one algorithm (one
+// pipeline), since a program that resolves functions by hash hashes every name the same way
+// and two chance matches under one algorithm are far rarer than two under any of 60. A
+// value two pipelines share (ror13 and ror13 in lower case, for a name in lower case)
+// counts in both. It also returns the 4-byte values that no other value shares an algorithm
+// with, which the rule can't hold.
+func sameAlgClause(patterns []*Pattern) (string, []*Pattern) {
+	var strong []string
+	var order []string
+	byPipeline := map[string][]*Pattern{}
+	for _, p := range patterns {
+		if !p.chance {
+			strong = append(strong, p.ID)
+			continue
+		}
+		for _, src := range p.Sources {
+			// blockapi with module=common gives a value for each library: a variant is
+			// one algorithm, so that two libraries' values for one name don't make two.
+			key := src.Pipeline + "\x00" + p.Variant
+			if !slices.Contains(byPipeline[key], p) {
+				if byPipeline[key] == nil {
+					order = append(order, key)
+				}
+				byPipeline[key] = append(byPipeline[key], p)
+			}
+		}
+	}
+	counted := map[*Pattern]bool{}
+	var terms []string
+	if len(strong) > 0 {
+		terms = append(terms, "any of ("+strings.Join(strong, ", ")+")")
+	}
+	for _, key := range order {
+		group := byPipeline[key]
+		if len(group) < 2 {
+			continue
+		}
+		ids := make([]string, len(group))
+		for i, p := range group {
+			ids[i] = p.ID
+			counted[p] = true
+		}
+		terms = append(terms, "2 of ("+strings.Join(ids, ", ")+")")
+	}
+	var lonely []*Pattern
+	for _, p := range patterns {
+		if p.chance && !counted[p] {
+			lonely = append(lonely, p)
+		}
+	}
+	if len(terms) == 1 && len(strong) == 0 && len(lonely) == 0 && len(counted) == len(patterns) {
+		return "2 of them", nil // one algorithm, as in a rule by pipeline
+	}
+	if len(terms) == 1 {
+		return terms[0], lonely
+	}
+	return "(\n      " + strings.Join(terms, " or\n      ") + "\n    )", lonely
 }

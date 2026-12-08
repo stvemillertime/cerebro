@@ -446,14 +446,19 @@ mutation's limit, and rule comments repeat it per pattern.
   4 GB scanned, for each pattern, so a 4-byte value is written only in a rule that needs
   two patterns or more. Give several names that the code you are after would resolve
   together (`-f names.txt`, or `--list windows_dll_functions`): with `--condition` left at
-  `any` and rules by family or by pipeline, a rule that holds 4-byte values then needs
-  `2 of them` (`hash/condition`), for example
+  `any` and rules by family or by pipeline, a rule that holds 4-byte values then counts
+  them only two at a time, from two names under one algorithm (`hash/condition`), as a
+  program that resolves functions by hash hashes every name the same way:
+  `2 of ($LoadLibraryA_hash_ror13, $VirtualAlloc_hash_ror13) or 2 of (…djb2…) or …`, with
+  `any of (…)` for its 8-byte values. Each library of `blockapi(module=common)` counts as
+  an algorithm of its own, and a 4-byte value that no other name has under its algorithm
+  is left out. For example
   `cerebro gen -s LoadLibraryA -s GetProcAddress -s VirtualAlloc --set hash`. For one name,
   for `--condition 1`, or with `--group combined` or `per-input` and `--condition any`, the
   4-byte values are left out and the run says how many (`hash/chance`: a note when a set
   asked for them, a warning when `-t` did); the 8-byte values (`fnv64`, `fnv64a`) and
   `hash(…) | imm_x86` are kept. `--condition 2` or more, or `all`, keeps them for one name too.
-  `2 of them` can be two algorithms' values for one name, which is as unlikely by chance.
+  `--condition N` is taken as asked: `N of them` across every algorithm and name.
   The patterns are bare values, which also match inside an instruction; no set holds the
   same value twice, so `N of them` means N different hashes. `hash(ror13) | imm_x86` asks
   for the value as the constant of an x86 or x64 `push`, `mov` or `cmp`. A known seed or
