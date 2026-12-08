@@ -318,10 +318,10 @@ func TestDigestCutToEveryKeySize(t *testing.T) {
 			t.Errorf("SHA-256 of password as an AES-%d key is %q, want %s (%s)", n*8, got, want, r.ids())
 		}
 	}
-	if r = genJSON(t, "abcdefgh", "aes(keys=common,kdf=sha256,bits=128,pad=pkcs7)"); len(r.Patterns) != 14 {
-		t.Errorf("bits=128: %d patterns, want 14, one for each password", len(r.Patterns))
+	if r = genJSON(t, "abcdefgh", "aes(keys=common,kdf=sha256,bits=128,pad=pkcs7)"); len(r.Patterns) != 19 {
+		t.Errorf("bits=128: %d patterns, want 19, one for each password", len(r.Patterns))
 	}
-	if r = genJSON(t, "abcdefgh", "aes(keys=common,kdf=sha1,pad=pkcs7)"); len(r.Patterns) != 14 || !strings.Contains(r.ids(), "password_sha1_128") {
-		t.Errorf("kdf=sha1: %d patterns, want 14, each a 128-bit key, the one size SHA-1 fills: %s", len(r.Patterns), r.ids())
+	if r = genJSON(t, "abcdefgh", "aes(keys=common,kdf=sha1,pad=pkcs7)"); len(r.Patterns) != 19 || !strings.Contains(r.ids(), "password_sha1_128") {
+		t.Errorf("kdf=sha1: %d patterns, want 19, each a 128-bit key, the one size SHA-1 fills: %s", len(r.Patterns), r.ids())
 	}
 }

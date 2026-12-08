@@ -14,7 +14,7 @@ import (
 
 func TestCryptoListDescribe(t *testing.T) {
 	t.Parallel()
-	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY SETS") || !strings.Contains(out, "yellowsub   YELLOW SUBMARINE") || !strings.Contains(out, "seq0: 00 01 02") || !strings.Contains(out, "crypto") {
+	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY SETS") || !strings.Contains(out, "yellowsub   YELLOW SUBMARINE") || !strings.Contains(out, `pycrypto    This is a key123                   https://github.com/pycrypto/pycrypto/blob/master/README (IV "This is an IV456", with iv=all)`) || !strings.Contains(out, "seq0: 00 01 02") || !strings.Contains(out, "crypto") {
 		t.Errorf("list does not show the key sets, the common keys and the crypto set")
 	}
 	if _, out, _ := run("", "list"); !strings.Contains(out, "KEY DERIVATIONS") || !strings.Contains(out, "  capi       Windows CryptDeriveKey") || !strings.Contains(out, "(password, p123456, ") || !strings.Contains(out, "\n  kdf ") {

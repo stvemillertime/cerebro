@@ -355,14 +355,14 @@ func TestCipherKeySets(t *testing.T) {
 		}
 		return n
 	}
-	// Of the keys for AES, five have an AES key size and are tried at it; the rest are text, tried at all three.
-	if len(m) != 3*keysFor("aes")-2*5 || m["sp800a256"] == nil || m["deadbeef"] != nil {
+	// Of the keys for AES, nine have an AES key size and are tried at it; the rest are text, tried at all three.
+	if len(m) != 3*keysFor("aes")-2*9 || m["sp800a256"] == nil || m["deadbeef"] != nil {
 		t.Errorf("aes common: %d patterns for %d keys", len(m), keysFor("aes"))
 	}
-	if m := byVariant(t, "aes(keys=common,pad=none,bits=192)", in); len(m) != keysFor("aes")-4 || m["sp800a192"] == nil || m["yellowsub"] != nil || m["password"] == nil {
+	if m := byVariant(t, "aes(keys=common,pad=none,bits=192)", in); len(m) != keysFor("aes")-8 || m["sp800a192"] == nil || m["yellowsub"] != nil || m["password"] == nil {
 		t.Errorf("aes common at 192 bits: %d patterns, want the text keys and the one published 192-bit key: %v", len(m), m)
 	}
-	if m := byVariant(t, "tea(keys=common,pad=none)", in); len(m) != keysFor("tea") || keysFor("tea") != keysFor("aes")-3 {
+	if m := byVariant(t, "tea(keys=common,pad=none)", in); len(m) != keysFor("tea") || keysFor("tea") != keysFor("aes")-7 {
 		t.Errorf("tea common: %d patterns, want %d", len(m), keysFor("tea"))
 	}
 	if m := byVariant(t, "rc4(keys=common)", in); len(m) != keysFor("rc4") || keysFor("rc4") != keysFor("tea")+3 {

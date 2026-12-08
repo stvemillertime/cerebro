@@ -971,7 +971,11 @@ func (e env) list(args []string) int {
 	fmt.Fprintln(e.stdout, "  In a pattern identifier a key is named by its tag (null, seq0, hexlc, …), then the key size in bits if the cipher has several.")
 	fmt.Fprintln(e.stdout, "  The common set, by tag:")
 	for _, k := range transform.CommonKeys {
-		fmt.Fprintf(e.stdout, "    %-11s %-34s %s\n", k.Tag, k.Key, k.Source)
+		src := k.Source
+		if k.IV != "" {
+			src += fmt.Sprintf(" (IV %q, with iv=all)", k.IV)
+		}
+		fmt.Fprintf(e.stdout, "    %-11s %-34s %s\n", k.Tag, k.Key, src)
 	}
 	fmt.Fprintf(e.stdout, "  xorkey takes the sets with keys of more than one byte value (%s): seq and ascii at 4, 8 and 16 bytes, the common keys at their own length.\n", strings.Join(transform.XorKeySets, ", "))
 	var passwords []string

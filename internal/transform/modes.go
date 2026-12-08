@@ -24,7 +24,7 @@ var IVChoices = []IVChoice{
 	{"key", "The key over again: its first block, as code that passes one buffer for both does (tag ivkey)."},
 	{"seq", "The counting sequences of the key set seq, one pattern for each (tags ivseq0, ivseq1, ivnib, ivrep)."},
 	{"ascii", "The typed-in text of the key set ascii, one pattern for each (tags ivhexlc, ivhexuc, ivdig1, ivdig0, ivalpha)."},
-	{"all", "zero, key, seq and ascii together: eleven IVs for every key."},
+	{"all", "zero, key, seq and ascii together: eleven IVs for every key, and for an example key of the common set the IV published with it."},
 	{"TEXT, hex:…", "One IV of exactly one block: text, or hex digits after hex: (iv=hex:000102030405060708090a0b0c0d0e0f)."},
 }
 
@@ -94,7 +94,11 @@ func ivsFor(choice string, k Key, bs int) ([]iv, error) {
 	case "seq", "ascii":
 		return set(choice), nil
 	case "all":
-		return append(append([]iv{zero, own}, set("seq")...), set("ascii")...), nil
+		out := append(append([]iv{zero, own}, set("seq")...), set("ascii")...)
+		if len(k.Published) == bs {
+			out = append(out, iv{"ivpub", k.Published, fmt.Sprintf("with the IV %q published with the key", k.Published)})
+		}
+		return out, nil
 	}
 	b, err := literalIV(choice, bs)
 	if err != nil {

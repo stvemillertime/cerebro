@@ -18,6 +18,8 @@ type Key struct {
 	Tag   string
 	Bytes []byte
 	IV    []byte // the IV a derivation gives with the key, for CBC; nil for the all-zero one
+	// Published is the IV published with an example key: iv=all tries it with that key.
+	Published []byte
 }
 
 // KeySet describes one named set of keys.
@@ -32,7 +34,7 @@ var KeySets = []KeySet{
 	{"ff", "Every key byte 0xff."},
 	{"seq", "Counting sequences. seq0: 00 01 02 …; seq1: 01 02 03 …; nib: 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10; rep: 00 11 22 … ff."},
 	{"ascii", "Typed-in text keys, each repeated or cut to the key size. hexlc: 0123456789abcdef; hexuc: 0123456789ABCDEF; dig1: 1234567890…; dig0: 0123456789…; alpha: abcdefgh…"},
-	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation (see `cerebro list`). Text keys are padded with zero bytes to the key size, and to each key size where a cipher has several; a published key is tried at the size it has. With kdf= the passwords and placeholder words of this set are the ones a key is derived from."},
+	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF, for rc4 and xorkey), and example keys from widely copied documentation and code, some with the IV published with them, which iv=all tries (see `cerebro list`). Text keys are padded with zero bytes to the key size, and to each key size where a cipher has several; a published key is tried at the size it has. With kdf= the passwords and placeholder words of this set are the ones a key is derived from."},
 	{"rand", "Keys filled from the C library's rand() with no srand() before it, one byte from the low 8 bits of each call (key[i] = rand() % 256): the same bytes on every run. msvc: the Microsoft C runtime, 29 23 be 84 e1 6c d6 ae …; glibc: the GNU C library, 67 c6 69 73 51 ff 4a ec …. In neither default nor all: ask for it by name."},
 	{"default", "null, ff, seq and ascii together."},
 	{"all", "default and common together."},
@@ -103,6 +105,9 @@ type CommonKey struct {
 	// Password marks a word somebody types as a password: with kdf= a key is derived from
 	// it. An example key or a filler constant is key bytes, and nobody hashes those.
 	Password bool `json:"password,omitempty"`
+	// IV is the IV published with an example key, text or hex digits after hex:; iv=all
+	// tries it with that key, next to the IVs it tries with every key.
+	IV string `json:"iv,omitempty"`
 }
 
 // For reports whether the key is tried by the step with this identifier.
@@ -129,6 +134,10 @@ const (
 	refCryptopals      = "https://cryptopals.com/sets/1/challenges/7"
 	refPyCryptodome    = "https://pycryptodome-master.readthedocs.io/en/latest/src/cipher/aes.html"
 	refHexspeak        = "https://en.wikipedia.org/wiki/Hexspeak"
+	refSecLists2025    = "https://github.com/danielmiessler/SecLists/blob/master/Passwords/Common-Credentials/2025-199_most_used_passwords.txt"
+	refPyCrypto        = "https://github.com/pycrypto/pycrypto/blob/master/README"
+	refGoCipher        = "https://go.dev/src/crypto/cipher/example_test.go"
+	refJavaAESAnswer   = "https://stackoverflow.com/a/22445878"
 	ownChoice          = "placeholder word, our own choice"
 	ownFiller          = "filler constant, our own choice"
 )
@@ -138,27 +147,41 @@ const (
 // A key belongs here when anybody might have typed it: a password, a placeholder, a
 // constant that programmers fill memory with.
 var CommonKeys = []CommonKey{
-	{"password", "password", refCommonPasswords, "", true},
-	{"p123456", "123456", refCommonPasswords, "", true},
-	{"p12345678", "12345678", refCommonPasswords, "", true},
-	{"p123456789", "123456789", refCommonPasswords, "", true},
-	{"qwerty", "qwerty", refCommonPasswords, "", true},
-	{"abc123", "abc123", refCommonPasswords, "", true},
-	{"p111111", "111111", refCommonPasswords, "", true},
-	{"admin", "admin", refCommonPasswords, "", true},
-	{"letmein", "letmein", refCommonPasswords, "", true},
-	{"secret", "secret", ownChoice, "", true},
-	{"key", "key", ownChoice, "", true},
-	{"test", "test", ownChoice, "", true},
-	{"changeme", "changeme", ownChoice, "", true},
-	{"deadbeef", "hex:deadbeef", refHexspeak, streamOnly, false},
-	{"cafebabe", "hex:cafebabe", refHexspeak, streamOnly, false},
-	{"abcd", "hex:abcd", ownFiller, streamOnly, false},
-	{"yellowsub", "YELLOW SUBMARINE", refCryptopals, "", false},
-	{"sixteen", "Sixteen byte key", refPyCryptodome, "", false},
-	{"sp800a128", "hex:2b7e151628aed2a6abf7158809cf4f3c", refSP80038A, "aes", false},
-	{"sp800a192", "hex:8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", refSP80038A, "aes", false},
-	{"sp800a256", "hex:603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", refSP80038A, "aes", false},
+	{"password", "password", refCommonPasswords, "", true, ""},
+	{"p123456", "123456", refCommonPasswords, "", true, ""},
+	{"p12345678", "12345678", refCommonPasswords, "", true, ""},
+	{"p123456789", "123456789", refCommonPasswords, "", true, ""},
+	{"qwerty", "qwerty", refCommonPasswords, "", true, ""},
+	{"abc123", "abc123", refCommonPasswords, "", true, ""},
+	{"p111111", "111111", refCommonPasswords, "", true, ""},
+	{"admin", "admin", refCommonPasswords, "", true, ""},
+	{"letmein", "letmein", refCommonPasswords, "", true, ""},
+	// The rest of the top ten of the most used passwords of 2025.
+	{"p12345", "12345", refSecLists2025, "", true, ""},
+	{"aa123456", "Aa123456", refSecLists2025, "", true, ""},
+	{"p1234567890", "1234567890", refSecLists2025, "", true, ""},
+	{"pass123", "Pass@123", refSecLists2025, "", true, ""},
+	{"admin123", "admin123", refSecLists2025, "", true, ""},
+	{"secret", "secret", ownChoice, "", true, ""},
+	{"key", "key", ownChoice, "", true, ""},
+	{"test", "test", ownChoice, "", true, ""},
+	{"changeme", "changeme", ownChoice, "", true, ""},
+	{"deadbeef", "hex:deadbeef", refHexspeak, streamOnly, false, ""},
+	{"cafebabe", "hex:cafebabe", refHexspeak, streamOnly, false, ""},
+	{"abcd", "hex:abcd", ownFiller, streamOnly, false, ""},
+	{"yellowsub", "YELLOW SUBMARINE", refCryptopals, "", false, ""},
+	{"sixteen", "Sixteen byte key", refPyCryptodome, "", false, ""},
+	// Example AES keys that code copies from where they are published, with the IV published
+	// with them. 1234567890123456 with the IV abcdefghijklmnop (seen in the Tycoon 2FA kit and
+	// a Nimbus Manticore stager) and the OpenSSL wiki's key and IV are typed-in text keys and
+	// IVs already (dig1, dig0 in the set ascii).
+	{"pycrypto", "This is a key123", refPyCrypto, "aes", false, "This is an IV456"},
+	{"gochange", "change this pass", refGoCipher, "aes", false, ""},
+	{"gochange256", "change this password to a secret", refGoCipher, "aes", false, ""},
+	{"bar12345", "Bar12345Bar12345", refJavaAESAnswer, "aes", false, ""},
+	{"sp800a128", "hex:2b7e151628aed2a6abf7158809cf4f3c", refSP80038A, "aes", false, ""},
+	{"sp800a192", "hex:8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", refSP80038A, "aes", false, ""},
+	{"sp800a256", "hex:603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", refSP80038A, "aes", false, ""},
 }
 
 // fileKeysParam is where a step's parameters carry the keys read from --keys-file. No
@@ -504,8 +527,15 @@ func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 					continue
 				}
 				b, _ := ParseKey(c.Key)
+				var pub []byte
+				if c.IV != "" {
+					pub, _ = ParseKey(c.IV)
+				}
 				for _, k := range sized(c.Tag, ks.fits(b)) {
 					add(k.Tag, k.Bytes)
+					if pub != nil && len(out) > 0 && out[len(out)-1].Tag == k.Tag {
+						out[len(out)-1].Published = pub
+					}
 				}
 			}
 			continue

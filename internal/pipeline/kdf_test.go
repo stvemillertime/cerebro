@@ -141,12 +141,12 @@ func TestKDFKeySets(t *testing.T) {
 		if c.Password {
 			passwords++
 		}
-		if want := strings.Contains(" password p123456 p12345678 p123456789 qwerty abc123 p111111 admin letmein secret key test changeme ", " "+c.Tag+" "); c.Password != want {
+		if want := strings.Contains(" password p123456 p12345678 p123456789 qwerty abc123 p111111 admin letmein p12345 aa123456 p1234567890 pass123 admin123 secret key test changeme ", " "+c.Tag+" "); c.Password != want {
 			t.Errorf("common key %s: Password is %v; the passwords are the typed-in words, not the example keys and filler constants", c.Tag, c.Password)
 		}
 	}
-	if passwords != 14 {
-		t.Errorf("%d passwords, want 14", passwords)
+	if passwords != 19 {
+		t.Errorf("%d passwords, want 19", passwords)
 	}
 	for step, want := range map[string]int{
 		"aes(kdf=md5,pad=none)":               1,
@@ -258,7 +258,8 @@ func TestKdfSet(t *testing.T) {
 		}
 	}
 	t.Logf("set kdf: %d pipelines, %d patterns for one 12-byte input before dedupe", len(ps), total)
-	if total > 1500 {
+	// About 1,750 before dedupe and 1,200 after: one input fits the default --max-patterns.
+	if total > 2000 {
 		t.Errorf("set kdf gives %d patterns for one input: over the default budget once the string is long", total)
 	}
 	// None of it is in the set crypto, which keeps its size.
