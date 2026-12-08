@@ -103,8 +103,16 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	var pls []*pipeline.Pipeline
 	seenPl := map[string]bool{}
 	identOf := map[string]string{} // a pipeline identifier and the pipeline that has it
-	for _, text := range o.Pipelines {
+	// A stack-string variant that holds only part of its string warns when it was asked for
+	// by name. One that only a set asked for is said once for the run, as a note: a set
+	// holds such variants on purpose (clang -O2 writes a string of 9 to 15 bytes on x64 as two
+	// overlapping 8-byte stores, which only the first 8-byte chunk finds).
+	setOnly := map[string]bool{}
+	for i, text := range o.Pipelines {
 		pl, err := pipeline.ResolveWithKeys(text, o.FileKeys)
+		if err == nil {
+			setOnly[pl.Text] = i < o.SetCount && (setOnly[pl.Text] || !seenPl[pl.Text])
+		}
 		if err != nil {
 			d := diag.New(diag.Error, "pipeline/invalid", "%v", err)
 			d.Pipeline = text
@@ -160,6 +168,19 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	kept := 0
 	lean := map[leanKey]*Pattern{}
 	told := make([]bool, len(o.Inputs))
+	partial := make([][]string, len(o.Inputs)) // for each input, the set's pipelines whose variants hold part of it
+	tellPartial := func() {
+		for ii, list := range partial {
+			if len(list) == 0 {
+				continue
+			}
+			d := diag.New(diag.Info, "stack/partial-set",
+				"%d stack-string pattern(s) of the set, from %s, hold only part of the string: their chunks don't divide its %d bytes (or leave out its terminator), so each also matches code that builds another string starting the same way. They are kept, as code that writes the rest with an overlapping store is found only by them; each rule comment says which bytes are matched",
+				len(list), quoteList(unique(list)), len(o.Inputs[ii].Value))
+			d.Input = o.Inputs[ii].Name
+			say(d)
+		}
+	}
 	for _, u := range units(o, pls, prefix) {
 		var main *ruleBuild // made when the unit's first pattern is: a unit that gives none makes no rule
 		for _, ii := range u.ins {
@@ -275,6 +296,9 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 				groups := map[string]*ruleBuild{} // the rules of the groups this input and pipeline give, finished with them
 				var made []*ruleBuild
 				ds := pl.Each(in.Value, in.Hex, func(outs []pipeline.Output) bool {
+					if setOnly[pl.Text] && quietPartial(outs) {
+						partial[ii] = append(partial[ii], pl.Text)
+					}
 					out := outs[0]
 					id := "$" + Sanitize(in.Name) + "_" + pl.Ident
 					if out.Variant != "" {
@@ -340,10 +364,41 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 			return false
 		}
 	}
+	tellPartial()
 	if s.file != nil {
 		s.flush()
 	}
 	return false
+}
+
+// quietPartial takes the stack/partial warning off a stack-string output, or off the parts
+// of a group, and says whether there was one.
+func quietPartial(outs []pipeline.Output) bool {
+	found := false
+	for i := range outs {
+		var keep []diag.Diagnostic
+		for _, d := range outs[i].Diagnostics {
+			if d.Code == "stack/partial" {
+				found = true
+				continue
+			}
+			keep = append(keep, d)
+		}
+		outs[i].Diagnostics = keep
+	}
+	return found
+}
+
+func unique(list []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, s := range list {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // ruleBase is the name a rule is given, before it is made unique, for a pattern of in and pl.

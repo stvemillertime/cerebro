@@ -438,7 +438,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 			g.noBudget, g.o.MaxPatterns = true, 0
 		}
 	}
-	g.o.Pipelines = ps
+	g.o.Pipelines, g.o.SetCount = ps, len(ps)
 	for _, t := range g.pipes {
 		list, err := splitPipelines(t)
 		if err != nil {

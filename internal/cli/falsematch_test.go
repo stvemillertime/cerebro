@@ -195,6 +195,48 @@ func TestFixedChunksThatDropTheTailWarn(t *testing.T) {
 	}
 }
 
+// A set's partial variants are kept and said in one note, not a warning each: they find
+// overlapping stores (x64/init.O2.o). The same pipeline asked for with -t warns.
+func TestSetPartialChunksOneNote(t *testing.T) {
+	code, out, e := run("", "gen", "-s", "VirtualAlloc", "--set", "stack", "--arch", "x64", "--validate", "none", "--format", "json", "--strict")
+	if code != ExitOK {
+		t.Fatalf("exit %d\n%s", code, e)
+	}
+	rep := parse(t, out)
+	notes := 0
+	for _, d := range rep.Diagnostics {
+		switch d.Code {
+		case "stack/partial":
+			t.Errorf("a set warned of a partial variant: %s", d.Message)
+		case "stack/partial-set":
+			notes++
+			if d.Severity != "info" || !strings.Contains(d.Message, "12 bytes") || !strings.Contains(d.Message, "4 stack-string pattern(s)") {
+				t.Errorf("unexpected note: %+v", d)
+			}
+		}
+	}
+	if notes != 1 {
+		t.Errorf("%d stack/partial-set notes, want 1", notes)
+	}
+	kept := false
+	for _, p := range rep.Patterns {
+		kept = kept || p.Pipeline == "stack_x64(form=load,size=8)"
+	}
+	if !kept {
+		t.Error("the set's partial variant stack_x64(load,size=8) was left out")
+	}
+	_, out, _ = run("", "gen", "-s", "VirtualAlloc", "--set", "stack", "--arch", "x64", "-t", "stack_x64(load,size=8)", "--validate", "none", "--format", "json")
+	warned := 0
+	for _, d := range parse(t, out).Diagnostics {
+		if d.Code == "stack/partial" {
+			warned++
+		}
+	}
+	if warned != 1 {
+		t.Errorf("%d stack/partial warnings for the one pipeline asked for with -t, want 1", warned)
+	}
+}
+
 // S5: clang -O2 for i386 building "advapi32.dll" (the layout of obj/x86/chars.O2.o with
 // the other name): three dword stores and the terminator.
 var advapiX86 = []byte("\x83\xec\x1c" +

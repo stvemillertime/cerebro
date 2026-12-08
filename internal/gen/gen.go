@@ -39,6 +39,7 @@ var Groupings = []string{PerFamily, PerPipeline, PerInput, Combined}
 type Options struct {
 	Inputs      []Input
 	Pipelines   []string
+	SetCount    int    // the first SetCount of Pipelines came from a set (--set), the rest were asked for one by one (-t)
 	Grouping    string // default per-family
 	Prefix      string // default "cerebro"
 	Name        string // rule name for combined grouping

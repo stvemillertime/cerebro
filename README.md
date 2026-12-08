@@ -285,7 +285,7 @@ Cerebro is meant to be driven by programs.
   and `pipeline` (`line` and `column` for YARA-X compile errors). Codes include
   `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
   `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
-  `pipeline/xor-case`, `stack/partial`, `stack/parts-condition`, `rule/split`, `rule/split-count`, `output/split`,
+  `pipeline/xor-case`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`, `rule/split`, `rule/split-count`, `output/split`,
   `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed`, `selftest/miss` and
   `selftest/untested`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
@@ -468,7 +468,10 @@ mutation's limit, and rule comments repeat it per pattern.
 - **Fixed-size stack forms match whole chunks only.** `stack_x64(load,size=8)` on a 12-byte
   string holds its first 8 bytes and so matches code that builds any string starting with
   them. The rule comment says which bytes are matched and the run warns (`stack/partial`,
-  so `--strict` fails); `form=mixed` covers the whole string.
+  so `--strict` fails); `form=mixed` covers the whole string. A set keeps such variants,
+  since clang -O2 writes a string of 9 to 15 bytes on x64 as two overlapping 8-byte stores
+  that only the first chunk finds, and says so in one note for the run
+  (`stack/partial-set`); the same pipeline asked for with `-t` warns.
 - **Optimised code needs the `parts` form on load-then-store processors.** On arm64, ARM,
   MIPS, PowerPC, RISC-V and SPARC a compiler at `-O1` and above schedules the loads of a
   stack string as it likes: the next character is loaded before the last is stored, a
