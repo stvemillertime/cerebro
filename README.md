@@ -495,6 +495,19 @@ mutation's limit, and rule comments repeat it per pattern.
   YARA-X expand the pattern into 16,384 atoms. Such a pattern is written with that nibble
   as a wildcard (`2?`), which also matches a store through another register and costs
   about 100 atoms.
+- **Long stack strings are skipped.** YARA-X finds no match of a pattern with jumps past
+  about 4,000 bytes. A stack string whose longest code (the 4-byte displacements of a big
+  frame, the widest gaps) can pass that gets no pattern, and the run says so: for
+  `stack_x64(store)` that is from about 450 characters.
+- **Not checked against an outside source.** `fallchill` and the base64 alphabets taken
+  from malware reports have not been checked against an encoded sample from the wild. No
+  MSVC object is among the compiler fixtures. `utf7` is checked against iconv, Python and
+  Perl, not .NET's `UTF7Encoding`. Blowfish reads its blocks big-endian only.
+- **Known rough edges.** Patterns of one to three bytes are rated weak but still written,
+  and the same pattern can sit in two rules, since duplicates are dropped within a rule.
+  The atom estimate runs two to three times high for x86 and ARM, so those rules are
+  divided into files sooner than they must be. Release archives are not byte-for-byte
+  reproducible.
 - **Scan cost.** Thousands of patterns scan slowly. Prefer narrow sets, `--arch`, and file
   format gates (`--pe`, `--elf`, `--macho`, `--max-filesize`).
 
