@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"io/fs"
 	"math"
@@ -334,7 +335,22 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		if !ok || gen.RuleName(k) != k {
 			return g, fmt.Errorf("--meta wants KEY=VALUE with an identifier as key, got %q", m)
 		}
+		if k == "author" || k == "description" || k == "date" {
+			return g, fmt.Errorf("--meta %s=…: every rule has that key already; give it with --%s", k, k)
+		}
+		if strings.HasPrefix(k, "cerebro_") {
+			return g, fmt.Errorf("--meta %s=…: keys starting cerebro_ are written by Cerebro", k)
+		}
 		g.o.Meta = append(g.o.Meta, [2]string{k, v})
+	}
+	if g.o.MaxPatterns < 0 {
+		return g, fmt.Errorf("--max-patterns must be 0 (no limit) or more, got %d", g.o.MaxPatterns)
+	}
+	if g.o.MaxAtoms < 0 {
+		return g, fmt.Errorf("--max-atoms must be 0 (one file) or more, got %d", g.o.MaxAtoms)
+	}
+	if g.o.Name != "" && g.o.Grouping != gen.Combined {
+		return g, fmt.Errorf("--name names the one rule of --group combined; with --group %s the rules are named from --prefix", g.o.Grouping)
 	}
 
 	// Inputs.
@@ -403,6 +419,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	if len(g.o.Inputs) == 0 {
 		return g, fmt.Errorf("no input: give strings with -s, -f, --list or --hex, or pipe one per line on standard input")
 	}
+	g.o.Inputs = uniqueInputs(g.o.Inputs)
 
 	// Pipelines.
 	if g.set == "" && len(g.pipes) == 0 {
@@ -430,6 +447,34 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		g.o.Pipelines = append(g.o.Pipelines, list...)
 	}
 	return g, nil
+}
+
+// uniqueInputs drops an input given twice (the same bytes, the same way), and gives a hex
+// input whose name, its first 8 bytes, another hex input already has, a hash of its bytes
+// in the name, so that two inputs never share rule names or pattern identifiers.
+func uniqueInputs(ins []gen.Input) []gen.Input {
+	type key struct {
+		v   string
+		hex bool
+	}
+	seen := map[key]bool{}
+	names := map[string]bool{}
+	out := ins[:0:0]
+	for _, in := range ins {
+		k := key{string(in.Value), in.Hex}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		if in.Hex && names[in.Name] {
+			h := fnv.New32a()
+			h.Write(in.Value)
+			in.Name = fmt.Sprintf("%s_%08x", in.Name, h.Sum32())
+		}
+		names[in.Name] = true
+		out = append(out, in)
+	}
+	return out
 }
 
 // sizeOK reports whether s is a size as YARA-X reads one: digits with an optional KB or
@@ -638,6 +683,25 @@ func (e env) estimate(g *genFlags) int {
 	budget := g.o.MaxPatterns
 	g.o.MaxPatterns, g.o.CountOnly = 0, true // every pattern is counted, and none is kept
 	res := gen.Generate(g.o)
+	// An error (a pipeline that does not resolve, a step that fails) is what gen would stop
+	// on: the count would be of a run that cannot happen.
+	errs := []diag.Diagnostic{}
+	for _, d := range res.Diagnostics {
+		if d.Severity == diag.Error {
+			errs = append(errs, d)
+		}
+	}
+	code := ExitOK
+	if len(errs) > 0 {
+		code = ExitInvalid
+		if g.format == "yar" {
+			for _, d := range errs {
+				fmt.Fprintln(e.stderr, d)
+			}
+			fmt.Fprintf(e.stderr, "cerebro: %d error(s): gen would exit 2, so nothing is counted\n", len(errs))
+			return code
+		}
+	}
 	tally := func(key func(*gen.Pattern) string) []count {
 		m := map[string]int{}
 		var order []string
@@ -663,7 +727,8 @@ func (e env) estimate(g *genFlags) int {
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
 		return e.report(enc, map[string]any{"version": gen.Version, "inputs": len(g.o.Inputs), "patterns": len(res.Patterns), "rules": len(res.Rules),
-			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline}, ExitOK)
+			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline,
+			"exitCode": code, "diagnostics": errs}, code)
 	}
 	verdict := fmt.Sprintf("budget %d: within", budget)
 	if !within {
@@ -702,7 +767,19 @@ func (e env) check(args []string) int {
 	fl.SetOutput(io.Discard)
 	yaraX := fl.String("yara-x", "", "")
 	asJSON := fl.Bool("json", false, "")
-	if err := fl.Parse(args); err != nil || fl.NArg() == 0 {
+	// Flags may come before, between or after the files.
+	var paths []string
+	for rest := args; ; {
+		if err := fl.Parse(rest); err != nil {
+			fmt.Fprintln(e.stderr, "usage: cerebro check [--yara-x PATH] [--json] FILE...")
+			return ExitInvalid
+		}
+		if fl.NArg() == 0 {
+			break
+		}
+		paths, rest = append(paths, fl.Arg(0)), fl.Args()[1:]
+	}
+	if len(paths) == 0 {
 		fmt.Fprintln(e.stderr, "usage: cerebro check [--yara-x PATH] [--json] FILE...")
 		return ExitInvalid
 	}
@@ -721,8 +798,16 @@ func (e env) check(args []string) int {
 	}
 	code := ExitOK
 	files := []checkedFile{}
-	for _, f := range fl.Args() {
-		ds, err := eng.Check(f)
+	for _, f := range paths {
+		var ds []diag.Diagnostic
+		var err error
+		if st, serr := os.Stat(f); serr != nil {
+			err = serr
+		} else if st.IsDir() {
+			err = fmt.Errorf("%s is a directory: give the rule files in it", f)
+		} else {
+			ds, err = eng.Check(f)
+		}
 		if err != nil {
 			ds = append(ds, diag.New(diag.Error, "validate/failed", "%v", err))
 		}

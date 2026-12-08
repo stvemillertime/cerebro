@@ -461,12 +461,28 @@ func quoteList(items []string) string {
 func foldTwins(o Options, pls []*pipeline.Pipeline, res *Result) ([]*pipeline.Pipeline, map[string][]string) {
 	var kept []*pipeline.Pipeline
 	texts := map[string]bool{}
+	var dropped []string
 	for _, pl := range pls {
 		if pl.Arch != "" && len(o.Archs) > 0 && !contains(o.Archs, pl.Arch) {
+			dropped = append(dropped, pl.Text)
 			continue
 		}
 		kept = append(kept, pl)
 		texts[pl.Text] = true
+	}
+	if len(dropped) > 0 {
+		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Info, "arch/filtered",
+			"--arch %s left out %d stack-string pipeline(s) for other architectures: %s", strings.Join(o.Archs, ","), len(dropped), quoteList(dropped)))
+	}
+	if o.ArchGate {
+		stack := false
+		for _, pl := range kept {
+			stack = stack || pl.Arch != ""
+		}
+		if !stack {
+			res.Diagnostics = append(res.Diagnostics, diag.New(diag.Warning, "gate/unused",
+				"--arch-gate applies only to stack-string rules, and this run has no stack-string pipelines"))
+		}
 	}
 	if o.ArchGate {
 		return kept, nil

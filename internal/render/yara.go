@@ -57,13 +57,8 @@ func Yara(rules []*gen.Rule, o Options) string {
 			sb.WriteString(" : " + strings.Join(r.Tags, " "))
 		}
 		sb.WriteString(" {\n  meta:\n")
-		for _, kv := range r.Meta {
-			switch kv[1] {
-			case "true", "false":
-				fmt.Fprintf(&sb, "    %s = %s\n", kv[0], kv[1])
-			default:
-				fmt.Fprintf(&sb, "    %s = \"%s\"\n", kv[0], ir.EscapeText([]byte(kv[1])))
-			}
+		for _, kv := range r.Meta { // every value is text, as the JSON report has it: --description true is the word
+			fmt.Fprintf(&sb, "    %s = \"%s\"\n", kv[0], ir.EscapeText([]byte(kv[1])))
 		}
 		sb.WriteString("  strings:\n")
 		for _, p := range r.Patterns {
