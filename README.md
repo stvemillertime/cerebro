@@ -532,8 +532,9 @@ golangci-lint run ./...                         # .golangci.yml; CI runs v2.15.0
 Tests that need YARA-X or `openssl` are skipped when those are missing; set
 `CEREBRO_REQUIRE_YARA_X=1` to make a missing YARA-X a failure and `CEREBRO_REQUIRE_TOOLS=1` a
 missing `openssl` (3 or later, with its legacy provider) or `iconv`, as CI does. The stack-string
-fixtures in `testdata/stackstrings/` are compiler output, rebuilt with `build.sh` only when
-the fixtures change.
+fixtures in `testdata/stackstrings/` are compiler output, and those in
+`testdata/stackstrings/asm/` hand-written push and callover shellcode; each directory's
+`build.sh --docker` rebuilds them, only when the fixtures change.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to add a mutation or an architecture and which
 tests it needs; [SECURITY.md](SECURITY.md) says how to report a vulnerability.

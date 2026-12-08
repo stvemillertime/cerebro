@@ -1,0 +1,13 @@
+
+obj/riscv32/callover.o:	file format elf32-littleriscv
+
+Disassembly of section .text:
+
+00000000 <.text>:
+       0: ef 00 00 01  	jal	0x10 <.text+0x10>
+       4: 6b 65 72 6e  	<unknown>
+       8: 65 6c        	lui	s8, 25
+       a: 33 32 2e 64  	<unknown>
+       e: 6c 6c        	<unknown>
+      10: 13 85 00 00  	mv	a0, ra
+      14: 67 80 00 00  	ret

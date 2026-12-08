@@ -5,9 +5,9 @@ Disassembly of section .text:
 
 00000000 <.text>:
        0: e8 0d 00 00 00               	calll	0x12 <.text+0x12>
-       5: 6b 65 72 6e                  	imull	$0x6e, 0x72(%ebp), %esp
+       5: 6b 65 72 6e                  	imull	$110, 114(%ebp), %esp
        9: 65 6c                        	insb	%dx, %es:(%edi)
        b: 33 32                        	xorl	(%edx), %esi
        d: 2e 64 6c                     	insb	%dx, %es:(%edi)
       10: 6c                           	insb	%dx, %es:(%edi)
-      11: 00 5e c3                     	addb	%bl, -0x3d(%esi)
+      11: 00 5e c3                     	addb	%bl, -61(%esi)

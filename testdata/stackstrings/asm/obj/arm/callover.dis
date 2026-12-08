@@ -3,10 +3,15 @@ obj/arm/callover.o:	file format elf32-littlearm
 
 Disassembly of section .text:
 
-00000000 <.L0 >:
-       0: eb000002     	bl	0x10 <.L0 +0x10>        @ imm = #0x8
-       4: 6b 65 72 6e  	.word	0x6e72656b
-       8: 65 6c 33 32  	.word	0x32336c65
-       c: 2e 64 6c 6c  	.word	0x6c6c642e
-      10: e1a0000e     	mov	r0, lr
-      14: e12fff1e     	bx	lr
+00000000 <$a.0>:
+       0: 02 00 00 eb  	bl	0x10 <$a.2>             @ imm = #8
+			00000000:  R_ARM_CALL	
+
+00000004 <$d.1>:
+       4:	6b 65 72 6e	.word	0x6e72656b
+       8:	65 6c 33 32	.word	0x32336c65
+       c:	2e 64 6c 6c	.word	0x6c6c642e
+
+00000010 <$a.2>:
+      10: 0e 00 a0 e1  	mov	r0, lr
+      14: 1e ff 2f e1  	bx	lr

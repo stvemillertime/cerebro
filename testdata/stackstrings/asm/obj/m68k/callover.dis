@@ -1,0 +1,15 @@
+
+obj/m68k/callover.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <.text>:
+   0:	6100 000e      	bsrw 0x10
+   4:	6b65           	bmis 0x6b
+   6:	726e           	moveq #110,%d1
+   8:	656c           	bcss 0x76
+   a:	3332 2e64      	movew %a2@(64,%d2:l:8),%a1@-
+   e:	6c6c           	bges 0x7c
+  10:	205f           	moveal %sp@+,%a0
+  12:	4e75           	rts

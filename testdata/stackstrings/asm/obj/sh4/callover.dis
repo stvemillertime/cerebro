@@ -1,0 +1,18 @@
+
+obj/sh4/callover.o:     file format elf32-sh-linux
+
+
+Disassembly of section .text:
+
+00000000 <.text>:
+   0:	06 b0       	bsr	0x10
+   2:	09 00       	nop	
+   4:	6b 65       	neg	r6,r5
+   6:	72 6e       	mov.l	@r7,r14
+   8:	65 6c       	mov.w	@r6+,r12
+   a:	33 32       	cmp/ge	r3,r2
+   c:	2e 64       	exts.b	r2,r4
+   e:	6c 6c       	extu.b	r6,r12
+  10:	2a 04       	sts	pr,r4
+  12:	0b 00       	rts	
+  14:	09 00       	nop	

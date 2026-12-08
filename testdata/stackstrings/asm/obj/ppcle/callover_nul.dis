@@ -1,0 +1,13 @@
+
+obj/ppcle/callover_nul.o:	file format elf32-powerpcle
+
+Disassembly of section .text:
+
+00000000 <.text>:
+       0: 15 00 00 48  	bl 0x14 <.text+0x14>
+       4: 6b 65 72 6e  	xoris 18, 19, 25963
+       8: 65 6c 33 32  	addic 17, 19, 27749
+       c: 2e 64 6c 6c  	xoris 12, 3, 25646
+      10: 00 00 00 00  	<unknown>
+      14: a6 02 68 7c  	mflr 3
+      18: 20 00 80 4e  	blr

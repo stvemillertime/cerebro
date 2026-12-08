@@ -98,7 +98,10 @@ processor family; the emitter is shared. A new processor is a table plus fixture
 - compiler-output fixtures: add the target to `testdata/stackstrings/build.sh`, run it
   (it needs a full LLVM or Docker), and commit the object files and listings it writes.
   `TestPatternsMatchCompilerOutput` and `TestStackRulesAgainstCompiledFixtures` then check
-  the generated rules against what a compiler emits.
+  the generated rules against what a compiler emits;
+- if the table has push or callover, which no compiler writes: hand-written sources in
+  `testdata/stackstrings/asm/src/`, the target in its `build.sh` (run with `--docker`), and
+  the architecture in `TestStackSetFindsHandWrittenForms`, which fails until it is there.
 
 YARA-X has matching limits that the stack-string patterns work around; read
 [`testdata/yarax/README.md`](testdata/yarax/README.md) before changing jumps or alternations.

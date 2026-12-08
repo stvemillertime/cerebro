@@ -1,0 +1,13 @@
+
+obj/m68k/push_nul.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <.text>:
+   0:	42a7           	clrl %sp@-
+   2:	4879 2e64 6c6c 	pea 0x2e646c6c
+   8:	2f3c 656c 3332 	movel #1701589810,%sp@-
+   e:	2f3c 6b65 726e 	movel #1801810542,%sp@-
+  14:	204f           	moveal %sp,%a0
+  16:	4e75           	rts

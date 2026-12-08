@@ -1,0 +1,14 @@
+
+obj/mipsel/callover.o:	file format elf32-mips
+
+Disassembly of section .text:
+
+00000000 <.text>:
+       0: 04 00 11 04  	bal	20 <.text+0x14>
+       4: 00 00 00 00  	nop <.text>
+       8: 6b 65 72 6e  	<unknown>
+       c: 65 6c 33 32  	andi	$19, $17, 27749 <.text+0x6c65>
+      10: 2e 64 6c 6c  	<unknown>
+      14: 25 20 e0 03  	move	$4, $ra
+      18: 08 00 e0 03  	jr	$ra
+      1c: 00 00 00 00  	nop <.text>

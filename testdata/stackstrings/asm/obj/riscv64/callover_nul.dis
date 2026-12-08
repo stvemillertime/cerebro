@@ -1,0 +1,15 @@
+
+obj/riscv64/callover_nul.o:	file format elf64-littleriscv
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: ef 00 40 01  	jal	0x14 <.text+0x14>
+       4: 6b 65 72 6e  	<unknown>
+       8: 65 6c        	lui	s8, 25
+       a: 33 32 2e 64  	<unknown>
+       e: 6c 6c        	ld	a1, 216(s0)
+      10: 00 00        	unimp	
+      12: 00 00        	unimp	
+      14: 13 85 00 00  	mv	a0, ra
+      18: 67 80 00 00  	ret

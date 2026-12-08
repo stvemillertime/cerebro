@@ -1,0 +1,12 @@
+
+obj/m68k/push.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <.text>:
+   0:	2f3c 2e64 6c6c 	movel #778333292,%sp@-
+   6:	2f3c 656c 3332 	movel #1701589810,%sp@-
+   c:	4879 6b65 726e 	pea 0x6b65726e
+  12:	204f           	moveal %sp,%a0
+  14:	4e75           	rts

@@ -3,11 +3,15 @@ obj/arm64be/callover_nul.o:	file format elf64-bigaarch64
 
 Disassembly of section .text:
 
-0000000000000000 <.text>:
-       0: 94000005     	bl	0x14 <.text+0x14>
-       4: 6b 65 72 6e  	.word	0x6b65726e
-       8: 65 6c 33 32  	.word	0x656c3332
-       c: 2e 64 6c 6c  	.word	0x2e646c6c
-      10: 00 00 00 00  	.word	0x00000000
-      14: aa1e03e0     	mov	x0, x30
-      18: d65f03c0     	ret
+0000000000000000 <$x.0>:
+       0: 05 00 00 94  	bl	0x14 <$x.2>
+
+0000000000000004 <$d.1>:
+       4:	6b 65 72 6e	.word	0x6b65726e
+       8:	65 6c 33 32	.word	0x656c3332
+       c:	2e 64 6c 6c	.word	0x2e646c6c
+      10:	00 00 00 00	.word	0x00000000
+
+0000000000000014 <$x.2>:
+      14: e0 03 1e aa  	mov	x0, x30
+      18: c0 03 5f d6  	ret

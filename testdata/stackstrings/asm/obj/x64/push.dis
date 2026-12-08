@@ -4,7 +4,7 @@ obj/x64/push.o:	file format elf64-x86-64
 Disassembly of section .text:
 
 0000000000000000 <.text>:
-       0: 48 b8 6b 65 72 6e 65 6c 33 32	movabsq	$0x32336c656e72656b, %rax # imm = 0x32336C656E72656B
+       0: 48 b8 6b 65 72 6e 65 6c 33 32	movabsq	$3617354108609127787, %rax # imm = 0x32336C656E72656B
        a: 50                           	pushq	%rax
        b: 48 89 e0                     	movq	%rsp, %rax
        e: c3                           	retq

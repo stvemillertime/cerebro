@@ -1,0 +1,15 @@
+
+obj/mips64el/callover_nul.o:	file format elf64-mips
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: 05 00 11 04  	bal	24 <.text+0x18>
+       4: 00 00 00 00  	nop <.text>
+       8: 6b 65 72 6e  	ldr	$18, 25963($19)
+       c: 65 6c 33 32  	andi	$19, $17, 27749 <.text+0x6c65>
+      10: 2e 64 6c 6c  	ldr	$12, 25646($3)
+      14: 00 00 00 00  	nop <.text>
+      18: 25 20 e0 03  	move	$4, $ra
+      1c: 08 00 e0 03  	jr	$ra
+      20: 00 00 00 00  	nop <.text>

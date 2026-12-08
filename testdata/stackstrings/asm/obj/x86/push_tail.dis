@@ -4,7 +4,7 @@ obj/x86/push_tail.o:	file format elf32-i386
 Disassembly of section .text:
 
 00000000 <.text>:
-       0: 68 65 78 65 00               	pushl	$0x657865               # imm = 0x657865
-       5: 68 63 6d 64 2e               	pushl	$0x2e646d63             # imm = 0x2E646D63
+       0: 68 65 78 65 00               	pushl	$6649957                # imm = 0x657865
+       5: 68 63 6d 64 2e               	pushl	$778333539              # imm = 0x2E646D63
        a: 89 e0                        	movl	%esp, %eax
        c: c3                           	retl

@@ -4,8 +4,8 @@ obj/x86/push.o:	file format elf32-i386
 Disassembly of section .text:
 
 00000000 <.text>:
-       0: 68 2e 64 6c 6c               	pushl	$0x6c6c642e             # imm = 0x6C6C642E
-       5: 68 65 6c 33 32               	pushl	$0x32336c65             # imm = 0x32336C65
-       a: 68 6b 65 72 6e               	pushl	$0x6e72656b             # imm = 0x6E72656B
+       0: 68 2e 64 6c 6c               	pushl	$1819042862             # imm = 0x6C6C642E
+       5: 68 65 6c 33 32               	pushl	$842230885              # imm = 0x32336C65
+       a: 68 6b 65 72 6e               	pushl	$1852990827             # imm = 0x6E72656B
        f: 89 e0                        	movl	%esp, %eax
       11: c3                           	retl

@@ -1,0 +1,13 @@
+
+obj/ppc64/callover_nul.o:	file format elf64-powerpc
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: 48 00 00 15  	bl 0x14 <.text+0x14>
+       4: 6b 65 72 6e  	xori 5, 27, 29294
+       8: 65 6c 33 32  	oris 12, 11, 13106
+       c: 2e 64 6c 6c  	<unknown>
+      10: 00 00 00 00  	<unknown>
+      14: 7c 68 02 a6  	mflr 3
+      18: 4e 80 00 20  	blr

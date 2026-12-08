@@ -1,0 +1,11 @@
+
+obj/m68k/push_tail.o:     file format elf32-m68k
+
+
+Disassembly of section .text:
+
+00000000 <.text>:
+   0:	2f3c 6578 6500 	movel #1702388992,%sp@-
+   6:	2f3c 636d 642e 	movel #1668113454,%sp@-
+   c:	204f           	moveal %sp,%a0
+   e:	4e75           	rts

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -115,7 +116,7 @@ func TestRulesFindKnownAnswers(t *testing.T) {
 
 // Tier 4: "push and callover have no compiler evidence". No compiler writes them; shellcode
 // does. The objects in testdata/stackstrings/asm are such code written by hand and
-// assembled by clang, which knows nothing of Cerebro's instruction tables. Each must be
+// assembled by clang or GNU as, which know nothing of Cerebro's instruction tables. Each must be
 // found by YARA-X with the rules of a pipeline that --set stack ships for its
 // architecture, and a form that asks for a terminator must not find code without one.
 func TestStackSetFindsHandWrittenForms(t *testing.T) {
@@ -134,9 +135,26 @@ func TestStackSetFindsHandWrittenForms(t *testing.T) {
 		{"push", "kernel32.dll", "push"}, {"push_nul", "kernel32.dll", "push,nul=1"}, {"push_tail", "cmd.exe", "push,nul=1"},
 		{"callover", "kernel32.dll", "callover"}, {"callover_nul", "kernel32.dll", "callover,nul=1"},
 	}
-	arm := []fixture{{"callover", "kernel32.dll", "callover"}, {"callover_nul", "kernel32.dll", "callover,nul=1"}}
+	call := []fixture{{"callover", "kernel32.dll", "callover"}, {"callover_nul", "kernel32.dll", "callover,nul=1"}}
+	m68k := append([]fixture{{"push", "kernel32.dll", "push"}, {"push_nul", "kernel32.dll", "push,nul=1"}, {"push_tail", "cmd.exe", "push,nul=1"}}, call...)
+	byID := map[string][]fixture{"x86": x86, "x64": x86, "m68k": m68k}
+	for _, id := range []string{"arm64", "arm64be", "arm", "armeb", "mips", "mipsel", "mips64", "mips64el", "ppc", "ppcle", "ppc64", "ppc64le",
+		"riscv32", "riscv64", "sparc", "sparc64", "sh4", "sh4eb"} {
+		byID[id] = call
+	}
+	// Every architecture whose stack pipelines have one of these forms has a fixture for it.
+	for text := range shipped {
+		id, form, _ := strings.Cut(strings.TrimPrefix(text, "stack_"), "(")
+		form, _, _ = strings.Cut(strings.TrimSuffix(form, ")"), ",")
+		if form != "push" && form != "callover" {
+			continue
+		}
+		if !slices.ContainsFunc(byID[id], func(f fixture) bool { return f.object == form }) {
+			t.Errorf("stack_%s(%s) is in --set stack and has no fixture in testdata/stackstrings/asm", id, form)
+		}
+	}
 	objects := 0
-	for id, fixtures := range map[string][]fixture{"x86": x86, "x64": x86, "arm64": arm, "arm64be": arm, "arm": arm, "armeb": arm} {
+	for id, fixtures := range byID {
 		for _, f := range fixtures {
 			objects++
 			step := "stack_" + id + "(" + f.form + ")"
@@ -146,7 +164,8 @@ func TestStackSetFindsHandWrittenForms(t *testing.T) {
 			path := filepath.Join("..", "..", "testdata", "stackstrings", "asm", "obj", id, f.object+".o")
 			data, err := os.ReadFile(path)
 			if err != nil {
-				t.Fatalf("%v (run testdata/stackstrings/asm/build.sh)", err)
+				t.Errorf("%v (run testdata/stackstrings/asm/build.sh --docker)", err)
+				continue
 			}
 			if scanHits(t, writeRules(t, "gen", "-s", f.input, "-t", step), data) == "" {
 				t.Errorf("%s on %q does not find %s/%s.o; see its .dis", step, f.input, id, f.object)

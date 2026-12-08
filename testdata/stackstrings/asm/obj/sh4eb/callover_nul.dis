@@ -1,0 +1,19 @@
+
+obj/sh4eb/callover_nul.o:     file format elf32-shbig-linux
+
+
+Disassembly of section .text:
+
+00000000 <.text>:
+   0:	b0 07       	bsr	0x12
+   2:	00 09       	nop	
+   4:	6b 65       	mov.w	@r6+,r11
+   6:	72 6e       	add	#110,r2
+   8:	65 6c       	extu.b	r6,r5
+   a:	33 32       	cmp/hs	r3,r3
+   c:	2e 64       	mov.b	r6,@-r14
+   e:	6c 6c       	extu.b	r6,r12
+  10:	00 00       	.word 0x0000
+  12:	04 2a       	sts	pr,r4
+  14:	00 0b       	rts	
+  16:	00 09       	nop	

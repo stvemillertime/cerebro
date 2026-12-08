@@ -1,0 +1,14 @@
+
+obj/sparc64/callover.o:	file format elf64-sparc
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: 40 00 00 05  	call 20
+       4: 01 00 00 00  	nop
+       8: 6b 65 72 6e  	call -1382692424
+       c: 65 6c 33 32  	call -1783575352
+      10: 2e 64 6c 6c  	bvs,a,pn	%xcc, 289900
+      14: 90 03 e0 08  	add %o7, 8, %o0
+      18: 81 c3 e0 08  	retl
+      1c: 01 00 00 00  	nop
