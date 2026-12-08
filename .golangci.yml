@@ -12,13 +12,6 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
-  exclusions:
-    rules:
-      # Malware uses these ciphers, so Cerebro has to: the packages are deprecated for
-      # new systems, not wrong.
-      - linters: [staticcheck]
-        path: internal/transform/crypto\.go
-        text: 'SA1019: golang.org/x/crypto/(blowfish|salsa20/salsa|tea|xtea) is deprecated'
 
 issues:
   # Every issue, not the first three of a kind.

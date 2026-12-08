@@ -15,7 +15,7 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
   vectors need a source someone else can check; nothing from memory.
 - **Nothing of one malware family.** A key, a fixed chain of steps or a transform that
   only one family uses does not go in: it is a guess that helps nobody else, and it belongs
-  in `--keys-file` or `-t`. A key goes into `CommonKeys` (`internal/transform/keys.go`)
+  in `-t`. A key goes into `CommonKeys` (`internal/transform/keys.go`)
   when anybody might have typed it: a common password, a placeholder, a filler constant.
   The base64 alphabets in `internal/transform/familydata.go` are the one exception; they
   are taken by name and no set may use them (`TestNoFamilyData`). One more needs the
@@ -24,10 +24,9 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
   that public sources give from samples goes in `seededHashes` in `internal/sets/sets.go`,
   which is part of the `hash` set, with a value its source publishes in
   `internal/pipeline/hash_test.go`.
-- **Say what a pattern cannot do.** If it matches only at the start of the data or on a
-  block boundary, set `Align` and write `Limits`.
-- **No dependencies** beyond the standard library and `golang.org/x/crypto` without
-  discussion. The tool stays one static binary.
+- **Say what a pattern cannot do.** If it matches only at the start of the data, set
+  `Align` and write `Limits`.
+- **No dependencies** beyond the standard library without discussion. The tool stays one static binary.
 - **Nothing private** in code, tests, fixtures or documentation: no personal paths,
   usernames, hostnames or samples of real malware.
 
@@ -47,14 +46,12 @@ which CI and the release build use, covers every set, architecture and awkward i
 
 Install YARA-X (`yr` on your `PATH`) before running the tests. Without it the tests that
 compile and scan are skipped, and those are the ones that matter most; set
-`CEREBRO_REQUIRE_YARA_X=1` to turn a missing `yr` into a failure, as CI does. The cipher
-tests compare against `openssl` (3 or later, with its legacy provider) and `iconv` when they
-are installed; `CEREBRO_REQUIRE_TOOLS=1` turns a missing one into a failure, as CI does. CI
-also runs the quick tests under the race detector (`go test -race ./...`), and the tests
+`CEREBRO_REQUIRE_YARA_X=1` to turn a missing `yr` into a failure, as CI does. CI also
+runs the quick tests under the race detector (`go test -race ./...`), and the tests
 without YARA-X on macOS and Windows.
 
 A test that checks a mutation must take its expected bytes from somewhere other than the
-code under test: a published vector, the standard library, OpenSSL, Python, compiler or
+code under test: a published vector, the standard library, Python, compiler or
 assembler output. Comparing a pattern with the transform that wrote it shows nothing; nor
 does the self-test, which scans each pattern against a sample built from its own bytes.
 
@@ -68,7 +65,7 @@ A mutation is a `Transform` registered in `internal/transform/`. Look at
    `Family`, `Kind` (`Bytes`, `Modifier` or `Emitter`), `Label`, `Desc`, `Refs`, `Params`,
    `Align`, and `Limits` and `MinLen` where they apply.
 2. **Give it `Examples`**: known answers taken from the specification or computed with an
-   independent implementation (Python's standard library, `openssl enc`), not with the code
+   independent implementation (Python's standard library), not with the code
    under test. `TestExamples` runs every one, and `cerebro describe` and
    `docs/transforms.md` show them.
 3. **Put it in a set** in `internal/sets/sets.go` if it belongs in one. A step that
@@ -76,7 +73,7 @@ A mutation is a `Transform` registered in `internal/transform/`. Look at
    checks every set.
 4. **Test what is particular to it**: a round trip if it can be decoded, one variant per
    key in a range, the pattern found inside a longer encoded buffer when `Align` is `any`
-   (see `internal/pipeline/decoded_test.go` and `crypto_test.go`).
+   (see `internal/pipeline/decoded_test.go`).
 5. **Run the kitchen sink.** `TestKitchenSinkAgainstYaraX` runs every registered mutation
    and every set over awkward inputs, compiles the rules with YARA-X and scans a planted
    sample for every pattern. It must pass with no compile error and no missed sample.

@@ -63,10 +63,6 @@ var readmeGenRe = regexp.MustCompile("(?m)^(?:\\$ )?((?:printf .*\\| )?cerebro g
 func TestReadmeExamplesRun(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	keys := filepath.Join(dir, "keys.txt")
-	if err := os.WriteFile(keys, []byte("hunter2\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	matches := readmeGenRe.FindAllStringSubmatch(readRepoFile(t, "README.md"), -1)
 	if len(matches) < 10 {
 		t.Fatalf("found %d examples in the README", len(matches))
@@ -87,9 +83,6 @@ func TestReadmeExamplesRun(t *testing.T) {
 			case "-o":
 				j++
 				args = append(args, "-o", filepath.Join(dir, strconv.Itoa(i)+"-"+words[j]))
-			case "--keys-file":
-				j++
-				args = append(args, "--keys-file", keys)
 			default:
 				args = append(args, words[j])
 			}

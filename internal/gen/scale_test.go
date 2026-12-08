@@ -12,7 +12,7 @@ import (
 // that are left to learn a number, and it keeps no pattern: the count is what estimate is for.
 func TestOverTheBudgetStopsTheRun(t *testing.T) {
 	// "ab" is too short for the second pipeline and would say so, if the run got to it.
-	res := Generate(Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "ab"), Pipelines: []string{"add(1-255)", "rc4(key=k) | base64"}, MaxPatterns: 300})
+	res := Generate(Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "ab"), Pipelines: []string{"add(1-255)", "xorkey(key=k1) | base64"}, MaxPatterns: 300})
 	if !res.Over || len(res.Patterns) != 0 || len(res.Rules) != 0 || len(res.Files) != 0 {
 		t.Fatalf("over the budget: over %v, %d patterns, %d rules, %d files", res.Over, len(res.Patterns), len(res.Rules), len(res.Files))
 	}

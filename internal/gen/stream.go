@@ -113,7 +113,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	// overlapping 8-byte stores, which only the first 8-byte chunk finds).
 	setOnly := map[string]bool{}
 	for i, text := range o.Pipelines {
-		pl, err := pipeline.ResolveWithKeys(text, o.FileKeys)
+		pl, err := pipeline.Resolve(text)
 		if err == nil {
 			setOnly[pl.Text] = i < o.SetCount && (setOnly[pl.Text] || !seenPl[pl.Text])
 		}
@@ -125,8 +125,8 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 		}
 		if !seenPl[pl.Text] {
 			seenPl[pl.Text] = true
-			// Two pipelines can give one identifier (rc4(keys=ascii) and rc4(key=ascii) are both
-			// rc4_ascii); the later one is told apart by a hash of its text, so that it gets
+			// Two pipelines can give one identifier (xorkey(keys=ascii) and xorkey(key=ascii) are both
+			// xorkey_ascii); the later one is told apart by a hash of its text, so that it gets
 			// its own patterns and, with --group per-pipeline, its own rule.
 			if other, taken := identOf[pl.Ident]; taken && other != pl.Text {
 				pl.Ident += "_" + pipeline.ShortHash(pl.Text)
@@ -234,8 +234,6 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 					switch align(pl) { // the general statement, when the mutation gives no more exact one
 					case transform.AlignStart:
 						return "only at the start of the encoded data"
-					case transform.AlignBlock:
-						return "only on a cipher block boundary"
 					}
 					return ""
 				}

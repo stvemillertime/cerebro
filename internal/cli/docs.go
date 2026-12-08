@@ -53,7 +53,7 @@ func Reference() string {
 	w("`cerebro list` and `cerebro describe ID` print the same information for the version you have installed.\n\n")
 	w("A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter followed by `?` is optional.\n")
 	w("**Kind** says where a step may stand: `bytes` steps come first, at most one `emitter` (a hex pattern over machine code) follows, and `modifier` steps (native YARA-X pattern modifiers) come last.\n")
-	w("**Align** says where the string has to sit for the pattern to match: `any` position in the data, only at the `start` of the encoded data, or only on a cipher `block` boundary.\n\n")
+	w("**Align** says where the string has to sit for the pattern to match: `any` position in the data, or only at the `start` of the encoded data.\n\n")
 
 	w("## Sets\n\n| Set | Pipelines | What it holds |\n|---|---|---|\n")
 	for _, s := range sets.All() {

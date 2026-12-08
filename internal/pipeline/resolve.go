@@ -149,7 +149,7 @@ func fmtParam(v any) string {
 	return fmt.Sprint(v)
 }
 
-func resolveStep(spec StepSpec, fileKeys []transform.Key) (Step, error) {
+func resolveStep(spec StepSpec) (Step, error) {
 	t, ok := transform.Get(spec.ID)
 	if !ok {
 		return Step{}, fmt.Errorf("unknown transform %q (see `cerebro list`)", spec.ID)
@@ -212,7 +212,6 @@ func resolveStep(spec StepSpec, fileKeys []transform.Key) (Step, error) {
 	if len(explicit) > 0 {
 		st.Text += "(" + strings.Join(explicit, ",") + ")"
 	}
-	st.Params.SetFileKeys(fileKeys)
 	if t.Check != nil {
 		if err := t.Check(st.Params); err != nil {
 			return Step{}, fmt.Errorf("%s: %v", t.ID, err)
@@ -222,10 +221,7 @@ func resolveStep(spec StepSpec, fileKeys []transform.Key) (Step, error) {
 }
 
 // Resolve parses and validates a pipeline. An error means it can never produce a pattern.
-func Resolve(text string) (*Pipeline, error) { return ResolveWithKeys(text, nil) }
-
-// ResolveWithKeys is Resolve for a run that has the keys of --keys-file.
-func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
+func Resolve(text string) (*Pipeline, error) {
 	specs, err := Parse(text)
 	if err != nil {
 		return nil, err
@@ -234,23 +230,10 @@ func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
 	phase := "bytes"
 	var mods []namedMod
 	var texts, idents []string
-	var keyNotes []diag.Diagnostic
 	for _, spec := range specs {
-		st, err := resolveStep(spec, fileKeys)
+		st, err := resolveStep(spec)
 		if err != nil {
 			return nil, err
-		}
-		if st.T.FileKeyNotes != nil {
-			// With keys=file the file's keys are all the step was asked for: one left out is
-			// a warning. Joined to another set, as they are in every cipher step of a run
-			// with a keys file, they are a note.
-			sev := diag.Info
-			if st.Params.Str("keys") == "file" {
-				sev = diag.Warning
-			}
-			for _, n := range st.T.FileKeyNotes(st.Params) {
-				keyNotes = append(keyNotes, diag.New(sev, "pipeline/keys-file", "%s: %s", st.Text, n))
-			}
 		}
 		switch st.T.Kind {
 		case transform.Bytes:
@@ -307,10 +290,6 @@ func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
 			d.Pipeline = pl.Text
 			pl.Hints = append(pl.Hints, d)
 		}
-	}
-	for _, d := range keyNotes {
-		d.Pipeline = pl.Text
-		pl.Hints = append(pl.Hints, d)
 	}
 	return pl, nil
 }

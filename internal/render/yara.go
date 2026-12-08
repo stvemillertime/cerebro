@@ -85,8 +85,6 @@ func Yara(rules []*gen.Rule, o Options) string {
 					c += " (" + p.Limit + ")"
 				case align == "start":
 					c += " (only at the start of the encoded data)"
-				case align == "block":
-					c += " (only on a cipher block boundary)"
 				}
 				if p.Gloss != "" {
 					c += " ascii: " + p.Gloss

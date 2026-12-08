@@ -78,34 +78,6 @@ func TestNocaseAfterCaseSensitiveSubstitution(t *testing.T) {
 	}
 }
 
-// A1: a padded ECB pattern for a string that does not start its block holds only the
-// string's last bytes. Under four of them it is the ciphertext of nearly anything.
-func TestPaddedTailNeedsFourBytesOfTheString(t *testing.T) {
-	const step = "aes(bits=128,offset=5,pad=pkcs7)"
-	_, a, ds := runOne(t, step, "kernel32.dll")
-	if len(a) != 0 {
-		t.Errorf("%s on kernel32.dll gave %d pattern(s) that hold one byte of it; diagnostics %v", step, len(a), ds)
-	}
-	for _, d := range ds {
-		if d.Severity != diag.Info {
-			t.Errorf("%s on kernel32.dll: %s, want a note", step, d)
-		}
-	}
-	// Four bytes in the padded block are kept.
-	if _, outs, _ := runOne(t, step, "kernel32.dll!!!"); len(outs) != 1 {
-		t.Errorf("%s on a 15-byte string gave %d patterns, want 1", step, len(outs))
-	}
-	// Over a range: offset 0 (the whole string) and 8-15 (4 to 11 bytes of it).
-	_, outs, _ := runOne(t, "aes(bits=128,offset=0-15,pad=pkcs7)", "kernel32.dll")
-	if len(outs) != 9 {
-		t.Errorf("offset=0-15 gave %d patterns, want 9", len(outs))
-	}
-	// At the start of a block the string is all there, however short.
-	if _, outs, _ := runOne(t, "aes(bits=128,pad=pkcs7)", "abc"); len(outs) != 1 {
-		t.Errorf("pad=pkcs7 on abc at offset 0 gave %d patterns, want 1", len(outs))
-	}
-}
-
 // Q2: XOR with 0x20 turns letters of one case into the other, so "calc" xor(1-255)
 // matches plain CALC. The range leaves that key out for text that is all letters of one case.
 func TestXorRangeLeavesOutTheCaseBit(t *testing.T) {

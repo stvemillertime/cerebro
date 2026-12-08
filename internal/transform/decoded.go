@@ -1,7 +1,6 @@
 package transform
 
 import (
-	"bytes"
 	"encoding/hex"
 	"fmt"
 	"math/bits"
@@ -124,20 +123,13 @@ func init() {
 		&Transform{ID: "xorkey", Family: "decoded", Kind: Bytes, Label: "XOR with a repeating key", CaseSensitive: true, Refs: []string{refFloss},
 			Desc: "XOR with a known key of several bytes, repeated. The string can start at any position of the key, so there is one pattern for each. " +
 				"A key of one byte, or of one byte repeated, is refused: that is what the xor modifier does. " +
-				"keys= takes a set of keys in place of one, the sets the ciphers take (see `cerebro list`): seq and ascii, counting sequences and typed-in text at 4, 8 and 16 bytes; common, the common passwords, placeholder words and filler constants at their own length; " +
-				"default, seq and ascii together; all, default and common together; or file, the keys of --keys-file. Keys from --keys-file are added to any set. About 330 patterns for keys=all, one for each position of each key.",
+				"keys= takes a set of keys in place of one (see `cerebro list`): seq and ascii, counting sequences and typed-in text at 4, 8 and 16 bytes; common, the common passwords, placeholder words and filler constants at their own length; " +
+				"rand, the bytes rand() gives with no srand(); default, seq and ascii together; all, default and common together. About 330 patterns for keys=all, one for each position of each key.",
 			Params: []ParamSpec{{Name: "key", Type: "string", Desc: "The key: text, or hex digits after hex: (hex:deadbeef)"}, phaseParam,
-				{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one group of patterns for each. In a pattern identifier each key has a tag (seq1_32 for the 4-byte key 01 02 03 04, password, deadbeef, or f3 for line 3 of the keys file)", Values: XorKeySets}},
+				{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one group of patterns for each. In a pattern identifier each key has a tag (seq1_32 for the 4-byte key 01 02 03 04, password, deadbeef)", Values: XorKeySets}},
 			Check: func(p Params) error {
 				_, err := xorkeyKeys(p)
 				return err
-			},
-			FileKeyNotes: func(p Params) []string {
-				if _, given := p["key"]; given {
-					return nil
-				}
-				return fileKeyNotes(p, func(b []byte) bool { return len(b) > 1 && bytes.Count(b, b[:1]) != len(b) },
-					"a key of one byte value is what the xor modifier does")
 			},
 			Examples: []Example{{"xorkey(AB)", "AAAA", "\x00\x03\x00\x03"}, {"xorkey(key=hex:0102,phase=first)", "AAAA", "@C@C"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
@@ -172,9 +164,9 @@ func xorkeyKeys(p Params) ([]Key, error) {
 	case given && set != "":
 		return nil, fmt.Errorf("give either key or keys, not both")
 	case !given && set == "":
-		return nil, fmt.Errorf("give a key (xorkey(s3cr3t), xorkey(key=hex:deadbeef)) or a key set (keys=common, keys=all, keys=file)")
+		return nil, fmt.Errorf("give a key (xorkey(s3cr3t), xorkey(key=hex:deadbeef)) or a key set (keys=common, keys=all)")
 	case !given:
-		return xorKeys(set, p.fileKeys())
+		return xorKeys(set)
 	}
 	key, err := ParseKey(p.Str("key"))
 	if err != nil {

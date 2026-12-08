@@ -56,7 +56,7 @@ func TestNoFamilyData(t *testing.T) {
 			t.Errorf("%s is a transform of one malware family", tr.ID)
 		}
 	}
-	for _, gone := range []string{"rc4(keys=families)", "xorkey(keys=families)", "bloodalchemy(1)", "sqcsvc"} {
+	for _, gone := range []string{"xorkey(keys=families)", "bloodalchemy(1)", "sqcsvc"} {
 		if _, err := Resolve(gone); err == nil {
 			t.Errorf("%s resolved, want an error", gone)
 		}
@@ -118,10 +118,9 @@ func TestFamilyAlphabetExamples(t *testing.T) {
 	}
 }
 
-// xorkey takes a key set in place of a key: the generic sets, as the ciphers do, or the
-// keys of --keys-file. Nothing in a set is the key of one malware family.
+// xorkey takes a key set in place of a key. Nothing in a set is the key of one malware
+// family, and there is no keys file: a known key goes in key=.
 func TestXorkeyKeySets(t *testing.T) {
-	defer func() { testFileKeys = nil }()
 	in := []byte("kernel32.dll")
 	for _, bad := range []string{"xorkey", "xorkey(key=AB,keys=seq)", "xorkey(keys=file)", "xorkey(keys=families)", "xorkey(keys=null)", "xorkey(keys=ff)", "xorkey(keys=nope)"} {
 		if _, err := Resolve(bad); err == nil {
@@ -146,17 +145,17 @@ func TestXorkeyKeySets(t *testing.T) {
 			t.Errorf("xorkey(keys=%s,phase=first): %d patterns, want %d", set, len(m), want)
 		}
 	}
-	// The common keys at their own length, without padding. A key for one cipher only, and a
-	// key of one byte repeated (111111), is left out: that one is the xor modifier's work.
+	// The common keys at their own length, without padding. A key of one byte repeated
+	// (111111) is left out: that one is the xor modifier's work.
 	ncommon := 0
 	for _, c := range transform.CommonKeys {
 		b, _ := transform.ParseKey(c.Key)
-		if c.For("xorkey") && bytes.Count(b, b[:1]) != len(b) {
+		if bytes.Count(b, b[:1]) != len(b) {
 			ncommon++
 		}
 	}
 	common := byVariant(t, "xorkey(keys=common,phase=first)", in)
-	if len(common) != ncommon || common["p111111"] != nil || common["sp800a128"] != nil {
+	if len(common) != ncommon || common["p111111"] != nil {
 		t.Errorf("xorkey(keys=common,phase=first): %d patterns, want %d", len(common), ncommon)
 	}
 	same("common", "password", "password")
@@ -168,15 +167,6 @@ func TestXorkeyKeySets(t *testing.T) {
 	if len(all) != nseq+nascii+ncommon-1 || all["dig1_64"] == nil || all["p12345678"] != nil {
 		t.Errorf("xorkey(keys=all,phase=first): %d patterns, want %d", len(all), nseq+nascii+ncommon-1)
 	}
-	// The filler constants are common keys for RC4 too, and for no block cipher.
-	if m := byVariant(t, "rc4(keys=common)", in); m["deadbeef"] == nil || m["cafebabe"] == nil {
-		t.Error("rc4(keys=common) lacks deadbeef or cafebabe")
-	}
-	for tag := range byVariant(t, "aes(keys=common)", in) {
-		if strings.HasPrefix(tag, "deadbeef") {
-			t.Errorf("aes(keys=common) tries the filler constant %s", tag)
-		}
-	}
 	// Every position of the key: a longer buffer under a common key holds one of the patterns.
 	buf := values(t, "xorkey(key=hex:deadbeef,phase=first)", []byte("abc"+string(in)+"tail"))[0]
 	found := false
@@ -185,36 +175,6 @@ func TestXorkeyKeySets(t *testing.T) {
 	}
 	if !found {
 		t.Error("no xorkey(keys=common) pattern matches inside a longer buffer")
-	}
-
-	keys, err := transform.ReadKeys(strings.NewReader("s3cr3t\nhex:0102\nAAAA\nZ\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	testFileKeys = keys
-	// The single-byte keys AAAA and Z are the xor modifier's work and are left out.
-	m := byVariant(t, "xorkey(keys=file,phase=first)", in)
-	if len(m) != 2 || !bytes.Equal(m["f1"], values(t, "xorkey(key=s3cr3t,phase=first)", in)[0]) || !bytes.Equal(m["f2"], values(t, "xorkey(key=hex:0102,phase=first)", in)[0]) {
-		t.Errorf("xorkey(keys=file,phase=first): %v", m)
-	}
-	// Every phase of every key, each under its own name; and the file's keys join any set.
-	if m := byVariant(t, "xorkey(keys=file)", in); len(m) != 8 || m["f1_p5"] == nil || m["f2_p1"] == nil {
-		t.Errorf("xorkey(keys=file): %d patterns, want 8: %v", len(m), m)
-	}
-	if m := byVariant(t, "xorkey(keys=seq,phase=first)", in); len(m) != nseq+2 || m["f1"] == nil {
-		t.Errorf("xorkey(keys=seq) with a keys file: %d patterns, want %d", len(m), nseq+2)
-	}
-	// A longer buffer under a file key holds one of the patterns.
-	buf = values(t, "xorkey(key=s3cr3t,phase=first)", []byte("abcd"+string(in)+"tail"))[0]
-	found = false
-	for _, p := range byVariant(t, "xorkey(keys=file)", in) {
-		found = found || bytes.Contains(buf, p)
-	}
-	if !found {
-		t.Error("no xorkey(keys=file) pattern matches inside a longer buffer")
-	}
-	if _, err := ResolveWithKeys("xorkey(keys=file)", keys[2:]); err == nil {
-		t.Error("xorkey(keys=file) with only single-byte keys resolved, want an error")
 	}
 }
 

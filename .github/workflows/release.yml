@@ -19,8 +19,6 @@ env:
   CEREBRO_REQUIRE_YARA_X: "1"
   # Plain `go test` runs a reduced slice of the long tests; a release runs them at full size.
   CEREBRO_FULL_TESTS: "1"
-  # The comparisons with OpenSSL and iconv must run, not skip themselves.
-  CEREBRO_REQUIRE_TOOLS: "1"
 
 jobs:
   release:

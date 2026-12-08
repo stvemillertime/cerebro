@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"crypto/aes"
-	"crypto/sha256"
 	"fmt"
 	"strings"
 	"testing"
@@ -55,30 +53,6 @@ func (r report) ids() string {
 	}
 	return strings.Join(out, " ")
 }
-
-func hexPattern(b []byte) string {
-	parts := make([]string, len(b))
-	for i, c := range b {
-		parts[i] = fmt.Sprintf("%02x", c)
-	}
-	return "{ " + strings.Join(parts, " ") + " }"
-}
-
-// aesECB encrypts whole blocks under the key.
-func aesECB(t *testing.T, key, plain []byte) []byte {
-	t.Helper()
-	blk, err := aes.NewCipher(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := make([]byte, len(plain))
-	for i := 0; i < len(plain); i += 16 {
-		blk.Encrypt(out[i:], plain[i:])
-	}
-	return out
-}
-
-func zeroPadded(s string, n int) []byte { return append([]byte(s), make([]byte, n-len(s))...) }
 
 // P4: one variant that a later step cannot take is left out with one note; the others stay.
 func TestOneRefusedVariantKeepsTheOthers(t *testing.T) {
@@ -148,13 +122,13 @@ func TestBase85SaysWhatItLeavesOut(t *testing.T) {
 
 // P5: a number with a leading zero is refused: it is 8 to one reader and 10 to another.
 func TestLeadingZeroIsRefused(t *testing.T) {
-	for _, p := range []string{"xorb(010) | hex", "xorb(08) | hex", "add(01-16) | hex", "add(1-016) | hex", "rc4(offset=007)"} {
+	for _, p := range []string{"xorb(010) | hex", "xorb(08) | hex", "add(01-16) | hex", "add(1-016) | hex", "caesar(07)"} {
 		r := genJSON(t, "abcdef", p)
 		if errs := r.errors(); r.ExitCode != ExitInvalid || len(errs) != 1 || !strings.Contains(errs[0], "leading zero") {
 			t.Errorf("%s: exit %d, want it refused for the leading zero, got %q", p, r.ExitCode, errs)
 		}
 	}
-	for _, p := range []string{"xorb(8) | hex", "xorb(0x08) | hex", "rc4(offset=0)", "add(0x01-0x10) | hex"} {
+	for _, p := range []string{"xorb(8) | hex", "xorb(0x08) | hex", "caesar(7)", "add(0x01-0x10) | hex"} {
 		if r := genJSON(t, "abcdef", p); r.ExitCode != ExitOK {
 			t.Errorf("%s: exit %d, want it accepted: %q", p, r.ExitCode, r.errors())
 		}
@@ -214,114 +188,5 @@ func TestUTF7ClosingsOfRealEncoders(t *testing.T) {
 		if !strings.Contains(r.Yar, encoder) {
 			t.Errorf("the rule does not say which pattern follows %s:\n%s", encoder, r.Yar)
 		}
-	}
-}
-
-// A2: a text key is tried at every key size that holds it, and bits= with key= names one.
-func TestTextKeyAtEveryAESSize(t *testing.T) {
-	plain := append([]byte("abcdefgh"), 8, 8, 8, 8, 8, 8, 8, 8)
-	r := genJSON(t, "abcdefgh", "aes(key=password,bits=256,pad=pkcs7)")
-	if want := hexPattern(aesECB(t, zeroPadded("password", 32), plain)); r.ExitCode != ExitOK || len(r.Patterns) != 1 || r.Patterns[0].Rendered != want {
-		t.Fatalf("aes(key=password,bits=256): exit %d, %v, want %s: %q", r.ExitCode, r.Patterns, want, r.errors())
-	}
-	for p, id := range map[string]string{"aes(key=password,pad=pkcs7)": "aes_password_pkcs7_%d", "aes(keys=common,pad=pkcs7)": "aes_common_pkcs7_password_%d"} {
-		r = genJSON(t, "abcdefgh", p)
-		for _, n := range []int{16, 24, 32} {
-			if want, got := hexPattern(aesECB(t, zeroPadded("password", n), plain)), r.pattern(fmt.Sprintf(id, n*8)); got != want {
-				t.Errorf("%s: password as an AES-%d key is %q, want %s (%s)", p, n*8, got, want, r.ids())
-			}
-		}
-	}
-	if r = genJSON(t, "abcdefgh", "aes(key=password,bits=128,pad=pkcs7)"); len(r.Patterns) != 1 {
-		t.Errorf("aes(key=password,bits=128): %d patterns, want 1", len(r.Patterns))
-	}
-	if r = genJSON(t, "abcdefgh", "aes(key=hex:"+strings.Repeat("00", 33)+")"); r.ExitCode != ExitInvalid {
-		t.Errorf("a key of 33 bytes: exit %d, want it refused", r.ExitCode)
-	}
-}
-
-// A3: a published key of one AES size is not filled with zero bytes into a key of another.
-func TestPublishedKeysKeepTheirSize(t *testing.T) {
-	r := genJSON(t, "abcdefgh", "aes(keys=common,bits=192,pad=pkcs7)")
-	for _, tag := range []string{"yellowsub", "sixteen", "sp800a128", "sp800a256"} {
-		if strings.Contains(r.ids(), tag) {
-			t.Errorf("bits=192 tries %s, which is not a 192-bit key: %s", tag, r.ids())
-		}
-	}
-	for _, tag := range []string{"sp800a192", "password", "changeme"} {
-		if !strings.Contains(r.ids(), tag) {
-			t.Errorf("bits=192 does not try %s: %s", tag, r.ids())
-		}
-	}
-	r = genJSON(t, "abcdefgh", "aes(keys=common,bits=256,pad=pkcs7)")
-	if strings.Contains(r.ids(), "sp800a192") || strings.Contains(r.ids(), "yellowsub") || !strings.Contains(r.ids(), "sp800a256") {
-		t.Errorf("bits=256 should try sp800a256 and neither sp800a192 nor yellowsub: %s", r.ids())
-	}
-	r = genJSON(t, "abcdefgh", "aes(keys=common,pad=pkcs7)")
-	plain := append([]byte("abcdefgh"), 8, 8, 8, 8, 8, 8, 8, 8)
-	if want, got := hexPattern(aesECB(t, []byte("YELLOW SUBMARINE"), plain)), r.pattern("yellowsub"); got != want {
-		t.Errorf("yellowsub is %q, want it once, as the 128-bit key it is: %s (%s)", got, want, r.ids())
-	}
-	// A key somebody names together with a size is theirs to fill.
-	if r = genJSON(t, "abcdefgh", `aes(key="YELLOW SUBMARINE",bits=256,pad=pkcs7)`); r.ExitCode != ExitOK || len(r.Patterns) != 1 {
-		t.Errorf("key= with bits=256: exit %d, %d patterns, want 1: %q", r.ExitCode, len(r.Patterns), r.errors())
-	}
-}
-
-// A4: a C string encrypted with its terminator under PKCS#7 padding, as strlen+1 gives.
-func TestPadWithTerminatorThenPKCS7(t *testing.T) {
-	key := []byte("YELLOW SUBMARINE")
-	plain := append([]byte("abcdefgh\x00"), 7, 7, 7, 7, 7, 7, 7)
-	want := hexPattern(aesECB(t, key, plain))
-	r := genJSON(t, "abcdefgh", `aes(key="YELLOW SUBMARINE",pad=nulpkcs7)`)
-	if r.ExitCode != ExitOK || len(r.Patterns) != 1 || r.Patterns[0].Rendered != want {
-		t.Fatalf("pad=nulpkcs7: exit %d, %v, want %s: %q", r.ExitCode, r.Patterns, want, r.errors())
-	}
-	for _, p := range []string{`aes(key="YELLOW SUBMARINE",pad=all)`, `aes(key="YELLOW SUBMARINE",pad=all,mode=cbc)`} {
-		if r = genJSON(t, "abcdefgh", p); r.pattern("nulpkcs7") != want {
-			t.Errorf("%s has no pattern for the string with its terminator and PKCS#7 padding: %s", p, r.ids())
-		}
-	}
-	// A string that fills its block with the terminator gets a whole block of padding.
-	plain = append([]byte("abcdefghijklmno\x00"), make([]byte, 16)...)
-	for i := 16; i < 32; i++ {
-		plain[i] = 16
-	}
-	if r = genJSON(t, "abcdefghijklmno", `aes(key="YELLOW SUBMARINE",pad=nulpkcs7)`); len(r.Patterns) != 1 || r.Patterns[0].Rendered != hexPattern(aesECB(t, key, plain)) {
-		t.Errorf("pad=nulpkcs7 on 15 bytes: %v", r.Patterns)
-	}
-}
-
-// A5: with kdf= a key set that holds no passwords is refused; it gave the empty password
-// alone under five different names.
-func TestKDFRefusesSetsWithoutPasswords(t *testing.T) {
-	for _, set := range []string{"null", "ff", "seq", "ascii", "rand", "default"} {
-		r := genJSON(t, "abcdefgh", "aes(keys="+set+",kdf=md5)")
-		if errs := r.errors(); r.ExitCode != ExitInvalid || len(errs) != 1 || !strings.Contains(errs[0], "password") {
-			t.Errorf("aes(keys=%s,kdf=md5): exit %d, want it refused: the set holds no passwords, got %q", set, r.ExitCode, errs)
-		}
-	}
-	for _, p := range []string{"aes(kdf=md5)", "aes(keys=common,kdf=md5)", "aes(keys=all,kdf=md5)", "aes(key=hunter2,kdf=md5)"} {
-		if r := genJSON(t, "abcdefgh", p); r.ExitCode != ExitOK {
-			t.Errorf("%s: exit %d, want it accepted: %q", p, r.ExitCode, r.errors())
-		}
-	}
-}
-
-// A6: a digest gives a key of every size it fills, the first 16 bytes of SHA-256 too.
-func TestDigestCutToEveryKeySize(t *testing.T) {
-	plain := append([]byte("abcdefgh"), 8, 8, 8, 8, 8, 8, 8, 8)
-	sum := sha256.Sum256([]byte("password"))
-	r := genJSON(t, "abcdefgh", "aes(keys=common,kdf=sha256,pad=pkcs7)")
-	for _, n := range []int{16, 24, 32} {
-		if want, got := hexPattern(aesECB(t, sum[:n], plain)), r.pattern(fmt.Sprintf("password_sha256_%d", n*8)); got != want {
-			t.Errorf("SHA-256 of password as an AES-%d key is %q, want %s (%s)", n*8, got, want, r.ids())
-		}
-	}
-	if r = genJSON(t, "abcdefgh", "aes(keys=common,kdf=sha256,bits=128,pad=pkcs7)"); len(r.Patterns) != 19 {
-		t.Errorf("bits=128: %d patterns, want 19, one for each password", len(r.Patterns))
-	}
-	if r = genJSON(t, "abcdefgh", "aes(keys=common,kdf=sha1,pad=pkcs7)"); len(r.Patterns) != 19 || !strings.Contains(r.ids(), "password_sha1_128") {
-		t.Errorf("kdf=sha1: %d patterns, want 19, each a 128-bit key, the one size SHA-1 fills: %s", len(r.Patterns), r.ids())
 	}
 }

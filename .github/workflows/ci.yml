@@ -26,9 +26,6 @@ env:
   CEREBRO_REQUIRE_YARA_X: "1"
   # Plain `go test` runs a reduced slice of the long tests; here they run at full size.
   CEREBRO_FULL_TESTS: "1"
-  # The comparisons with OpenSSL and iconv skip themselves when a tool is missing; here that
-  # must be a failure too.
-  CEREBRO_REQUIRE_TOOLS: "1"
   # The linter is built from source at this version, which the Go checksum database vouches
   # for; .golangci.yml is its configuration.
   GOLANGCI_LINT: "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
@@ -63,12 +60,6 @@ jobs:
           dirname "$yr" >> "$GITHUB_PATH"
           "$yr" --version
 
-      - name: The comparison tools are here
-        run: |
-          openssl version
-          openssl list -providers -provider legacy -provider default
-          iconv --version | head -n 1
-
       # Includes TestKitchenSinkAgainstYaraX: every mutation and set, compiled and self-tested.
       - name: go test
         run: go test -timeout 25m ./...
@@ -88,7 +79,7 @@ jobs:
           yr check default.yar
           printf 'kernel32.dll\n' | ./cerebro gen --set stack,tight --arch x64 --max-patterns 10000 --validate yara-x -o stack.yar
           yr check stack.yar
-          ./cerebro gen -s kernel32.dll --set encodings,ciphers,crypto --validate yara-x --format json -q -o report.json
+          ./cerebro gen -s kernel32.dll --set encodings,ciphers,decoded --max-patterns 0 --validate yara-x --format json -q -o report.json
           # More atoms than --max-atoms allows one file: numbered files, each compiled. The
           # limit is given, so the step does not depend on how many atoms the set holds
           # today; internal/cli TestWorkflowSplitStep runs this line as it is written here.
@@ -136,7 +127,6 @@ jobs:
     timeout-minutes: 30
     env:
       CEREBRO_REQUIRE_YARA_X: ""
-      CEREBRO_REQUIRE_TOOLS: ""
       CEREBRO_FULL_TESTS: ""
     steps:
       # The golden files are compared byte for byte: no line-ending conversion on checkout.

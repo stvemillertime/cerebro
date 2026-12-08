@@ -87,15 +87,6 @@ func TestNocaseAfterCaseSensitiveSubstitutionIsRefused(t *testing.T) {
 	}
 }
 
-// A1
-func TestPaddedCipherTailOfOneByteIsNotEmitted(t *testing.T) {
-	for _, in := range []string{"kernel32.dll", "xxxxxxxxxxxl"} {
-		if e := noRules(t, "gen", "-s", in, "-t", "aes(bits=128,offset=5,pad=pkcs7)"); !strings.Contains(e, "rule/none") {
-			t.Errorf("%s:\n%s", in, e)
-		}
-	}
-}
-
 // Q2
 func TestXorRuleDoesNotMatchTheOtherCase(t *testing.T) {
 	rules := writeRules(t, "gen", "-s", "calc", "-t", "xor(1-255)")

@@ -221,7 +221,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 	// string and one hex input: each mutation still compiles and finds its planted samples.
 	// The stack set is compiled in TestStackRulesAgainstCompiledFixtures.
 	full := fullTests(t)
-	skipSet := map[string]bool{"tight": true, "all": true, "encrypted": true} // all holds tight; every key for every architecture is too much for one run; a narrow slice of it follows. encrypted is compiled in TestEncryptedSetCompiles
+	skipSet := map[string]bool{"tight": true, "all": true} // all holds tight; every key for every architecture is too much for one run; a narrow slice of it follows
 	someArch := map[string]bool{"x64": true, "arm64": true, "mipsel": true, "wasm": true}
 	if !full {
 		stdin, hexes = "kernel32.dll\n", hexes[:2]
@@ -265,8 +265,7 @@ func TestKitchenSinkAgainstYaraX(t *testing.T) {
 		`uuencode(mode=whole),xxencode,xxencode(mode=whole),qp,utf7(mode=std),nibbles(base=65),nibbles(base=240),ebcdic|hex,wide|base64(alphabet=bcrypt),base64(alphabet=xx)|wide,` +
 		`xorinc(k=1-3,step=3)|xor,subinc(k=0,step=17),rot13(case=lower),caesar(1-3,case=upper),xorskip(1-255,skip=zero)|hex|nocase,xoralt(5),seedadd(1,op=sub)|base64,subprev|hex,addchain|add(1-3),addxorinc(0x27),` +
 		`deflatefixed(bit=3),utf16le|deflatefixed,utf16le|lenprefix(form=u32le),lenprefix(form=bstr)|base64,` +
-		`aes(pad=all,keys=default),aes(offset=0-15,bits=128),des(offset=0-7,pad=all),des3(keys=seq,mode=cbc,pad=all),blowfish(key=hex:00ff,pad=nul),tea(mode=cbc,endian=big,pad=zero),xtea(keys=ascii,pad=pkcs7),` +
-		`rc4(key=Secret,offset=0-9),rc4(keys=common,drop=768),chacha20(counter=1,offset=3-5),salsa20(counter=2),xxtea(length=true,endian=big),aes|base64,rc4(keys=seq)|xor,des(pad=pkcs7)|hex|nocase,` +
+		`xorkey(keys=all),xorkey(keys=rand)|base64,xorkey(keys=seq,phase=first)|hex|nocase,` +
 		`hash(ror13,endian=big),hash(fnv64a,xor=0xff)|imm_x86,hash(blockapi,module=ntdll.dll)|imm_x86,utf16le|hash(crc32),hash(murmur3,seed=0xdeadc0de,nul=true,wide=true),hash(joaat)|hex|nocase`
 	code, out, _ := run(stdin, append([]string{"gen", "-f", "-", "--set", strings.Join(names, ","), "-t", extra, "--format", "json", "--max-patterns", "0"}, hexes...)...)
 	r := parse(t, out)

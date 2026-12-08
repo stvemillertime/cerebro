@@ -34,6 +34,6 @@ please open an ordinary issue.
 ## What the tool is for
 
 Cerebro is for detection engineering. It writes YARA-X rules, and the encoded forms of
-strings you supply so the rules can find them. The cipher mutations use published
-algorithms and keys that are already public (all-zero keys, common passwords, textbook
-example keys); see [CREDITS.md](CREDITS.md).
+strings you supply so the rules can find them. The keyed mutations use keys that are
+already public (counting sequences, common passwords, textbook example keys); see
+[CREDITS.md](CREDITS.md).

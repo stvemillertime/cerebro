@@ -90,9 +90,9 @@ func TestArchFilterIsSaid(t *testing.T) {
 
 // P8: two pipelines that give one identifier get their own rules.
 func TestPipelinesWithOneIdentifierStayApart(t *testing.T) {
-	_, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "rc4(keys=ascii)", "-t", "rc4(key=ascii)", "--group", "per-pipeline", "--validate", "none", "-q")
+	_, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "xorkey(keys=ascii)", "-t", "xorkey(key=ascii)", "--group", "per-pipeline", "--validate", "none", "-q")
 	if n := strings.Count(out, "\nrule "); n != 2 {
-		t.Errorf("rc4(keys=ascii) and rc4(key=ascii) gave %d rules, want 2:\n%s", n, out)
+		t.Errorf("xorkey(keys=ascii) and xorkey(key=ascii) gave %d rules, want 2:\n%s", n, out)
 	}
 }
 
@@ -110,18 +110,6 @@ func TestXorFullword(t *testing.T) {
 	code, _, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "xor | fullword")
 	if code != ExitOK || !strings.Contains(errOut, "compat/xor-fullword") {
 		t.Errorf("exit %d:\n%s", code, errOut)
-	}
-}
-
-// P15: a literal key that happens to be a derivation's name cites nothing for it.
-func TestLiteralKeyCitesNoDerivation(t *testing.T) {
-	_, out, _ := run("", "gen", "-s", "VirtualAlloc", "-t", "rc4(key=capi)", "--validate", "none", "-q")
-	if strings.Contains(out, "cryptderivekey") {
-		t.Errorf("rc4(key=capi) cites CryptDeriveKey:\n%s", out)
-	}
-	_, out, _ = run("", "gen", "-s", "VirtualAlloc", "-t", "rc4(key=hunter2,kdf=capi)", "--validate", "none", "-q")
-	if !strings.Contains(out, "cryptderivekey") {
-		t.Errorf("rc4(kdf=capi) no longer cites CryptDeriveKey:\n%s", out)
 	}
 }
 

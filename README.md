@@ -1,7 +1,7 @@
 # Cerebro
 
 Cerebro generates rules for **YARA-X**. Classic YARA is not supported. Give it strings such
-as `kernel32.dll` or `VirtualAlloc`; it works out the encoded, encrypted and obfuscated
+as `kernel32.dll` or `VirtualAlloc`; it works out the encoded and obfuscated
 forms malware might carry instead of the plain text, and writes YARA-X rules that find those
 forms. When the YARA-X command-line tool (`yr`) is installed, every rule is compiled and
 every pattern is scanned against a sample built from its own bytes before you get the
@@ -86,17 +86,10 @@ cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 12 rul
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
-cerebro gen -s kernel32.dll --set crypto --keys-file keys.txt
-cerebro estimate -s kernel32.dll --set decoded,crypto  # count patterns without generating
-cerebro gen -s kernel32.dll --set kdf                   # keys derived from common passwords
-cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,mode=cbc)'
-cerebro gen -s kernel32.dll --set iv                    # CBC with the key as IV; CTR, OFB, CFB with a zero IV
-cerebro gen -s kernel32.dll -t 'aes(keys=all,mode=ctr,offset=0-15)'  # CTR under every key of the set, the string at bytes 0 to 15
-cerebro gen -s kernel32.dll --set keyshape              # UTF-16, space-filled, pointer-sized and rand() keys
-cerebro gen -s VirtualAlloc --set encrypted -o va.yar   # every cipher, every key, every mode: about 200,000 patterns
-cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,shape=utf16)'
+cerebro estimate -s kernel32.dll --set decoded,layered # count patterns without generating
+cerebro gen -s kernel32.dll -t 'xorkey(keys=common)'    # repeating XOR under common passwords and filler constants
 cerebro list                                           # every mutation, set, alphabet, key set, wordlist
-cerebro describe aes                                   # parameters, limits, examples, references
+cerebro describe xorkey                                # parameters, limits, examples, references
 cerebro check rules.yar                                # compile rule files with YARA-X
 ```
 
@@ -118,7 +111,7 @@ A mutation is a pipeline: steps joined with `|`, byte steps first, YARA-X modifi
 cerebro gen -s VirtualAlloc -t 'reverse|wide|base64'       # reversed, UTF-16, then base64 at any alignment
 cerebro gen -s VirtualAlloc -t 'add(1-8)|xor'              # (byte + n) ^ k for n = 1..8 and every k
 cerebro gen -s VirtualAlloc -t 'xorb(1-255)|stack_x64(form=store)'   # a tight string
-cerebro gen -s VirtualAlloc -t 'aes(key="YELLOW SUBMARINE")'
+cerebro gen -s VirtualAlloc -t 'xorkey(key=s3cr3t)'       # repeating XOR under a known key, at every position of it
 ```
 
 Cerebro lets YARA-X do the fan-out wherever a modifier can. Single-byte XOR is the `xor`
@@ -140,19 +133,14 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
 | `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 125 |
 | `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
-| `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, RC4 under the guess-free keys written as base64 or hex | about 1,100 |
+| `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, an encoding inside an encoding | about 1,000 |
 | `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plain single-byte XOR, and repeating XOR (`xorkey`) under the common keys, filler constants such as `DEADBEEF` and the counting sequences | about 2,700, so raise `--max-patterns`; more for longer inputs |
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
-| `crypto` | Simple encryption with keys nobody had to guess: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under all-zero, all-`ff`, counting and typed-in keys, common passwords and published example keys. Ciphers only: repeating XOR under these keys is in `decoded` | 588; about 600 to 800 for other lengths |
-| `kdf` | Simple encryption under a key derived from a password: the empty password and the common ones through MD5, SHA-1, SHA-256, Windows `CryptDeriveKey` and OpenSSL `EVP_BytesToKey` without salt (`openssl enc -nosalt -k`), for RC4, AES, DES and Triple DES in ECB and CBC; ChaCha20 and Salsa20 under the SHA-256 | 1,159; about 950 to 1,350 for other lengths |
-| `iv` | Block ciphers in the modes and under the IVs `crypto` leaves out, for AES, DES, Triple DES and Blowfish: CBC with the key as the IV, CBC with a counting or typed-in IV under a key of the same kind, and CTR, OFB, CFB and CFB8 with a zero IV | about 700 to 1,100 |
-| `keyshape` | Simple encryption under a key bent out of shape by a coding slip, for the common passwords and the typed-in text keys: as UTF-16LE, with the terminating zero, filled with spaces or with itself over again, cut to `sizeof(pointer)`; the common passwords hashed as UTF-16LE; and keys filled from `rand()` with no `srand()` on the Microsoft C runtime and glibc | 1,250 to 1,550 |
-| `encrypted` | Every cipher under every key in one set: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA, XXTEA under the key sets as they are, `rand()` keys, the text keys in every shape and the passwords through every derivation, plain and shaped; block ciphers in ECB and in CBC, CTR, OFB, CFB and CFB8 under every IV. No XOR. `crypto`, `kdf`, `iv` and `keyshape` are slices of it. The default `--max-patterns` does not apply to it; write with `-o` | about 200,000 to 220,000 |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
 | `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 590 for all 27 architectures, 41 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 29,400 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 234,000 for all 27 architectures, 200,000 of them from `encrypted` |
+| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 34,000 for all 27 architectures, most of them stack and tight strings |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -195,7 +183,7 @@ path as `rules_001.yar.<pid>-0.tmp` as soon as it is complete, and Cerebro lets 
 Only when the whole run has passed do the files take their names; a run that fails, or is
 stopped with Ctrl-C, removes them and leaves what an earlier run wrote. So an unbudgeted
 `gen` holds a few files' worth of patterns at once, whatever its size: the 27 names of
-`common_windows_dlls` with `--set all` (over a million patterns in 38 files) peak at
+`common_windows_dlls` with `--set all` (about 960,000 patterns in 38 files) peak at
 about 3 GB without validation. What does not shrink: a run whose rules fit in one file
 holds that file; `--max-atoms 0` makes everything one file; and `--format json` or
 `jsonl` is one report of every pattern, so it holds the whole run. Under a budget the
@@ -278,8 +266,8 @@ Cerebro is meant to be driven by programs.
   a warning `output/split` says so, and each file carries its own `yar`. `atoms` is
   Cerebro's estimate, not a figure from YARA-X.
 
-  A pattern's `align` is `any`, `start` or `block`; the cipher patterns also carry
-  `limit`, a sentence saying exactly where they match. `--format jsonl` writes the same
+  A pattern's `align` is `any` or `start`; some patterns also carry `limit`, a sentence
+  saying exactly where they match. `--format jsonl` writes the same
   content as one object per line, each with a `type`: `rule`, `pattern`, `diagnostic`,
   `file`, then a final `summary` holding `version`, `exitCode`, `validation` and `yar`.
 - **Diagnostics.** Each has `severity` (`error`, `warning`, `info`), a stable `code`, a
@@ -326,7 +314,7 @@ Cerebro is meant to be driven by programs.
   architecture gates) is compiled and never scanned. There are no samples that must not
   match, so a pattern that matches too much also passes; the quality rating and the
   warnings are what speak to that. That the mutations are right is the work of the test
-  suite, which holds each transform to known answers from its references, OpenSSL, the
+  suite, which holds each transform to known answers from its references, the
   standard libraries and compiler output (`go test ./...`).
 - Classic YARA (`yara`, `yarac`) is never used. A binary named `yara` is accepted only if
   it identifies itself as YARA-X.
@@ -337,44 +325,15 @@ The rules are narrower than their names can suggest. `cerebro describe ID` state
 mutation's limit, and rule comments repeat it per pattern.
 
 - **Alignment.** Most patterns match the string anywhere in a file. Some match only at the
-  start of the encoded data (base58, base62, stream ciphers at offset 0, XXTEA) or only on a
-  cipher block boundary (the block ciphers). The `align` field says which: `any`, `start`
-  or `block`. CBC is reported as `block` but matches only at the very start of the
-  plaintext; its `limit` text says so.
-- **Encryption** is found only under exactly the keys tried, with an all-zero nonce and an
-  all-zero IV unless `iv=` names another, and only at the positions above. A string shorter than one cipher block matches only when
-  it ends the plaintext or is followed by zero bytes. The `crypto` set is a check for lazy
-  encryption, not a way to find encrypted strings in general.
-- **Keys derived from a password** (`kdf=`, the `kdf` set) are the same check one step on:
-  code that hashes `password` before it encrypts. Only derivations that take nothing but
-  the password are covered: its MD5, SHA-1 or SHA-256 cut to the key size (`kdf=md5`,
-  `sha1`, `sha256`), `CryptDeriveKey` over MD5 and SHA-1 as the Windows enhanced and AES
-  providers do it (`kdf=capi`), and OpenSSL's `EVP_BytesToKey` with one round and no salt
-  over MD5 and SHA-256 (`kdf=evp`), whose CBC patterns use the IV that derivation gives.
-  The passwords are the empty one, the common ones (`keys=common`), yours from
-  `--keys-file`, or one given with `key=`. A step with `kdf=` does not also try the keys
-  as they are: that is the step without it. A salt or an iteration count gives other
-  bytes; a password hashed as UTF-16 or with its terminating zero is `shape=`, below.
-- **Modes and IVs** (`mode=`, `iv=`, the `iv` set) cover the IVs that never change: all
-  zero, the key over again (`iv=key`), a counting sequence or typed-in text (`iv=seq`,
-  `iv=ascii`), or one you know (`iv=hex:…`). CBC, CFB and CFB8 (`mode=cfb8`, what CryptoAPI
-  and .NET do for CFB) match only at the very start of the plaintext. CTR and OFB under a
-  fixed IV are a stream cipher, so `offset=` finds a string at any known position; in CTR
-  the whole block counts up as one big-endian number, or little-endian with
-  `counter=little`. Inside the first block CTR, OFB and CFB give the same bytes. A random
-  IV, a nonce-and-counter layout (GCM, RFC 3686) or a counter that starts at 1 gives other
-  bytes.
-- **Key shapes** (`shape=`, `keys=rand`, the `keyshape` set) cover the slips between a
-  password and the bytes of a key: the text as UTF-16LE (`utf16`), with its terminating
-  zero (`nul`, `utf16nul`), filled to the key size with spaces or with itself where the
-  step alone fills with zero bytes (`space`, `repeat`), and cut to the 4 or 8 bytes of
-  `sizeof(pointer)` (`ptr`). They apply to text keys: `key=`, the passwords of the common
-  set, the typed-in text of `keys=ascii`, and `--keys-file`. A step with `shape=` does not
-  also try the keys as they are, and writes no pattern for a shape that leaves the key
-  unchanged. With `kdf=` the shaped password is what gets hashed. `keys=rand` is a key
-  filled as `key[i] = rand() % 256` with no `srand()` before it, on the Microsoft C runtime
-  and on glibc. A key cut short to fit, a seeded generator, another C library or another
-  way of drawing bytes from `rand()` gives other bytes.
+  start of the encoded data (base58, base62 and a few others). The `align` field says
+  which: `any` or `start`.
+- **No real encryption.** RC4, AES and the other ciphers are not covered. A pattern for an
+  encrypted string matches only when the plaintext, the key and where the string sits in
+  what was encrypted are all guessed right at once; most samples use keys nobody can guess
+  and encrypt strings inside larger buffers. The cipher sets that tried it cost about
+  200,000 patterns per input for that narrow chance, and were removed. Repeating XOR under
+  common and counting keys (`xorkey`, the `decoded` set) stays: it is a decoding loop, not
+  a cipher.
 - **Stack strings.** Compilers reorder and interleave stores; the `gap` and `order` options
   cover the usual cases, not all of them. SuperH has one form for optimised code (`load`)
   and one for what GCC emits without optimisation (`rebase`), and matches nothing in between
@@ -434,11 +393,9 @@ mutation's limit, and rule comments repeat it per pattern.
   pattern.
 - **Length prefixes** (`layout`) match only when the input is the whole stored string.
 - **No keys or schemes of single malware families.** A key is built in only when anybody
-  might have used it: all zero, counting bytes, typed-in text, a common password, a filler
-  constant such as `DEADBEEF`. The key sets are the same for the ciphers and for repeating
-  XOR: `xorkey(keys=common)`, `xorkey(keys=seq)`, `xorkey(keys=all)` (`null` and `ff` are
-  single-byte XOR, which the `xor` modifier does). A key from a report on one family goes
-  in `--keys-file` or `-t 'rc4(key=…)'`; `xorkey` takes `keys=file` too. The one exception
+  might have used it: counting bytes, typed-in text, a common password, a filler constant
+  such as `DEADBEEF`: `xorkey(keys=common)`, `xorkey(keys=seq)`, `xorkey(keys=all)`. A key
+  from a report on one family goes in `-t 'xorkey(key=…)'`. The one exception
   is a few base64 alphabets that reports give for a family: they are taken by name
   (`base64(alphabet=lowzero)`), no set uses them, and `cerebro list` shows each with its
   family and report; [CREDITS.md](CREDITS.md) lists the sources.
@@ -467,9 +424,7 @@ mutation's limit, and rule comments repeat it per pattern.
   final XOR goes in `-t`: `hash(djb2,seed=0,case=upper)`, `hash(fnv1a,xor=0x67f)`. The
   seeds that public sources give are part of the `hash` set. A hash routine
   that is none of the listed algorithms (many families have their own) gives no pattern.
-- **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, RC2/RC5/RC6, 128-bit ChaCha20/Salsa20 keys,
-  salted key derivations (PBKDF2, `Rfc2898DeriveBytes`, `PasswordDeriveBytes`, `openssl enc` with its default salt), the 40-bit
-  `CryptDeriveKey` keys of the Windows base provider, and plain
+- **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, real ciphers (see above), and plain
   single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`
   modifiers).
 - **What a pattern would match beyond its mutation is left out.** A step that leaves the
@@ -519,7 +474,7 @@ mutation's limit, and rule comments repeat it per pattern.
 - **Not checked against an outside source.** `fallchill` and the base64 alphabets taken
   from malware reports have not been checked against an encoded sample from the wild. No
   MSVC object is among the compiler fixtures. `utf7` is checked against iconv, Python and
-  Perl, not .NET's `UTF7Encoding`. Blowfish reads its blocks big-endian only.
+  Perl, not .NET's `UTF7Encoding`.
 - **Known rough edges.** Patterns of one to three bytes are rated weak but still written,
   and the same pattern can sit in two rules, since duplicates are dropped within a rule.
   The atom estimate runs two to three times high for x86 and ARM, so those rules are
@@ -534,7 +489,7 @@ Cerebro follows [semantic versioning](https://semver.org/). Before 1.0 a minor v
 (0.1 to 0.2) may break what is listed here, and the release notes will say so; a patch
 version will not. From 1.0 on, only a major version may. The compatibility surface is:
 
-- **Mutation ids and their parameter names** (`flipflop`, `aes(key=…,mode=…)`), and the
+- **Mutation ids and their parameter names** (`flipflop`, `xorkey(key=…,phase=…)`), and the
   pipeline syntax.
 - **Set names.** What a set holds may grow in a minor version; `cerebro describe SET` lists
   the pipelines of the version you run.
@@ -559,9 +514,8 @@ go test -race ./...                             # the quick run under the race d
 golangci-lint run ./...                         # .golangci.yml; CI runs v2.15.0
 ```
 
-Tests that need YARA-X or `openssl` are skipped when those are missing; set
-`CEREBRO_REQUIRE_YARA_X=1` to make a missing YARA-X a failure and `CEREBRO_REQUIRE_TOOLS=1` a
-missing `openssl` (3 or later, with its legacy provider) or `iconv`, as CI does. The stack-string
+Tests that need YARA-X are skipped when it is missing; set `CEREBRO_REQUIRE_YARA_X=1` to
+make a missing YARA-X a failure, as CI does. The stack-string
 fixtures in `testdata/stackstrings/` are compiler output, and those in
 `testdata/stackstrings/asm/` hand-written push and callover shellcode; each directory's
 `build.sh --docker` rebuilds them, only when the fixtures change.

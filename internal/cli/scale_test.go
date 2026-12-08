@@ -8,12 +8,12 @@ import (
 )
 
 // One pipeline can make millions of patterns from one input. Over the budget, the run
-// stops instead of building every one of them to count them: this run took 7 seconds and
-// allocated 10 GB. What it still allocates is the step's own work, 1.9 million ciphertexts.
+// stops instead of building every one of them to count them: this one makes 92,000.
+// What it still allocates is the steps' own work.
 func TestBudgetStopsARunawayPipeline(t *testing.T) {
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	code, out, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "rc4(keys=all,offset=0-65535)", "--validate", "none")
+	code, out, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "xorkey(keys=all) | add(1-255)", "--validate", "none")
 	runtime.ReadMemStats(&after)
 	if code != ExitInvalid || out != "" || strings.Count(errOut, "error[") != 1 || !strings.Contains(errOut, "error[budget/exceeded]") || !strings.Contains(errOut, "budget of 2000") {
 		t.Errorf("exit %d, out %q, stderr %q", code, out, errOut)

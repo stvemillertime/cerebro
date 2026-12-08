@@ -62,9 +62,6 @@ What to generate:
   --set NAMES      comma-separated sets (default: default)
   -t PIPELINES     comma-separated pipelines, e.g. -t 'reverse,flipflop|wide,add(1-8)|xor'
                    steps are joined with |; byte steps first, YARA-X modifiers last
-  --keys-file FILE keys for the cipher mutations, one per line: text, or hex digits after hex:
-                   (# starts a comment line; spaces are part of a key); every cipher step
-                   tries them next to its key set, except a step given its own key=
   --arch LIST      keep stack-string patterns only for these architectures, e.g. x64,arm64
                    (default: all; see: cerebro list)
 
@@ -104,7 +101,6 @@ Examples:
   printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
   cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
   cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
-  cerebro gen -s kernel32.dll --set crypto --keys-file keys.txt
 `
 
 type multi []string
@@ -216,8 +212,7 @@ type genFlags struct {
 	strs, files, lists, hexes, pipes, tags, metas multi
 	set, format, out, validate, yaraX, archs      string
 	strict, quiet                                 bool
-	keysFile                                      string
-	noBudget                                      bool   // --set all or encrypted with no --max-patterns given
+	noBudget                                      bool   // --set all with no --max-patterns given
 	noBudgetSet                                   string // the set that lifted it, for the estimate's verdict
 	o                                             gen.Options
 }
@@ -258,7 +253,6 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.BoolVar(&g.o.NoComments, "no-comments", false, "")
 	fl.BoolVar(&g.o.NoDedupe, "no-dedupe", false, "")
 	fl.StringVar(&g.archs, "arch", "", "")
-	fl.StringVar(&g.keysFile, "keys-file", "", "")
 	fl.BoolVar(&g.o.ArchGate, "arch-gate", false, "")
 	if err := fl.Parse(args); err != nil {
 		return g, err
@@ -310,18 +304,6 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		if strings.TrimSpace(g.archs) != "all" { // all names none in particular: twins still fold
 			g.o.Archs = ids
 		}
-	}
-	if g.keysFile != "" {
-		fh, err := os.Open(g.keysFile)
-		if err != nil {
-			return g, fmt.Errorf("--keys-file: %v", err)
-		}
-		keys, err := transform.ReadKeys(fh)
-		_ = fh.Close() // read, not written: nothing is lost with it
-		if err != nil {
-			return g, fmt.Errorf("--keys-file %s: %v", g.keysFile, err)
-		}
-		g.o.FileKeys = keys
 	}
 	for _, t := range g.tags {
 		if gen.RuleName(t) != t {
@@ -430,13 +412,13 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	if err != nil {
 		return g, err
 	}
-	// The sets all and encrypted are over the default budget for any input, and naming one
+	// The set all is over the default budget for any input, and naming it
 	// asks for all of it: the default is for what was not asked for by name. A budget that
 	// is given holds.
 	budgetGiven := false
 	fl.Visit(func(f *flag.Flag) { budgetGiven = budgetGiven || f.Name == "max-patterns" })
 	for _, name := range strings.Split(g.set, ",") {
-		if n := strings.TrimSpace(name); (n == "all" || n == "encrypted") && !budgetGiven {
+		if n := strings.TrimSpace(name); n == "all" && !budgetGiven {
 			g.noBudget, g.noBudgetSet, g.o.MaxPatterns = true, n, 0
 		}
 	}
@@ -878,8 +860,6 @@ func alignLimit(align string) string {
 	switch align {
 	case transform.AlignStart:
 		return "Matches only when the string is the start of (or all of) the encoded data."
-	case transform.AlignBlock:
-		return "Matches only when the string starts on a cipher block boundary."
 	}
 	return ""
 }
@@ -928,7 +908,7 @@ func (e env) list(args []string) int {
 		enc := json.NewEncoder(e.stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		return e.report(enc, map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "keyDerivations": transform.KDFs, "keyShapes": transform.KeyShapes, "ivs": transform.IVChoices, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()}, ExitOK)
+		return e.report(enc, map[string]any{"version": gen.Version, "transforms": ts, "sets": sets.All(), "alphabets": transform.Base64Alphabets(), "keySets": transform.KeySets, "commonKeys": transform.CommonKeys, "lists": listNames(), "groupings": gen.Groupings, "architectures": arch.IDs()}, ExitOK)
 	}
 	fmt.Fprintln(e.stdout, "MUTATIONS (use in -t; chain with |; details: cerebro describe ID)")
 	for _, fam := range transform.Families {
@@ -964,40 +944,16 @@ func (e env) list(args []string) int {
 			fmt.Fprintf(e.stdout, "  %-10s %s: %s\n             %s\n             %s\n", a.Name, a.Family, a.Desc, a.Chars, a.Ref)
 		}
 	}
-	fmt.Fprintln(e.stdout, "\nKEY SETS (for the cipher mutations: aes(keys=default), rc4(keys=common); one pattern per key)")
+	fmt.Fprintln(e.stdout, "\nKEY SETS (for xorkey: xorkey(keys=common), xorkey(keys=all); one group of patterns per key)")
 	for _, k := range transform.KeySets {
 		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
 	}
-	fmt.Fprintln(e.stdout, "  In a pattern identifier a key is named by its tag (null, seq0, hexlc, …), then the key size in bits if the cipher has several.")
+	fmt.Fprintln(e.stdout, "  In a pattern identifier a key is named by its tag (seq0, hexlc, password, …); a generated key is followed by its size in bits (seq0_32).")
 	fmt.Fprintln(e.stdout, "  The common set, by tag:")
 	for _, k := range transform.CommonKeys {
-		src := k.Source
-		if k.IV != "" {
-			src += fmt.Sprintf(" (IV %q, with iv=all)", k.IV)
-		}
-		fmt.Fprintf(e.stdout, "    %-11s %-34s %s\n", k.Tag, k.Key, src)
+		fmt.Fprintf(e.stdout, "    %-11s %-18s %s\n", k.Tag, k.Key, k.Source)
 	}
-	fmt.Fprintf(e.stdout, "  xorkey takes the sets with keys of more than one byte value (%s): seq and ascii at 4, 8 and 16 bytes, the common keys at their own length.\n", strings.Join(transform.XorKeySets, ", "))
-	var passwords []string
-	for _, k := range transform.CommonKeys {
-		if k.Password {
-			passwords = append(passwords, k.Tag)
-		}
-	}
-	fmt.Fprintf(e.stdout, "\nKEY DERIVATIONS (for the cipher mutations: aes(keys=common,kdf=md5), rc4(key=hunter2,kdf=all); the key is derived from a password, and the key sets themselves are not tried)\n")
-	fmt.Fprintf(e.stdout, "  The passwords: the empty one (tag empty), the keys of --keys-file, and with keys=common or all the passwords of the common set (%s).\n", strings.Join(passwords, ", "))
-	for _, k := range transform.KDFs {
-		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
-	}
-	fmt.Fprintln(e.stdout, "\nKEY SHAPES (for the cipher mutations: rc4(keys=all,shape=all), aes(key=hunter2,shape=utf16), aes(keys=common,kdf=capi,shape=utf16); a text key as a coding slip leaves it, and the keys as they are are not tried)")
-	fmt.Fprintln(e.stdout, "  The text keys: the one given with key=, the keys of --keys-file, with keys=common or all the passwords of the common set, and with keys=ascii, default or all the typed-in text of the set ascii. With kdf=: the passwords of that step.")
-	for _, k := range transform.KeyShapes {
-		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
-	}
-	fmt.Fprintln(e.stdout, "\nIVS (for the block ciphers in every mode but ecb: aes(mode=cbc,iv=key), des3(keys=seq,mode=cbc,iv=seq); every IV is tried with every key of the step)")
-	for _, c := range transform.IVChoices {
-		fmt.Fprintf(e.stdout, "  %-10s %s\n", c.Name, c.Desc)
-	}
+	fmt.Fprintln(e.stdout, "  seq, ascii and rand are tried at 4, 8 and 16 bytes, the common keys at their own length; a key of one byte value is left out, as the xor modifier does that.")
 	fmt.Fprintf(e.stdout, "\nARCHITECTURES (use with --arch)\n  %s\n", strings.Join(arch.IDs(), ", "))
 	fmt.Fprintln(e.stdout, "\nWORDLISTS (use with --list)")
 	for _, n := range listNames() {

@@ -56,12 +56,11 @@ type Options struct {
 	NoComments  bool
 	NoDedupe    bool
 	MinQuality  string
-	MaxPatterns int             // 0 = no budget; over it the run stops and makes no rules
-	CountOnly   bool            // count and size the patterns without keeping them, for estimate: a Pattern has only Pipeline, Family, Arch and Atoms, and many are one
-	Archs       []string        // keep only stack-string pipelines for these architectures; empty keeps all
-	ArchGate    bool            // gate each stack-string rule on a file header naming its architecture
-	MaxAtoms    int             // estimated YARA-X atoms per output file; 0 = one file whatever its size
-	FileKeys    []transform.Key // the keys of --keys-file, for the cipher steps that take a key set
+	MaxPatterns int      // 0 = no budget; over it the run stops and makes no rules
+	CountOnly   bool     // count and size the patterns without keeping them, for estimate: a Pattern has only Pipeline, Family, Arch and Atoms, and many are one
+	Archs       []string // keep only stack-string pipelines for these architectures; empty keeps all
+	ArchGate    bool     // gate each stack-string rule on a file header naming its architecture
+	MaxAtoms    int      // estimated YARA-X atoms per output file; 0 = one file whatever its size
 }
 
 // Source records an input/pipeline pair that produced a pattern.
@@ -137,7 +136,7 @@ func addUnique(list []string, v string) []string {
 func align(pl *pipeline.Pipeline) string {
 	a := transform.AlignAny
 	for _, s := range pl.Steps {
-		if s.T.Align == transform.AlignBlock || (s.T.Align == transform.AlignStart && a == transform.AlignAny) {
+		if s.T.Align == transform.AlignStart {
 			a = s.T.Align
 		}
 	}
