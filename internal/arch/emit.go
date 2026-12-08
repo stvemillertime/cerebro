@@ -390,8 +390,10 @@ func result(p piece) (*Result, error) {
 	for len(t) > 0 && idle(t[len(t)-1]) {
 		t = t[:len(t)-1]
 	}
-	if len(p.asm[0]) > maxMatch {
-		return nil, SkipError(fmt.Sprintf("the code for a string this long spans more than %d bytes, the longest match YARA-X finds for a pattern with jumps, skipped", maxMatch))
+	// The longest code the pattern stands for, not the shortest: a match YARA-X can't find in
+	// the long encodings (disp32 for disp8) would be a silent miss.
+	if len(p.asm[0]) > maxMatch || longest(t) > maxMatch {
+		return nil, SkipError(fmt.Sprintf("the code for a string this long can span more than %d bytes, the longest match YARA-X finds for a pattern with jumps, skipped", maxMatch))
 	}
 	r := &Result{Tokens: t, Samples: [][]byte{p.asm[0]}}
 	if string(p.asm[1]) != string(p.asm[0]) && len(p.asm[1]) <= maxMatch {

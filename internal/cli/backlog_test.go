@@ -155,3 +155,17 @@ func yrMatches(t *testing.T, rules, path string) bool {
 	}
 	return strings.TrimSpace(string(out)) != ""
 }
+
+// S7: a stack string whose longest code is past what YARA-X can match is skipped with its
+// reason, not written as a pattern that misses the long encodings.
+func TestLongStackStringIsSkipped(t *testing.T) {
+	needEngine(t)
+	long := strings.Repeat("A", 699) + "B"
+	code, _, errOut := run("", "gen", "-s", long, "-t", "stack_x64(store)")
+	if code != ExitInvalid || strings.Contains(errOut, "selftest/miss") || !strings.Contains(errOut, "longest match YARA-X finds") {
+		t.Errorf("700 characters: exit %d\n%s", code, errOut)
+	}
+	if code, _, errOut := run("", "gen", "-s", strings.Repeat("A", 299)+"B", "-t", "stack_x64(store)"); code != ExitOK {
+		t.Errorf("300 characters: exit %d\n%s", code, errOut)
+	}
+}

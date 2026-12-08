@@ -493,8 +493,9 @@ func TestCipherPatternLimits(t *testing.T) {
 		{"des(offset=3)", long, "blk", "only at position 3 of a 8-byte block; its first 5 bytes are not matched"},
 		{"rc4", long, "", "only at the start of the encrypted data"},
 		{"rc4(offset=5)", long, "", "only at position 5 of the encrypted data"},
-		{"rc4(drop=768,offset=5)", long, "", "only at position 773 of the encrypted data"},
-		{"chacha20(counter=1)", long, "", "only at position 64 of the encrypted data"},
+		{"rc4(drop=768)", long, "", "only at the start of the encrypted data, with the first 768 keystream bytes skipped"},
+		{"rc4(drop=768,offset=5)", long, "", "only at position 5 of the encrypted data, with the first 768 keystream bytes skipped"},
+		{"chacha20(counter=1)", long, "", "only at the start of the encrypted data, with the first 64 keystream bytes skipped"},
 		{"xxtea", long, "", "only as the entire plaintext"},
 		{"aes(bits=128) | base64", long, "blk", "only on a 16-byte block boundary of the plaintext"}, // a later step keeps it
 	} {

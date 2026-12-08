@@ -101,9 +101,14 @@ func (c streamCipher) transform() *Transform {
 					for i, x := range in {
 						b[i] = x ^ stream[base+o.V+i]
 					}
+					// drop= and counter= move the keystream, not the string: with offset 0 the
+					// string is still the start of the encrypted data.
 					limit := "only at the start of the encrypted data"
-					if pos := base + o.V; pos > 0 {
-						limit = fmt.Sprintf("only at position %d of the encrypted data", pos)
+					if o.V > 0 {
+						limit = fmt.Sprintf("only at position %d of the encrypted data", o.V)
+					}
+					if base > 0 {
+						limit += fmt.Sprintf(", with the first %d keystream bytes skipped", base)
 					}
 					out = append(out, Variant{Bytes: b, Name: tags(k.Tag, offsetTag(o)), Limit: limit})
 				}

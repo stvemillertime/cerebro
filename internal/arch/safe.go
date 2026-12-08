@@ -3,6 +3,7 @@ package arch
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/stvemillertime/cerebro/internal/ir"
 )
@@ -19,6 +20,29 @@ const maxAltJump = 10
 // bytes (measured: 4073 matched, 4173 did not). A string long enough for its code to pass
 // that can still match where the gaps are short.
 const maxMatch = 4000
+
+// longest is the most bytes a match of the tokens can span.
+func longest(tokens []ir.HexToken) int {
+	n := 0
+	for _, t := range tokens {
+		switch t.T {
+		case ir.TJump:
+			if t.Max < 0 { // unbounded: emitters write none, but it has no end
+				return math.MaxInt / 2
+			}
+			n += t.Max
+		case ir.TAlt:
+			most := 0
+			for _, o := range t.Options {
+				most = max(most, longest(o))
+			}
+			n += most
+		default:
+			n++
+		}
+	}
+	return n
+}
 
 func hasAlt(tokens []ir.HexToken) bool {
 	for _, t := range tokens {
