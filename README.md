@@ -18,7 +18,7 @@ of the strings you supply. The rules label a technique ("this file holds `Virtua
 with its byte pairs swapped"); they are not a verdict that a file is malicious.
 
 This tool continues [Stairwell's Cerebro](https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations)
-and the idea behind it, [hunting with weak signals](https://stairwell.com/news/hunting-with-weak-signals/).
+and the idea behind it, [hunting with weak signals](https://stairwell.com/resources/hunting-with-weak-signals/).
 Every source is credited in [CREDITS.md](CREDITS.md).
 
 ## Install
