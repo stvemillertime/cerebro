@@ -1,0 +1,12 @@
+
+obj/x64/push_xor.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: 45 31 e4                     	xorl	%r12d, %r12d
+       3: 41 54                        	pushq	%r12
+       5: 48 b8 6b 65 72 6e 65 6c 33 32	movabsq	$3617354108609127787, %rax # imm = 0x32336C656E72656B
+       f: 50                           	pushq	%rax
+      10: 48 89 e1                     	movq	%rsp, %rcx
+      13: c3                           	retq

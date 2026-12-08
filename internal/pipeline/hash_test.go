@@ -167,9 +167,12 @@ func TestHashStepErrors(t *testing.T) {
 		"hash(ror13,xor=0x1ffffffff)":           "32 bits",
 		"hash(ror13,module=kernel32.dll)":       "only with alg=blockapi",
 		"hash(blockapi)":                        "needs module",
-		"hash(blockapi,module=a,seed=1)":        "does not apply to alg=blockapi",
-		"hash(blockapi,module=a,wide=true)":     "does not apply to alg=blockapi",
-		"hash(ror13) | nocase":                  "nocase",
+		// block_api hashes the name as the loader keeps it, extension and all: without
+		// .dll the value is one no stub computes.
+		"hash(blockapi,module=kernel32)":    "kernel32.dll",
+		"hash(blockapi,module=a,seed=1)":    "does not apply to alg=blockapi",
+		"hash(blockapi,module=a,wide=true)": "does not apply to alg=blockapi",
+		"hash(ror13) | nocase":              "nocase",
 	} {
 		if _, err := Resolve(step); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want an error with %q", step, err, want)

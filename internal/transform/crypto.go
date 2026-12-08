@@ -79,8 +79,9 @@ func (c streamCipher) transform() *Transform {
 	c.ks.nonce = c.nonce
 	return &Transform{ValueRefs: kdfRefs(), ID: c.id, Family: "crypto", Kind: Bytes, Label: c.label, Desc: c.desc + keysNote, Limits: c.limits(), Align: AlignStart, CaseSensitive: true, NamedIdents: true,
 		Refs: c.refs, Examples: c.examples, MinLen: 4, // fewer bytes of ciphertext than that match everywhere
-		Params: append(append(append([]ParamSpec(nil), keyParams...), offsetParam), c.extra...),
-		Check:  func(p Params) error { _, err := resolveKeys(p, c.id, c.ks); return err },
+		Params:       append(append(append([]ParamSpec(nil), keyParams...), offsetParam), c.extra...),
+		Check:        func(p Params) error { _, err := resolveKeys(p, c.id, c.ks); return err },
+		FileKeyNotes: func(p Params) []string { return cipherKeyNotes(p, c.id, c.ks) },
 		Apply: func(in []byte, p Params) ([]Variant, error) {
 			keys, err := resolveKeys(p, c.id, c.ks)
 			if err != nil {
@@ -282,6 +283,7 @@ func (c blockCipher) transform() *Transform {
 			_, err := resolveKeys(p, c.id, c.sizes(p))
 			return err
 		},
+		FileKeyNotes: func(p Params) []string { return cipherKeyNotes(p, c.id, c.sizes(p)) },
 		Apply: func(in []byte, p Params) ([]Variant, error) {
 			keys, err := resolveKeys(p, c.id, c.sizes(p))
 			if err != nil {
@@ -519,8 +521,9 @@ func init() {
 			Limits: "Matches only when the string is the entire plaintext: every output byte depends on every input byte, so a string inside a longer message cannot be matched at all. A different key gives unrelated bytes.",
 			Params: append(append([]ParamSpec(nil), keyParams...), endianParam,
 				ParamSpec{Name: "length", Type: "bool", Desc: "Append the length of the string as a final 32-bit word before encrypting", Default: false}),
-			Check: func(p Params) error { _, err := resolveKeys(p, "xxtea", keySizes{fixed: []int{16}}); return err },
-			Apply: xxteaApply},
+			Check:        func(p Params) error { _, err := resolveKeys(p, "xxtea", keySizes{fixed: []int{16}}); return err },
+			FileKeyNotes: func(p Params) []string { return cipherKeyNotes(p, "xxtea", keySizes{fixed: []int{16}}) },
+			Apply:        xxteaApply},
 	)
 }
 

@@ -1,5 +1,7 @@
 package arch
 
+import "math/bits"
+
 // AArch64, 32-bit ARM (A32) and Thumb / Thumb-2. Free fields: t is the register that
 // carries the value, n the base register, o the stack offset.
 
@@ -9,16 +11,71 @@ func arm64Store(size string) Seq {
 	return Seq{one(size + "11100! 00 ???? oooooooo 111!1 ttttt")}
 }
 
+// bitmaskImm encodes v as an AArch64 logical immediate for a register of size bits (32
+// or 64): the 13 bits N:immr:imms. Such a value is one element of 2 to size bits, a
+// rotated run of ones, repeated to fill the register. ok is false for any other value.
+func bitmaskImm(v uint64, size int) (field uint64, ok bool) {
+	full := ^uint64(0) >> (64 - size)
+	v &= full
+	if v == 0 || v == full {
+		return 0, false
+	}
+	e := size
+	for e > 2 { // the smallest element the value repeats
+		h := e / 2
+		if m := uint64(1)<<h - 1; v&m != v>>h&m {
+			break
+		}
+		e = h
+	}
+	mask := ^uint64(0) >> (64 - e)
+	elem := v & mask
+	ones := bits.OnesCount64(elem)
+	run := uint64(1)<<ones - 1
+	for r := 0; r < e; r++ {
+		if (run>>r|run<<(e-r))&mask == elem {
+			n := uint64(0)
+			if e == 64 {
+				n = 1
+			}
+			imms := (^uint64(e-1)<<1 | uint64(ones-1)) & 0x3f
+			return n<<12 | uint64(r)<<6 | imms, true
+		}
+	}
+	return 0, false
+}
+
+// arm64Orr is mov of a bitmask immediate, orr from the zero register, for a value of size
+// bits. GCC and clang take it over movz and movk, but not over a movz or movn that loads
+// the value alone.
+func arm64Orr(sf string, size int) Part {
+	return Part{Alts: []Alt{{Bits: sf + "01 100100" + rep("a", 13) + "11111 ttttt"}}, Enc: func(v uint64) (uint64, bool) {
+		notZero, notOnes := 0, 0 // the halfwords a movz, and a movn, would have to set
+		for sh := 0; sh < size; sh += 16 {
+			if h := v >> sh & 0xffff; h != 0 {
+				notZero++
+			}
+			if h := v >> sh & 0xffff; h != 0xffff {
+				notOnes++
+			}
+		}
+		if notZero <= 1 || notOnes <= 1 {
+			return 0, false
+		}
+		return bitmaskImm(v, size)
+	}}
+}
+
 func arm64(id, label string, dataBE bool) *Arch {
 	movz := "0101 0010 100" + rep("a", 16) + "ttttt"                                              // movz w, #imm16
 	movk := func(sf, hw string) string { return sf + "111 0010 1" + hw + rep("a", 16) + "ttttt" } // movk, lsl #(16*hw)
 	return &Arch{ID: id, Label: label, Unit: 4, DataBE: dataBE, Sample: map[byte]uint64{'t': 8},
-		Notes: "Models mov (movz) with movk for wider values, then strb/strh/str through sp or x29. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.",
+		Notes: "Models mov (movz) with movk for wider values, and mov of a bitmask immediate (orr) for a value such as \"pppp\" that is one, then strb/strh/str through sp or x29. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.",
 		Load: map[int]Seq{
 			1: {one(movz)},
 			2: {one(movz)},
-			4: {one(movz), {Alts: []Alt{{Bits: movk("0", "01")}}, Shift: 16, ZeroSkip: true}},
-			8: {one("1101 0010 100" + rep("a", 16) + "ttttt"), {Alts: []Alt{{Bits: movk("1", "01")}}, Shift: 16, ZeroSkip: true},
+			4: {arm64Orr("0", 32), one(movz), {Alts: []Alt{{Bits: movk("0", "01")}}, Shift: 16, ZeroSkip: true}},
+			8: {arm64Orr("1", 64), one("1101 0010 100" + rep("a", 16) + "ttttt"), {Alts: []Alt{{Bits: movk("1", "01")}}, Shift: 16, ZeroSkip: true},
 				{Alts: []Alt{{Bits: movk("1", "10")}}, Shift: 32, ZeroSkip: true}, {Alts: []Alt{{Bits: movk("1", "11")}}, Shift: 48, ZeroSkip: true}},
 		},
 		Save: map[int]Seq{1: arm64Store("00"), 2: arm64Store("01"), 4: arm64Store("10"), 8: arm64Store("11")},

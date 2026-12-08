@@ -740,13 +740,6 @@ func (a *Arch) callOver(data []byte, o Options) (*Result, error) {
 	if pad := (c.Align - len(data)%c.Align) % c.Align; pad > 0 {
 		p.asm[0], p.asm[1] = append(p.asm[0], make([]byte, pad)...), append(p.asm[1], make([]byte, pad)...)
 	}
-	if c.After != nil {
-		after, err := a.seq(c.After, 0, 0, "", 0)
-		if err != nil {
-			return nil, err
-		}
-		p.add(after)
-	}
 	return result(p)
 }
 

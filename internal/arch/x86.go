@@ -77,8 +77,10 @@ func x86(id, label, notes string, x64 bool) *Arch {
 			4: save("", "10001001"),          // mov [..], r32
 		},
 		// push imm32, or push imm8 for a small value: assemblers pick the short form
-		Push: &PushSpec{Size: 4, Op: Seq{{Alts: []Alt{{Bits: "01101000" + imm(4)}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}, Zero: Seq{one(pushI8 + "00000000")}},
-		Call: &CallSpec{Op: Seq{one("11101000" + imm(4))}, Imm: func(n int) uint64 { return uint64(n) }, Align: 1, After: Seq{one(popReg)}},
+		Push: &PushSpec{Size: 4, Op: Seq{{Alts: []Alt{{Bits: "01101000" + imm(4)}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}, Zero: pushZero(x64)},
+		// The call over the string is all the pattern holds: what follows may pop the
+		// address (pop esi), or take it as the argument it already is (call [LoadLibraryA]).
+		Call: &CallSpec{Op: Seq{one("11101000" + imm(4))}, Imm: func(n int) uint64 { return uint64(n) }, Align: 1},
 	}
 	if x64 {
 		movabs := "0100100? " + movR32 + imm(8) // movabs r64, imm64
@@ -89,7 +91,7 @@ func x86(id, label, notes string, x64 bool) *Arch {
 		// A push of r8 to r15 has a REX prefix of its own (49 ba .. 41 52 for r10): without
 		// it the byte after the movabs pushes one of the first eight registers, which do
 		// not hold the string.
-		a.Push = &PushSpec{Size: 8, Zero: Seq{one(pushI8 + "00000000")},
+		a.Push = &PushSpec{Size: 8, Zero: pushZero(true),
 			Op: Seq{{Alts: []Alt{{Bits: "01001000 " + movR32 + imm(8) + popRegAsPush}, {Bits: "01001001 " + movR32 + imm(8) + "01000001 " + popRegAsPush},
 				{Bits: "01101000" + imm(4), Max: 0x7fffffff}, {Bits: pushI8 + imm(1), Max: 0x7f}}}}}
 	}
@@ -98,10 +100,21 @@ func x86(id, label, notes string, x64 bool) *Arch {
 
 const popRegAsPush = "0101 0???" // push r64
 
+// pushZero is the push of a terminator of its own: push 0, or the push of a register that
+// holds zero (xor eax, eax; push eax), the other way shellcode writes it. Which register
+// holds zero, and where it was zeroed, is left open; on x64 it can be r8 to r15.
+func pushZero(x64 bool) Seq {
+	alts := []Alt{{Bits: pushI8 + "00000000"}, {Bits: popRegAsPush}}
+	if x64 {
+		alts = append(alts, Alt{Bits: "01000001 " + popRegAsPush})
+	}
+	return Seq{{Alts: alts}}
+}
+
 func x86Archs() {
 	register(
 		x86("x86", "x86 (32-bit)",
-			"Stores are matched through ebp or esp with an 8- or 32-bit displacement, and with base=reg through another register that holds the buffer's address, as size-optimised code does (lea rdi, [rsp+8]; mov byte [rdi+1], 'i'). With base=reg a chunk that comes three times or more in the string may also be stored from a register that holds it (mov al, 'l'; mov [rdi+6], al). A compiler may interleave other code or reorder the stores; gap and order cover the usual cases.", false),
+			"Stores are matched through ebp or esp with an 8- or 32-bit displacement, and with base=reg through another register that holds the buffer's address, as size-optimised code does (lea rdi, [rsp+8]; mov byte [rdi+1], 'i'). With base=reg a chunk that comes three times or more in the string may also be stored from a register that holds it (mov al, 'l'; mov [rdi+6], al). A compiler may interleave other code or reorder the stores; gap and order cover the usual cases. A terminator pushed on its own is push 0 or the push of any register, taken to hold zero (xor eax, eax; push eax). A call over the string is matched up to the string's end: what follows may pop the address or pass it on as an argument.", false),
 		x86("x64", "x64 (64-bit x86)",
 			"As x86, plus REX-prefixed stores and movabs of eight bytes at a time followed by a store. The push form is movabs into a register followed by a push of it.", true),
 	)

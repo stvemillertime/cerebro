@@ -1,0 +1,12 @@
+
+obj/x86/push_xor.o:	file format elf32-i386
+
+Disassembly of section .text:
+
+00000000 <.text>:
+       0: 31 c0                        	xorl	%eax, %eax
+       2: 50                           	pushl	%eax
+       3: 68 65 6c 33 32               	pushl	$842230885              # imm = 0x32336C65
+       8: 68 6b 65 72 6e               	pushl	$1852990827             # imm = 0x6E72656B
+       d: 89 e0                        	movl	%esp, %eax
+       f: c3                           	retl

@@ -58,6 +58,27 @@ type Part struct {
 	// ZeroSkip marks an instruction that only adds bits to a value another instruction
 	// started (movk, movt, lui/ori): compilers leave it out when its bits are all zero.
 	ZeroSkip bool
+	// Enc marks an instruction that loads the whole value by itself, in an immediate field
+	// that is not the value's bits but an encoding of it: AArch64's orr from the zero
+	// register with a bitmask immediate. Enc gives the field, or false for a value the
+	// instruction cannot load or that compilers load otherwise. When it gives one, this
+	// part is the whole sequence; when not, the part is left out. Only a value whose bits
+	// are all known can be encoded.
+	Enc func(val uint64) (field uint64, ok bool)
+}
+
+// whole picks the parts of s that load val: a part with Enc that takes the value alone,
+// or else every part without Enc.
+func (s Seq) whole(val, known uint64) Seq {
+	var rest Seq
+	for _, p := range s {
+		if p.Enc == nil {
+			rest = append(rest, p)
+		} else if _, ok := p.Enc(val); ok && known == ^uint64(0) {
+			return Seq{p}
+		}
+	}
+	return rest
 }
 
 // Seq is a sequence of parts: one instruction, or several that belong together.
@@ -296,6 +317,7 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]pi
 		sample[k] = v
 	}
 	var all []piece
+	s = s.whole(val, known)
 	for i, part := range s {
 		var out piece
 		if val < part.Min {
@@ -323,6 +345,10 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]pi
 			field, fieldKnown := (val+part.Add)>>part.Shift&m, known>>part.Shift&m
 			if part.Add != 0 {
 				fieldKnown = m // a carry mixes the bits: such a part is only used on fully known chunks
+			}
+			if part.Enc != nil {
+				field, _ = part.Enc(val)
+				fieldKnown = m
 			}
 			v, mask, imm, err := a.encode(alt.Bits, field, fieldKnown, sample)
 			if err != nil {

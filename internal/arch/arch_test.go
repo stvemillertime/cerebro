@@ -125,8 +125,10 @@ func TestSamplesMatchOwnPatterns(t *testing.T) {
 		t.Errorf("only %d patterns exercised", emitted)
 	}
 	// Where every instruction has one encoding (the nibble alternations aside), a wide
-	// gap is fine; x86 has several addressing forms and is refused.
-	if refused["arm64 load"] != 0 || refused["mips load"] != 0 || refused["dotnet load"] != 0 || refused["x86 store"] == 0 || refused["arm64 windowed"] == 0 {
+	// gap is fine; x86 has several addressing forms and is refused. (MIPS, like PowerPC,
+	// has two encodings for a byte with its top bit set, the GCC and the clang one, so
+	// a non-ASCII input is refused there.)
+	if refused["arm64 load"] != 0 || refused["dotnet load"] != 0 || refused["x86 store"] == 0 || refused["arm64 windowed"] == 0 {
 		t.Errorf("wide gaps refused: %v", refused)
 	}
 }
@@ -243,18 +245,18 @@ func TestX86Forms(t *testing.T) {
 	}{
 		// push imm32 chain, last chunk first; 0x68 reads as "h".
 		{"kernel32.dll", Options{Form: "push"}, "{ 68 2e 64 6c 6c 68 65 6c 33 32 68 6b 65 72 6e }"},
-		{"ntdll", Options{Form: "push"}, "{ 68 6e 74 64 6c }"},                                                    // unaligned tail has unknown padding, dropped
-		{"cmd", Options{Form: "push"}, "{ 68 63 6d 64 }"},                                                         // a lone short chunk keeps its known bytes
-		{"ntdll", Options{Form: "push", Nul: 1}, "{ (68 6c 00 00 00 | 6a 6c) 68 6e 74 64 6c }"},                   // NULs fold into the tail
-		{"kernel32.dll", Options{Form: "push", Nul: 1}, "{ 6a 00 68 2e 64 6c 6c 68 65 6c 33 32 68 6b 65 72 6e }"}, // separate push 0
-		{"abcdefg", Options{Form: "push", Nul: 2}, "{ 6a 00 68 65 66 67 00 68 61 62 63 64 }"},                     // one NUL folds, one is pushed
+		{"ntdll", Options{Form: "push"}, "{ 68 6e 74 64 6c }"},                                                           // unaligned tail has unknown padding, dropped
+		{"cmd", Options{Form: "push"}, "{ 68 63 6d 64 }"},                                                                // a lone short chunk keeps its known bytes
+		{"ntdll", Options{Form: "push", Nul: 1}, "{ (68 6c 00 00 00 | 6a 6c) 68 6e 74 64 6c }"},                          // NULs fold into the tail
+		{"kernel32.dll", Options{Form: "push", Nul: 1}, "{ (6a 00 | 5?) 68 2e 64 6c 6c 68 65 6c 33 32 68 6b 65 72 6e }"}, // separate push 0, or of a zeroed register
+		{"abcdefg", Options{Form: "push", Nul: 2}, "{ (6a 00 | 5?) 68 65 66 67 00 68 61 62 63 64 }"},                     // one NUL folds, one is pushed
 		{"ab", Options{Form: "store", Size: 1, Base: "bp"}, "{ c6 (45 ?? | 85 ?? ?? ?? ??) 61 c6 (45 ?? | 85 ?? ?? ?? ??) 62 }"},
 		{"abcd", Options{Form: "store", Size: 4, Base: "sp"}, "{ c7 (44 24 ?? | 84 24 ?? ?? ?? ?? | 04 24) 61 62 63 64 }"},
 		{"cmd", Options{Form: "store", Size: 4, Base: "bp"}, "{ c7 (45 ?? | 85 ?? ?? ?? ??) 63 6d 64 00 }"}, // shorter than a chunk: NUL completes it
 		{"ntdll", Options{Form: "mixed", Base: "bp", Nul: 1}, "{ c7 (45 ?? | 85 ?? ?? ?? ??) 6e 74 64 6c 66 c7 (45 ?? | 85 ?? ?? ?? ??) 6c 00 }"},
 		{"abcdefg", Options{Form: "mixed", Base: "bp"}, "{ c7 (45 ?? | 85 ?? ?? ?? ??) 61 62 63 64 66 c7 (45 ?? | 85 ?? ?? ?? ??) 65 66 c6 (45 ?? | 85 ?? ?? ?? ??) 67 }"},
-		{"cmd", Options{Form: "callover"}, "{ e8 03 00 00 00 63 6d 64 5? }"},
-		{"cmd", Options{Form: "callover", Nul: 1}, "{ e8 04 00 00 00 63 6d 64 00 5? }"},
+		{"cmd", Options{Form: "callover"}, "{ e8 03 00 00 00 63 6d 64 }"},
+		{"cmd", Options{Form: "callover", Nul: 1}, "{ e8 04 00 00 00 63 6d 64 00 }"},
 	} {
 		if got := render(t, "x86", c.in, c.o); got != c.want {
 			t.Errorf("%q %+v:\n got %s\nwant %s", c.in, c.o, got, c.want)

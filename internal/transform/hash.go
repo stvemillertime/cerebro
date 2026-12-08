@@ -84,7 +84,7 @@ func hashTransform() *Transform {
 			{Name: "seed", Type: "string", Desc: "Value the hash starts from, in place of the algorithm's own, e.g. 0x1505"},
 			{Name: "xor", Type: "string", Desc: "Value XORed into the result"},
 			enum("endian", "Byte order of the value in the pattern", "little", "little", "big"),
-			{Name: "module", Type: "string", Desc: "For blockapi: the library the function is in, with its extension (kernel32.dll; the case does not matter), or common for one pattern for each of " + strings.Join(hash.Modules, ", ")},
+			{Name: "module", Type: "string", Desc: "For blockapi: the library the function is in, with its extension (kernel32.dll; the case does not matter; a name without one is refused), or common for one pattern for each of " + strings.Join(hash.Modules, ", ")},
 		},
 		Check: func(p Params) error {
 			alg, module := p.Str("alg"), p.Str("module")
@@ -101,6 +101,10 @@ func hashTransform() *Transform {
 					if v, has := p[name]; has && v != "asis" && v != false {
 						return fmt.Errorf("%s does not apply to alg=blockapi, which fixes what is hashed", name)
 					}
+				}
+				// block_api hashes the name the loader keeps, BaseDllName, extension and all.
+				if module != "common" && !strings.Contains(module, ".") {
+					return fmt.Errorf("module=%s has no extension: block_api hashes the library's name as the loader keeps it, such as %s.dll", module, module)
 				}
 			} else if module != "" {
 				return fmt.Errorf("module is used only with alg=blockapi")

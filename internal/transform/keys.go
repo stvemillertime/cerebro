@@ -404,6 +404,36 @@ func derivedKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 	return out, nil
 }
 
+// fileKeyNotes names the keys of --keys-file a step leaves out, and why. The keys file
+// serves the whole run, so a key written down for one cipher reaches every other cipher
+// step too: leaving it out there is right, and saying nothing about it is not.
+func fileKeyNotes(p Params, takes func([]byte) bool, why string) []string {
+	var out []string
+	for _, k := range p.fileKeys() {
+		if !takes(k.Bytes) {
+			out = append(out, fmt.Sprintf("%s (line %s, %d bytes)", k.Tag, strings.TrimPrefix(k.Tag, "f"), len(k.Bytes)))
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return []string{fmt.Sprintf("--keys-file: %s left out: %s", strings.Join(out, ", "), why)}
+}
+
+// cipherKeyNotes is fileKeyNotes for a cipher step, which tries the file's keys whenever
+// it tries a set of keys as they are (not with key=, kdf= or shape=).
+func cipherKeyNotes(p Params, cipherID string, ks keySizes) []string {
+	if _, given := p["key"]; given {
+		return nil
+	}
+	for _, name := range []string{"kdf", "shape"} {
+		if v := p.Str(name); v != "" && v != "none" {
+			return nil
+		}
+	}
+	return fileKeyNotes(p, func(b []byte) bool { return len(ks.fits(b)) > 0 }, fmt.Sprintf("%s takes keys of %s", cipherID, ks))
+}
+
 // resolveKeys lists the keys a cipher step tries, each fitted to the cipher.
 func resolveKeys(p Params, cipherID string, ks keySizes) ([]Key, error) {
 	if kdf := p.Str("kdf"); kdf != "" && kdf != "none" {

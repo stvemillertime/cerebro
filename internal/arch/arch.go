@@ -93,7 +93,6 @@ type CallSpec struct {
 	Imm   func(n int) uint64 // branch field for n bytes of data
 	Slot  int                // bytes between the call and the data (a delay slot)
 	Align int                // the data is padded to this many bytes
-	After Seq                // what follows the data (x86: pop reg)
 }
 
 var (

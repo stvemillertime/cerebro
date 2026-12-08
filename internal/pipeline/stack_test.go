@@ -25,11 +25,11 @@ func TestStackEmitters(t *testing.T) {
 		{"xorb(1) | stack_x86(push)", "kernel32", "xorb1_stack_x86_push", "x86", `"hdm23hjdso"`},
 		{"add(1) | stack_x86(push)", "HAL!", "add1_stack_x86_push", "x86", `"hIBM\""`},
 		// Fixed bytes that aren't all printable are hex, though the pattern is kept as text.
-		{"stack_x86(push,nul=1)", "cmd.exe!", "stack_x86_push_nul1", "x86", "{ 6a 00 68 65 78 65 21 68 63 6d 64 2e }"},
+		{"stack_x86(push,nul=1)", "cmd.exe!", "stack_x86_push_nul1", "x86", "{ (6a 00 | 5?) 68 65 78 65 21 68 63 6d 64 2e }"},
 		// Wide strings are composition too.
 		{"utf16le | stack_x86(store,size=2,base=bp)", "cm", "utf16le_stack_x86_store_2_bp", "x86", "{ 66 c7 (45 ?? | 85 ?? ?? ?? ??) 63 00 66 c7 (45 ?? | 85 ?? ?? ?? ??) 6d 00 }"},
 		{"utf32le | stack_x86(store,size=4,base=bp)", "c", "utf32le_stack_x86_store_4_bp", "x86", "{ c7 (45 ?? | 85 ?? ?? ?? ??) 63 00 00 00 }"},
-		{"stack_x86(callover,nul=1)", "cmd", "stack_x86_callover_nul1", "x86", "{ e8 04 00 00 00 63 6d 64 00 5? }"},
+		{"stack_x86(callover,nul=1)", "cmd", "stack_x86_callover_nul1", "x86", "{ e8 04 00 00 00 63 6d 64 00 }"},
 		{"stack_mips(load,size=4,order=rev,gap=0-4)", "abcdefgh", "stack_mips_load_4_gap0_4_rev", "mips", ""},
 	} {
 		pl, outs, ds := runOne(t, c.text, c.in)

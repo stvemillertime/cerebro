@@ -263,13 +263,13 @@ func init() {
 			Example{"xxencode", "VirtualAlloc", "JaZmR5JVP23gP4xX"}, Example{"xxencode(mode=whole)", "Cat", "1Eq3o\n"}),
 
 		enc(&Transform{ID: "qp", Label: "quoted-printable", Refs: []string{"https://www.rfc-editor.org/rfc/rfc2045#section-6.7"},
-			Desc: "MIME quoted-printable. mode std writes = and bytes outside printable ASCII as =XX and leaves the rest alone, so plain text comes out unchanged; " +
+			Desc: "MIME quoted-printable. mode std writes = and bytes outside printable ASCII as =XX and leaves the rest alone, TAB and space included (RFC 2045 rule 3), so plain text comes out unchanged; " +
 				"mode all writes every byte as =XX, which decoders accept just the same. Soft line breaks (= at the end of a line) are not modelled.",
 			Params:   []ParamSpec{enum("mode", "std or all", "std", "std", "all")},
-			Examples: []Example{{"qp", "a=b\xff c", "a=3Db=FF c"}, {"qp(mode=all)", "Hi", "=48=69"}},
+			Examples: []Example{{"qp", "a=b\xff c", "a=3Db=FF c"}, {"qp", "a\tb=c", "a\tb=3Dc"}, {"qp(mode=all)", "Hi", "=48=69"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
 				return one(each(in, "", func(b byte) string {
-					if p.Str("mode") == "std" && b >= 0x20 && b <= 0x7e && b != '=' {
+					if p.Str("mode") == "std" && (b >= 0x20 && b <= 0x7e && b != '=' || b == '\t') {
 						return string(b)
 					}
 					return "=" + hx(int(b), true, 2)

@@ -234,10 +234,23 @@ func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
 	phase := "bytes"
 	var mods []namedMod
 	var texts, idents []string
+	var keyNotes []diag.Diagnostic
 	for _, spec := range specs {
 		st, err := resolveStep(spec, fileKeys)
 		if err != nil {
 			return nil, err
+		}
+		if st.T.FileKeyNotes != nil {
+			// With keys=file the file's keys are all the step was asked for: one left out is
+			// a warning. Joined to another set, as they are in every cipher step of a run
+			// with a keys file, they are a note.
+			sev := diag.Info
+			if st.Params.Str("keys") == "file" {
+				sev = diag.Warning
+			}
+			for _, n := range st.T.FileKeyNotes(st.Params) {
+				keyNotes = append(keyNotes, diag.New(sev, "pipeline/keys-file", "%s: %s", st.Text, n))
+			}
 		}
 		switch st.T.Kind {
 		case transform.Bytes:
@@ -284,6 +297,10 @@ func ResolveWithKeys(text string, fileKeys []transform.Key) (*Pipeline, error) {
 				return nil, fmt.Errorf("%s", d.Message)
 			}
 		}
+	}
+	for _, d := range keyNotes {
+		d.Pipeline = pl.Text
+		pl.Hints = append(pl.Hints, d)
 	}
 	return pl, nil
 }

@@ -121,15 +121,16 @@ type Transform struct {
 	Params          []ParamSpec
 	MinLen          int
 	Align           string
-	Limits          string               // when the patterns can and cannot match, in a sentence or two; shown by describe in place of the general note for Align
-	CaseSensitive   bool                 // output must not be combined with nocase
-	CaseSensitiveIf func(p Params) bool  // the same, for a transform whose parameters decide it
-	Rewrites        bool                 // writes every byte out as fresh text (hex digits, numbers), so the case of what went in no longer matters
-	Arch            string               // processor architecture of an emitter's patterns; --arch filters on it
-	StepOnly        bool                 // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
-	KeepsXor        bool                 // moves or inverts bytes: a byte XOR before this step is the same XOR after it
-	NamedIdents     bool                 // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
-	Check           func(p Params) error // optional check across parameters, run when a pipeline is resolved
+	Limits          string                  // when the patterns can and cannot match, in a sentence or two; shown by describe in place of the general note for Align
+	CaseSensitive   bool                    // output must not be combined with nocase
+	CaseSensitiveIf func(p Params) bool     // the same, for a transform whose parameters decide it
+	Rewrites        bool                    // writes every byte out as fresh text (hex digits, numbers), so the case of what went in no longer matters
+	Arch            string                  // processor architecture of an emitter's patterns; --arch filters on it
+	StepOnly        bool                    // as the last step it only reproduces a YARA-X modifier, so it must be followed by another step
+	KeepsXor        bool                    // moves or inverts bytes: a byte XOR before this step is the same XOR after it
+	NamedIdents     bool                    // identifier fragments carry parameter names (nul1, gap0_8): the transform has several numeric parameters
+	Check           func(p Params) error    // optional check across parameters, run when a pipeline is resolved
+	FileKeyNotes    func(p Params) []string // optional: which keys of --keys-file the step leaves out and why, said when a pipeline is resolved
 	Apply           func(in []byte, p Params) ([]Variant, error)
 	Chars           func(c Chars, p Params) ([]Variant, error) // in place of Apply, for a step that works on characters; Apply then takes each byte as one
 	CharsIf         func(p Params) bool                        // the parameters under which Chars works on characters and not on the bytes; nil means all

@@ -1,0 +1,16 @@
+
+obj/x64/callover_arg.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <.text>:
+       0: e8 0d 00 00 00               	callq	0x12 <.text+0x12>
+       5: 6b 65 72 6e                  	imull	$110, 114(%rbp), %esp
+       9: 65 6c                        	insb	%dx, %es:(%rdi)
+       b: 33 32                        	xorl	(%rdx), %esi
+       d: 2e 64 6c                     	insb	%dx, %es:(%rdi)
+      10: 6c                           	insb	%dx, %es:(%rdi)
+      11: 00 48 8b                     	addb	%cl, -117(%rax)
+      14: 0c 24                        	orb	$36, %al
+      16: ff d3                        	callq	*%rbx
+      18: c3                           	retq

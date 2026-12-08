@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"bytes"
 	"encoding/hex"
 	"fmt"
 	"math/bits"
@@ -130,6 +131,13 @@ func init() {
 			Check: func(p Params) error {
 				_, err := xorkeyKeys(p)
 				return err
+			},
+			FileKeyNotes: func(p Params) []string {
+				if _, given := p["key"]; given {
+					return nil
+				}
+				return fileKeyNotes(p, func(b []byte) bool { return len(b) > 1 && bytes.Count(b, b[:1]) != len(b) },
+					"a key of one byte value is what the xor modifier does")
 			},
 			Examples: []Example{{"xorkey(AB)", "AAAA", "\x00\x03\x00\x03"}, {"xorkey(key=hex:0102,phase=first)", "AAAA", "@C@C"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {

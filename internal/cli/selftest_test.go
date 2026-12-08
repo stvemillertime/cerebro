@@ -134,6 +134,9 @@ func TestStackSetFindsHandWrittenForms(t *testing.T) {
 	x86 := []fixture{
 		{"push", "kernel32.dll", "push"}, {"push_nul", "kernel32.dll", "push,nul=1"}, {"push_tail", "cmd.exe", "push,nul=1"},
 		{"callover", "kernel32.dll", "callover"}, {"callover_nul", "kernel32.dll", "callover,nul=1"},
+		// The terminator pushed from a zeroed register; a call over the string whose
+		// return address is not popped.
+		{"push_xor", "kernel32", "push,nul=1"}, {"callover_arg", "kernel32.dll", "callover,nul=1"},
 	}
 	call := []fixture{{"callover", "kernel32.dll", "callover"}, {"callover_nul", "kernel32.dll", "callover,nul=1"}}
 	m68k := append([]fixture{{"push", "kernel32.dll", "push"}, {"push_nul", "kernel32.dll", "push,nul=1"}, {"push_tail", "cmd.exe", "push,nul=1"}}, call...)

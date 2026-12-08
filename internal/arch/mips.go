@@ -17,7 +17,10 @@ func mips(id, label string, be, is64 bool) *Arch {
 	return &Arch{ID: id, Label: label, Twin: twin, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1},
 		Notes: "Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.",
 		Load: map[int]Seq{
-			1: {one(li)},
+			// A byte with its top bit set is loaded zero-extended by clang (addiu $1,$zero,233)
+			// and sign-extended by GCC (li $2,-23, addiu with 0xffe9); sb stores the low byte
+			// of either.
+			1: {{Alts: []Alt{{Bits: li}, {Bits: "001001 00000 ttttt 11111111" + rep("a", 8), Min: 0x80}}}},
 			2: {one(li)},
 			4: {{Alts: []Alt{{Bits: "001111 00000 ttttt" + rep("a", 16)}}, Shift: 16, ZeroSkip: true}, {Alts: []Alt{{Bits: "001101 sssss ttttt" + rep("a", 16)}, {Bits: "001001 00000 ttttt" + rep("a", 16), Max: 0x7fff}}, ZeroSkip: true}}, // lui; ori, or addiu from $zero alone for a value it does not sign-extend
 		},
