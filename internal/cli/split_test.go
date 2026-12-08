@@ -108,6 +108,31 @@ func TestReferenceIsCurrent(t *testing.T) {
 	}
 }
 
+// An example's input and output are bytes, shown a byte at a time: EBCDIC "Hi" is C8 89,
+// which also reads as UTF-8 for ȉ, and a byte past 0x7f is never shown as a character.
+func TestExampleBytesShownAsBytes(t *testing.T) {
+	t.Parallel()
+	for _, want := range []string{"`\"\\xc8\\x89Z\"`", "`\"k\\xe9\"`"} {
+		if !strings.Contains(Reference(), want) {
+			t.Errorf("docs/transforms.md lacks %s", want)
+		}
+	}
+	code, out, _ := run("", "describe", "ebcdic")
+	if code != ExitOK || !strings.Contains(out, `"Hi!" → "\xc8\x89Z"`) {
+		t.Errorf("describe ebcdic: %d\n%s", code, out)
+	}
+	for _, line := range strings.Split(Reference(), "\n") {
+		if strings.HasPrefix(line, "- `") && strings.Contains(line, " → ") {
+			for _, r := range line {
+				if r > 0x7f && r != '→' {
+					t.Errorf("example shows a byte as a character: %s", line)
+					break
+				}
+			}
+		}
+	}
+}
+
 // Not parallel: it sets the build's version, which every other test reads. The parallel
 // tests wait until the tests that are not have finished.
 func TestVersionShowsBuild(t *testing.T) {

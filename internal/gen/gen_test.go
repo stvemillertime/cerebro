@@ -9,6 +9,7 @@ import (
 	"github.com/stvemillertime/cerebro/internal/arch"
 	"github.com/stvemillertime/cerebro/internal/diag"
 	"github.com/stvemillertime/cerebro/internal/ir"
+	"github.com/stvemillertime/cerebro/internal/pipeline"
 	"github.com/stvemillertime/cerebro/internal/sets"
 )
 
@@ -223,6 +224,44 @@ func TestDedupeEquivalent(t *testing.T) {
 		o.NoDedupe = true
 		if n, _ := count(o); n != len(c.pipelines) {
 			t.Errorf("%s %v with NoDedupe: %d pattern(s), want %d", c.input, c.pipelines, n, len(c.pipelines))
+		}
+	}
+}
+
+// A pipeline of a set gives at least one pattern that no pipeline before it gives, for
+// some ordinary input: one whose every pattern is always merged into an earlier one only
+// lengthens the set. The inputs are not all letters of one case: for those the xor range
+// leaves out the case bit, and patterns over a partial range are not merged. Many
+// pipelines differ from another only for some inputs (CBC with a zero IV from ECB past the
+// first block, base64 alphabets in the characters they differ in, EBCDIC code pages in
+// punctuation, a base-128 count from 128 bytes), so one input is long and has them all.
+// The stack-string sets are left out: twin architectures give the same instructions and
+// are kept apart so that --arch can choose them.
+func TestNoSetPipelineAlwaysMerged(t *testing.T) {
+	long := "https://[::1]:8080/a|b!c^d?e=f_g-h~i+j/k " + strings.Repeat("\xfb\xff\xfe VirtualAlloc ", 8)
+	for _, s := range sets.All() {
+		if s.Name == "all" || s.Name == "stack" || s.Name == "tight" {
+			continue
+		}
+		set, pls := s.Name, s.Pipelines
+		res := Generate(Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "cmd.exe /c", "GetProcAddress", long), Pipelines: pls, Grouping: Combined})
+		for _, d := range res.Diagnostics {
+			if d.Severity == diag.Error {
+				t.Fatalf("%s: %s", set, d.Message)
+			}
+		}
+		first := map[string]bool{}
+		for _, p := range res.Patterns {
+			first[p.Sources[0].Pipeline] = true
+		}
+		for _, text := range pls {
+			pl, err := pipeline.Resolve(text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !first[pl.Text] {
+				t.Errorf("set %s: every pattern of %s is merged into an earlier pipeline's", set, text)
+			}
 		}
 	}
 }

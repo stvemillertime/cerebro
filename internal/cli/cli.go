@@ -963,7 +963,7 @@ func (e env) describe(args []string) int {
 		if len(t.Examples) > 0 {
 			fmt.Fprintln(e.stdout, "\nExamples:")
 			for _, x := range t.Examples {
-				fmt.Fprintf(e.stdout, "  %-30s %q → %q\n", x.Step, x.Input, x.Output)
+				fmt.Fprintf(e.stdout, "  %-30s %s → %s\n", x.Step, quoteBytes(x.Input), quoteBytes(x.Output))
 			}
 		}
 		for _, r := range t.AllRefs() {

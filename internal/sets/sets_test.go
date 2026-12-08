@@ -1,6 +1,10 @@
 package sets
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stvemillertime/cerebro/internal/pipeline"
+)
 
 // utf16be on its own matches ordinary UTF-16LE text, and halves matches adjacent names
 // that share an ending: neither belongs in the default set.
@@ -37,11 +41,21 @@ func TestAllSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	have := map[string]bool{}
+	canonical := map[string]string{}
 	for _, p := range ps {
 		if have[p] {
 			t.Errorf("all holds %s twice", p)
 		}
 		have[p] = true
+		// Two spellings of one pipeline are one pipeline: stack_x64(store) is stack_x64(store,size=1).
+		pl, err := pipeline.Resolve(p)
+		if err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		if q, dup := canonical[pl.Text]; dup {
+			t.Errorf("all holds %s twice, as %s and %s", pl.Text, q, p)
+		}
+		canonical[pl.Text] = p
 	}
 	for _, s := range all {
 		for _, p := range s.Pipelines {

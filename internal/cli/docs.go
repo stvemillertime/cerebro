@@ -2,7 +2,9 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/stvemillertime/cerebro/internal/arch"
 	"github.com/stvemillertime/cerebro/internal/sets"
@@ -20,6 +22,23 @@ func mdCode(s string) string {
 		return "`` " + s + " ``"
 	}
 	return "`" + s + "`"
+}
+
+// quoteBytes is %q for bytes: ASCII as %q writes it, and every byte past 0x7f as \xNN,
+// even where a run of them reads as UTF-8. An example's input and output are bytes.
+func quoteBytes(s string) string {
+	var sb strings.Builder
+	sb.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < utf8.RuneSelf {
+			q := strconv.Quote(string(c))
+			sb.WriteString(q[1 : len(q)-1])
+		} else {
+			fmt.Fprintf(&sb, `\x%02x`, c)
+		}
+	}
+	sb.WriteByte('"')
+	return sb.String()
 }
 
 // Reference renders docs/transforms.md: every mutation and set, straight from the
@@ -106,7 +125,7 @@ func Reference() string {
 			if len(t.Examples) > 0 {
 				w("\nExamples:\n\n")
 				for _, x := range t.Examples {
-					w("- %s: %s → %s\n", mdCode(x.Step), mdCode(fmt.Sprintf("%q", x.Input)), mdCode(fmt.Sprintf("%q", x.Output)))
+					w("- %s: %s → %s\n", mdCode(x.Step), mdCode(quoteBytes(x.Input)), mdCode(quoteBytes(x.Output)))
 				}
 			}
 			if refs := t.AllRefs(); len(refs) > 0 {

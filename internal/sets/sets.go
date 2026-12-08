@@ -92,12 +92,15 @@ var unkeyed = []string{"rot5", "rot18", "xorprev"}
 // decoded is the key-range family: every key of each byte-wise scheme. YARA-X's xor
 // modifier carries all it can: one of the two keys of add-then-xor, the seed of a chained
 // XOR, and the top bit of every other key (k+128 is k XOR 0x80), which halves each range.
+// Since NOT is XOR 0xff, three schemes are others under that modifier and are left out:
+// negation is xorb(0x7f) then add(1), xor then sub(j) is xorb(k^0x7f) then add(j), and
+// falling keys from k are rising keys from 127-k (TestNoSetPipelineAlwaysMerged).
 var decoded = []string{
-	"add(1-127) | xor(0-255)", "xorb(1-127) | add(1-4) | xor(0-255)", "xorb(1-127) | sub(1-4) | xor(0-255)",
-	"xorinc(0-127) | xor(0-255)", "xordec(0-127) | xor(0-255)", "addinc(0-127) | xor(0-255)", "subinc(0-127) | xor(0-255)",
+	"add(1-127) | xor(0-255)", "xorb(1-127) | add(1-4) | xor(0-255)",
+	"xorinc(0-127) | xor(0-255)", "addinc(0-127) | xor(0-255)", "subinc(0-127) | xor(0-255)",
 	"xorprev", "xorchain | xor(0-255)",
 	"xor(1-255)", // plain single-byte XOR, which no pipeline above may match (it would match the plain string too)
-	"neg | xor(0-255)", "bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
+	"bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
 	// XOR that leaves zero and the key alone: plain text gives a pattern only for the keys
 	// that occur in it, wide text one for every key.
 	"xorskip(1-255)", "utf16le | xorskip(1-255)",
@@ -234,11 +237,12 @@ var script = []string{
 // stackMain is the short list of stack-string forms in the default set: the forms
 // compilers emit most, for the four most common architectures. On arm64 that includes
 // the parts form: optimised code there schedules the loads out of the string's order.
+// Each is spelled as stackForms spells it, so that the set all holds it once (TestAllSet).
 var stackMain = []string{
-	"stack_x86(store)", "stack_x86(store,size=4)", "stack_x86(push)", "stack_x86(mixed)",
-	"stack_x64(store)", "stack_x64(mixed)", "stack_x64(load,size=8)",
-	"stack_arm64(load)", "stack_arm64(load,size=4)", "stack_arm64(parts)", "stack_arm64(parts,size=8)",
-	"stack_arm(load)", "stack_arm(load,size=4)", "stack_arm(load,size=4,order=rev)",
+	"stack_x86(store,size=1)", "stack_x86(store,size=4)", "stack_x86(push)", "stack_x86(mixed)",
+	"stack_x64(store,size=1)", "stack_x64(mixed)", "stack_x64(load,size=8)",
+	"stack_arm64(load,size=1)", "stack_arm64(load,size=4)", "stack_arm64(parts,size=1)", "stack_arm64(parts,size=8)",
+	"stack_arm(load,size=1)", "stack_arm(load,size=4)", "stack_arm(load,size=4,order=rev)",
 }
 
 func has(list []int, n int) bool {

@@ -20,7 +20,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `encodings` | 85 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
 | `ciphers` | 21 | Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet). |
 | `layered` | 17 | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers. |
-| `decoded` | 26 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, and add-and-XOR by position. About 2,400 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key). |
+| `decoded` | 23 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, and add-and-XOR by position. About 2,400 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key). |
 | `compress` | 1 | Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input. |
 | `layout` | 9 | Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes. |
 | `crypto` | 26 | Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords, filler constants and published example keys; block ciphers in ECB and in CBC with a zero IV; and repeating XOR under the common keys and the counting sequences, at every position of the key. Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. About 700 to 900 patterns per input, so two inputs fit the default --max-patterns and a third needs it raised. Your own keys go in --keys-file or -t 'aes(key=…)'. |
@@ -31,7 +31,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 644 | Stack strings for every architecture (narrow with --arch): each form at each chunk size, first chunk first and last chunk first, with a gap of up to 8 bytes between instructions for the chunk sizes optimised code uses, the same over UTF-16, and the parts form for code whose loads are scheduled out of order. The string is built on the stack by code, so these are hex patterns over instructions. Other gaps, a fixed base register and terminators beyond these go in -t: see `cerebro describe stack_x64`. Not found by any of it: a string copied from data or loaded from a literal pool (the plain-text pattern finds that), and a 64-bit value built with shifts (MIPS64, PowerPC64). |
 | `tight` | 146 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Over the byte-wise form and the 4-byte form in both orders: up to 1,530 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 1116 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 37,700 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `all` | 1108 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 37,700 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -950,7 +950,7 @@ The string encrypted with ChaCha20 (20 rounds, 256-bit key) under an all-zero no
 
 Examples:
 
-- `chacha20`: `"kernel32.dll"` → `"\x1dݒ\xc3ŝ\x0e\xa2n9\x06\x89"`
+- `chacha20`: `"kernel32.dll"` → `"\x1d\xdd\x92\xc3\xc5\x9d\x0e\xa2n9\x06\x89"`
 
 References:
 
@@ -1018,7 +1018,7 @@ The string encrypted with AES-128, AES-192 and AES-256. The generated key sets (
 Examples:
 
 - `aes(bits=128,pad=pkcs7)`: `"kernel32.dll"` → `"\xe7\xe6i\xb3\x035\x941\x04\x9cIq\xbd=\a\xf6"`
-- `aes(key="YELLOW SUBMARINE",pad=none)`: `"VirtualAllocEx!!"` → `".B\xbf4\x88\x92\xd7\x1b\xcfӷ=\xf8\x99\xea<"`
+- `aes(key="YELLOW SUBMARINE",pad=none)`: `"VirtualAllocEx!!"` → `".B\xbf4\x88\x92\xd7\x1b\xcf\xd3\xb7=\xf8\x99\xea<"`
 
 References:
 
@@ -1230,8 +1230,8 @@ The string encrypted with XXTEA (Corrected Block TEA, 128-bit key). XXTEA treats
 
 Examples:
 
-- `xxtea`: `"kernel32.dll"` → `"\x87\xff|+\xb7ǎ\xee3z\x966"`
-- `xxtea(length=true)`: `"kernel32.dll"` → `"\ue3d0\xf0\x8f\xb7\xb7'%\xf1\xe2\x8b\xde\xdd\xc6}"`
+- `xxtea`: `"kernel32.dll"` → `"\x87\xff|+\xb7\xc7\x8e\xee3z\x966"`
+- `xxtea(length=true)`: `"kernel32.dll"` → `"\xee\x8f\x90\xf0\x8f\xb7\xb7'%\xf1\xe2\x8b\xde\xdd\xc6}"`
 
 References:
 
@@ -1786,8 +1786,8 @@ The string in an EBCDIC code page, as on IBM mainframes: 037 (US) or 500 (intern
 
 Examples:
 
-- `ebcdic`: `"Hi!"` → `"ȉZ"`
-- `ebcdic(cp=500)`: `"Hi!"` → `"ȉO"`
+- `ebcdic`: `"Hi!"` → `"\xc8\x89Z"`
+- `ebcdic(cp=500)`: `"Hi!"` → `"\xc8\x89O"`
 
 References:
 
