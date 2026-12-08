@@ -217,7 +217,8 @@ type genFlags struct {
 	set, format, out, validate, yaraX, archs      string
 	strict, quiet                                 bool
 	keysFile                                      string
-	noBudget                                      bool // --set all with no --max-patterns given
+	noBudget                                      bool   // --set all or encrypted with no --max-patterns given
+	noBudgetSet                                   string // the set that lifted it, for the estimate's verdict
 	o                                             gen.Options
 }
 
@@ -429,13 +430,14 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	if err != nil {
 		return g, err
 	}
-	// The all set is over the default budget for any input, and naming it asks for all of
-	// it: the default is for what was not asked for by name. A budget that is given holds.
+	// The sets all and encrypted are over the default budget for any input, and naming one
+	// asks for all of it: the default is for what was not asked for by name. A budget that
+	// is given holds.
 	budgetGiven := false
 	fl.Visit(func(f *flag.Flag) { budgetGiven = budgetGiven || f.Name == "max-patterns" })
 	for _, name := range strings.Split(g.set, ",") {
-		if strings.TrimSpace(name) == "all" && !budgetGiven {
-			g.noBudget, g.o.MaxPatterns = true, 0
+		if n := strings.TrimSpace(name); (n == "all" || n == "encrypted") && !budgetGiven {
+			g.noBudget, g.noBudgetSet, g.o.MaxPatterns = true, n, 0
 		}
 	}
 	g.o.Pipelines, g.o.SetCount = ps, len(ps)
@@ -735,7 +737,7 @@ func (e env) estimate(g *genFlags) int {
 		verdict = fmt.Sprintf("budget %d: EXCEEDED (gen would exit 2; add --max-patterns %d or narrow the sets)", budget, len(res.Patterns))
 	}
 	if g.noBudget {
-		verdict = "no budget (--set all)"
+		verdict = "no budget (--set " + g.noBudgetSet + ")"
 	}
 	fmt.Fprintf(e.stdout, "%d input(s) → %d pattern(s) in %d rule(s); %s\n", len(g.o.Inputs), len(res.Patterns), len(res.Rules), verdict)
 	if len(res.Files) > 1 {

@@ -1,6 +1,7 @@
 package sets
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stvemillertime/cerebro/internal/pipeline"
@@ -61,6 +62,42 @@ func TestAllSet(t *testing.T) {
 		for _, p := range s.Pipelines {
 			if !have[p] {
 				t.Errorf("all lacks %s of set %s", p, s.Name)
+			}
+		}
+	}
+}
+
+// The set encrypted is every cipher under every key form cerebro has, in every mode and
+// under every IV: one name for "this string, encrypted". It holds no XOR.
+func TestEncryptedSet(t *testing.T) {
+	ps, err := Expand("encrypted")
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, p := range ps {
+		if have[p] {
+			t.Errorf("encrypted holds %s twice", p)
+		}
+		have[p] = true
+		if strings.HasPrefix(p, "xor") {
+			t.Errorf("encrypted holds XOR: %s", p)
+		}
+		if _, err := pipeline.Resolve(p); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	keys := []string{"keys=all", "keys=rand", "keys=all,shape=all", "keys=common,kdf=all", "keys=common,kdf=all,shape=all"}
+	for _, k := range keys {
+		for _, want := range []string{
+			"rc4(" + k + ")", "chacha20(" + k + ")", "chacha20(" + k + ",counter=1)", "salsa20(" + k + ")",
+			"aes(" + k + ")", "aes(" + k + ",mode=cbc,iv=all)", "aes(" + k + ",mode=ctr,iv=all)", "aes(" + k + ",mode=cfb8,iv=all)",
+			"blowfish(" + k + ",mode=ofb,iv=all)", "des3(" + k + ",mode=cfb,iv=all)",
+			"tea(" + k + ",mode=cbc,iv=all,endian=big)", "xtea(" + k + ",mode=ctr,iv=all)",
+			"xxtea(" + k + ",endian=big,length=true)",
+		} {
+			if !have[want] {
+				t.Errorf("encrypted lacks %s", want)
 			}
 		}
 	}

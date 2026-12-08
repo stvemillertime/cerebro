@@ -221,6 +221,47 @@ func keyshape() []string {
 	return append(out, "xxtea(keys=rand)", "xorkey(keys=rand)")
 }
 
+// encrypted is every cipher under every key form: the key sets as they are, rand() with no
+// srand(), the text keys in every shape, the passwords through every derivation, and those
+// passwords shaped before they are hashed; each block cipher in ECB and in every mode with
+// an IV under every IV. It is the sets crypto, kdf, iv and keyshape with what they leave
+// out, and without their repeating XOR.
+func encrypted() []string {
+	keys := []string{"keys=all", "keys=rand", "keys=all,shape=all", "keys=common,kdf=all", "keys=common,kdf=all,shape=all"}
+	var out []string
+	for _, c := range []string{"rc4", "chacha20", "salsa20"} {
+		for _, k := range keys {
+			out = append(out, c+"("+k+")")
+		}
+	}
+	for _, k := range keys {
+		out = append(out, "chacha20("+k+",counter=1)")
+	}
+	block := []struct{ name, endians string }{{"aes", ""}, {"des", ""}, {"des3", ""}, {"blowfish", ""}, {"tea", "big"}, {"xtea", "big"}}
+	for _, b := range block {
+		ends := []string{""}
+		if b.endians != "" {
+			ends = append(ends, ",endian="+b.endians)
+		}
+		for _, e := range ends {
+			for _, k := range keys {
+				out = append(out, b.name+"("+k+e+")")
+				for _, m := range []string{"cbc", "ctr", "ofb", "cfb", "cfb8"} {
+					out = append(out, b.name+"("+k+",mode="+m+",iv=all"+e+")")
+				}
+			}
+		}
+	}
+	for _, e := range []string{"", ",endian=big"} {
+		for _, l := range []string{"", ",length=true"} {
+			for _, k := range keys {
+				out = append(out, "xxtea("+k+e+l+")")
+			}
+		}
+	}
+	return out
+}
+
 func ciphers() []string {
 	out := cat(substitute, []string{"rot5", "rot18", "kbshift", "kbshift(dir=left)", "railfence(2-5)"})
 	for _, a := range []int{3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25} { // a=1 is caesar, above
@@ -422,6 +463,11 @@ var all = []Set{
 		"and cut to the 4 or 8 bytes of sizeof(pointer), for RC4, AES, DES, Triple DES and Blowfish in ECB and CBC; the common passwords hashed as UTF-16LE, as CryptHashData over a wide string does, for RC4, AES, DES and Triple DES; " +
 		"and every cipher and repeating XOR under a key filled from rand() with no srand(), on the Microsoft C runtime and on glibc. Narrow in the ways of the set crypto: exactly these keys, at the start of the encrypted data or on a block boundary. " +
 		"About 1,000 to 1,250 patterns per input, so one input fits the default --max-patterns. Your own key in every shape is -t 'aes(key=…,shape=all)', your own password -t 'aes(key=…,kdf=all,shape=all)'.", keyshape()},
+	{"encrypted", "Every cipher under every key cerebro knows, in one set: RC4, ChaCha20 (counter 0 and 1), Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA (both byte orders) and XXTEA (both byte orders, with and without the length word), " +
+		"under the key sets as they are (all-zero, all-0xff, counting, typed-in, common passwords, filler constants, published example keys), under rand() with no srand() on the Microsoft C runtime and glibc, under the text keys in every shape (UTF-16LE, with the terminating zero, filled with spaces or itself, cut to sizeof(pointer)), " +
+		"and under the passwords through every derivation (MD5, SHA-1, SHA-256, CryptDeriveKey, EVP_BytesToKey), plain and shaped; each block cipher in ECB and in CBC, CTR, OFB, CFB and CFB8 under every IV (zero, the key, counting, typed-in). No XOR: that is in crypto, decoded and layered. " +
+		"The sets crypto, kdf, iv and keyshape are slices of it. Narrow in the ways of the set crypto: exactly these keys and IVs, at the start of the encrypted data or on a block boundary. " +
+		"About 130,000 to 150,000 patterns per input, so the default --max-patterns does not apply to it, though one that is given does; a rule over YARA-X's 100,000 patterns is divided in two, and more than one input is divided over several files, so write it with -o. Your own keys go in --keys-file.", encrypted()},
 	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +
 		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
 		"Narrow by nature: a pattern is 4 or 8 bytes, and a 4-byte value alone turns up by chance about once in every 4 GB, so a rule that one of them would set off is not written. Give several names: their hash rule then counts a 4-byte value only with another name's under the same algorithm, and each name gives about 66 (51 for one in a single case, whose lower- or upper-case form is the name as it is). A name alone gives only its 8-byte values, 5 to 7 patterns per input, unless --condition is 2 or more. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB.", apiHashes()},
@@ -445,7 +491,7 @@ func init() {
 		}
 	}
 	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in hash set and tight strings included. " +
-		"About 37,700 patterns per input for every architecture, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
+		"About 186,000 patterns per input for every architecture, 150,000 of them from the set encrypted, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 
