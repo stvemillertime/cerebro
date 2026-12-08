@@ -147,7 +147,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `kdf` | Simple encryption under a key derived from a password: the empty password and the common ones through MD5, SHA-1, SHA-256, Windows `CryptDeriveKey` and OpenSSL `EVP_BytesToKey` without salt (`openssl enc -nosalt -k`), for RC4, AES, DES and Triple DES in ECB and CBC; ChaCha20 and Salsa20 under the SHA-256 | 854; about 700 to 1,000 for other lengths |
 | `iv` | Block ciphers in the modes and under the IVs `crypto` leaves out, for AES, DES, Triple DES and Blowfish: CBC with the key as the IV, CBC with a counting or typed-in IV under a key of the same kind, and CTR, OFB, CFB and CFB8 with a zero IV | about 650 to 950 |
 | `keyshape` | Simple encryption under a key bent out of shape by a coding slip, for the common passwords and the typed-in text keys: as UTF-16LE, with the terminating zero, filled with spaces or with itself over again, cut to `sizeof(pointer)`; the common passwords hashed as UTF-16LE; and keys filled from `rand()` with no `srand()` on the Microsoft C runtime and glibc | 1,000 to 1,250 |
-| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 66 for a name in mixed case (`VirtualAlloc`), 51 for one in a single case (`kernel32.dll`); use `--condition N` |
+| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
 | `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 590 for all 27 architectures, 41 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 29,400 for all 27, so use `--arch` |
 | `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 37,700 for all 27 architectures |
@@ -285,7 +285,7 @@ Cerebro is meant to be driven by programs.
   and `pipeline` (`line` and `column` for YARA-X compile errors). Codes include
   `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
   `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
-  `pipeline/xor-case`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`, `rule/split`, `rule/split-count`, `output/split`,
+  `pipeline/xor-case`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`, `hash/chance`, `hash/condition`, `rule/split`, `rule/split-count`, `output/split`,
   `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed`, `selftest/miss` and
   `selftest/untested`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
@@ -440,13 +440,20 @@ mutation's limit, and rule comments repeat it per pattern.
   is a few base64 alphabets that reports give for a family: they are taken by name
   (`base64(alphabet=lowzero)`), no set uses them, and `cerebro list` shows each with its
   family and report; [CREDITS.md](CREDITS.md) lists the sources.
-- **API hashing is opt-in, and weak one name at a time.** The `hash` set and the `hash`
+- **API hashing is opt-in, and no rule fires on one 4-byte value.** The `hash` set and the `hash`
   step turn a name into the 4 or 8 bytes of its hash value, which is all a program that
   resolves functions by hash keeps. A 4-byte pattern matches by chance about once in every
-  4 GB scanned, for each pattern, so do not rely on one: give several names that the code
-  you are after would resolve together (`-f names.txt`, or `--list windows_dll_functions`) and require
-  more than one with `--condition N`, for example
-  `cerebro gen -s LoadLibraryA -s GetProcAddress -s VirtualAlloc --set hash --condition 2`.
+  4 GB scanned, for each pattern, so a 4-byte value is written only in a rule that needs
+  two patterns or more. Give several names that the code you are after would resolve
+  together (`-f names.txt`, or `--list windows_dll_functions`): with `--condition` left at
+  `any` and rules by family or by pipeline, a rule that holds 4-byte values then needs
+  `2 of them` (`hash/condition`), for example
+  `cerebro gen -s LoadLibraryA -s GetProcAddress -s VirtualAlloc --set hash`. For one name,
+  for `--condition 1`, or with `--group combined` or `per-input` and `--condition any`, the
+  4-byte values are left out and the run says how many (`hash/chance`: a note when a set
+  asked for them, a warning when `-t` did); the 8-byte values (`fnv64`, `fnv64a`) and
+  `hash(…) | imm_x86` are kept. `--condition 2` or more, or `all`, keeps them for one name too.
+  `2 of them` can be two algorithms' values for one name, which is as unlikely by chance.
   The patterns are bare values, which also match inside an instruction; no set holds the
   same value twice, so `N of them` means N different hashes. `hash(ror13) | imm_x86` asks
   for the value as the constant of an x86 or x64 `push`, `mov` or `cmp`. A known seed or

@@ -92,7 +92,11 @@ func TestRulesFindKnownAnswers(t *testing.T) {
 			}
 			rules := filepath.Join(sub, "r.yar")
 			// The input is given as hex: some examples hold bytes that are not text.
-			code, _, errOut := run("", "gen", "--hex", hex.EncodeToString([]byte(k.input)), "-t", k.step, "--min-quality", "weak", "--validate", "none", "-q", "-o", rules)
+			args := []string{"gen", "--hex", hex.EncodeToString([]byte(k.input)), "-t", k.step, "--min-quality", "weak", "--validate", "none", "-q", "-o", rules}
+			if strings.HasPrefix(k.step, "hash(") {
+				args = append(args, "--condition", "all") // a 4-byte hash value alone is left out where one pattern would do
+			}
+			code, _, errOut := run("", args...)
 			if code != ExitOK {
 				t.Fatalf("exit %d: %s", code, errOut)
 			}

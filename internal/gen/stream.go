@@ -3,6 +3,7 @@ package gen
 import (
 	"crypto/sha256"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/stvemillertime/cerebro/internal/diag"
@@ -68,6 +69,7 @@ type unit struct{ ins, pls []int }
 
 type streamer struct {
 	o       Options
+	twoHash bool // a rule holding bare 4-byte hash values needs 2 of its patterns: --condition left at any, several names, rules by family or pipeline
 	say     func(diag.Diagnostic)
 	emit    func(*File) bool
 	names   allocator
@@ -100,6 +102,8 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 		o.Prefix = "cerebro"
 	}
 	s := &streamer{o: o, say: say, emit: emit, names: allocator{}, refsOf: map[string][]string{}}
+	s.twoHash = defaultCondition(o) && distinctInputs(o.Inputs) >= 2 && (o.Grouping == PerFamily || o.Grouping == PerPipeline)
+	keepChance := chanceKept(o, s.twoHash)
 	var pls []*pipeline.Pipeline
 	seenPl := map[string]bool{}
 	identOf := map[string]string{} // a pipeline identifier and the pipeline that has it
@@ -169,6 +173,28 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	lean := map[leanKey]*Pattern{}
 	told := make([]bool, len(o.Inputs))
 	partial := make([][]string, len(o.Inputs)) // for each input, the set's pipelines whose variants hold part of it
+	chance := make([][]string, len(o.Inputs))  // for each input, the pipelines whose bare 4-byte hash values were left out
+	chanceAsked := make([]bool, len(o.Inputs)) // one of them was asked for by name (-t)
+	tellChance := func() {
+		for ii, list := range chance {
+			if len(list) == 0 {
+				continue
+			}
+			sev, kept := diag.Info, ". The 8-byte values (fnv64, fnv64a) are kept"
+			if chanceAsked[ii] {
+				sev, kept = diag.Warning, ""
+			}
+			d := diag.New(sev, "hash/chance",
+				"%d hash value(s) of 4 bytes, from %s, were left out: one alone turns up by chance about once in every 4 GB scanned, and the rule would fire on one. "+
+					"Give several names, whose hash rule then needs 2 of its patterns, or --condition 2 or more; or follow hash with imm_x86 for the value inside an instruction%s",
+				len(list), quoteList(unique(list)), kept)
+			d.Input = o.Inputs[ii].Name
+			if u := unique(list); len(u) == 1 {
+				d.Pipeline = u[0]
+			}
+			say(d)
+		}
+	}
 	tellPartial := func() {
 		for ii, list := range partial {
 			if len(list) == 0 {
@@ -236,7 +262,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 					}
 					p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
 						Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limitOf(out), Rendered: rendered, Noise: noise, Atoms: out.Pattern.Atoms(), Sources: []Source{{in.Name, pl.Text}},
-						IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value)}
+						IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value), chance: chanceHash(pl, out.Pattern)}
 					if PatternHook != nil {
 						PatternHook(p)
 					}
@@ -254,6 +280,11 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 						bad = bad || d.Severity == diag.Error
 					}
 					if bad {
+						return
+					}
+					if !keepChance && chanceHash(pl, out.Pattern) {
+						chance[ii] = append(chance[ii], pl.Text)
+						chanceAsked[ii] = chanceAsked[ii] || !setOnly[pl.Text]
 						return
 					}
 					rendered, err := out.Pattern.Render()
@@ -365,6 +396,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 		}
 	}
 	tellPartial()
+	tellChance()
 	if s.file != nil {
 		s.flush()
 	}
@@ -569,7 +601,14 @@ func (s *streamer) place(r *Rule) {
 	m := meta(s.o, r.Patterns, s.refsOf, s.folded)
 	gate, gd := archGate(s.o, r)
 	f.Diagnostics = append(f.Diagnostics, gd...)
-	cond, d := condition(s.o, len(r.Patterns), gate, groupClause(r.Patterns))
+	o := s.o
+	if s.twoHash && slices.ContainsFunc(r.Patterns, func(p *Pattern) bool { return p.chance }) {
+		o.Condition = "2"
+		n := diag.New(diag.Info, "hash/condition", "the rule needs 2 of its patterns, as it holds hash values of 4 bytes, each of which turns up by chance about once in every 4 GB scanned; --condition sets another")
+		n.Rule = r.Name
+		f.Diagnostics = append(f.Diagnostics, n)
+	}
+	cond, d := condition(o, len(r.Patterns), gate, groupClause(r.Patterns))
 	if d != nil {
 		d.Rule = r.Name
 		f.Diagnostics = append(f.Diagnostics, *d)
@@ -584,4 +623,46 @@ func (s *streamer) flush() {
 	if !s.stopped && !s.emit(f) {
 		s.stopped = true
 	}
+}
+
+// chanceHash reports whether out is a bare hash value of 4 bytes: the hash step with no
+// code-pattern step after it. Four bytes turn up by chance about once in every 4 GB.
+func chanceHash(pl *pipeline.Pipeline, p ir.Pattern) bool {
+	last := ""
+	for _, st := range pl.Steps {
+		if st.T.Kind != transform.Modifier {
+			last = st.T.ID
+		}
+	}
+	return last == "hash" && Score(p).FixedBits <= 32
+}
+
+// defaultCondition reports whether --condition was left at any.
+func defaultCondition(o Options) bool {
+	c := strings.TrimSpace(o.Condition)
+	return c == "" || c == "any"
+}
+
+// chanceKept reports whether a bare 4-byte hash value goes into the run's rules: only when
+// the rule that holds it needs two patterns or more, never where one would do.
+func chanceKept(o Options, twoHash bool) bool {
+	c := strings.TrimSpace(o.Condition)
+	switch {
+	case defaultCondition(o):
+		return twoHash
+	case c == "all":
+		return true
+	}
+	var k int
+	_, err := fmt.Sscanf(c, "%d", &k)
+	return err == nil && k >= 2
+}
+
+// distinctInputs counts the different values among the inputs.
+func distinctInputs(inputs []Input) int {
+	seen := map[string]bool{}
+	for _, in := range inputs {
+		seen[string(in.Value)] = true
+	}
+	return len(seen)
 }

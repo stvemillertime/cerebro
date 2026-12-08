@@ -244,7 +244,11 @@ func TestNoSetPipelineAlwaysMerged(t *testing.T) {
 			continue
 		}
 		set, pls := s.Name, s.Pipelines
-		res := Generate(Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "cmd.exe /c", "GetProcAddress", long), Pipelines: pls, Grouping: Combined})
+		o := Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "cmd.exe /c", "GetProcAddress", long), Pipelines: pls, Grouping: Combined}
+		if set == "hash" {
+			o.Condition = "2" // a combined rule that one pattern sets off holds no 4-byte hash value
+		}
+		res := Generate(o)
 		for _, d := range res.Diagnostics {
 			if d.Severity == diag.Error {
 				t.Fatalf("%s: %s", set, d.Message)

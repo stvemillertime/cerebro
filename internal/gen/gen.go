@@ -93,6 +93,9 @@ type Pattern struct {
 	// rule counts a group only when every part is found within Span bytes of one of them.
 	Group string `json:"group,omitempty"`
 	Span  int    `json:"span,omitempty"`
+	// chance marks a bare hash value of 4 bytes, which turns up by chance about once in
+	// every 4 GB: it is written only in a rule that needs two patterns or more.
+	chance bool
 }
 
 // Rule is one generated rule.

@@ -71,8 +71,8 @@ func TestChrRefusesWhatHasNoByte(t *testing.T) {
 
 // A hash of the wide name is a hash of its UTF-16LE bytes.
 func TestHashWideOfNonASCII(t *testing.T) {
-	want := genJSONArgs(t, "hash(ror13)", "--hex", "630061006600e900").Patterns
-	got := genJSON(t, "café", "hash(ror13,wide=true)").Patterns
+	want := genJSONArgs(t, "hash(ror13)", "--hex", "630061006600e900", "--condition", "all").Patterns
+	got := genJSONArgs(t, "hash(ror13,wide=true)", "-s", "café", "--condition", "all").Patterns
 	if len(want) != 1 || len(got) != 1 || got[0].Rendered != want[0].Rendered {
 		t.Errorf("got %v, want %v", got, want)
 	}
