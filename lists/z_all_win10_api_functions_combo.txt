@@ -4429,9 +4429,6 @@ _itoa
 _itoa_s
 _itow
 _itow_s
-_j0
-_j1
-_jn
 _ld_int
 _ldclass
 _ldexp
@@ -4764,11 +4761,7 @@ _wtoll_l
 _wunlink
 _wutime32
 _wutime64
-_y0
-_y1
-_yn
 abort
-abs
 accept
 acos
 acosf
@@ -5400,7 +5393,6 @@ connect
 copysign
 copysignf
 copysignl
-cos
 cosf
 cosh
 coshf
@@ -5428,15 +5420,12 @@ ctanh
 ctanhf
 ctanhl
 ctanl
-div
-erf
 erfc
 erfcf
 erfcl
 erff
 erfl
 exit
-exp
 exp2
 exp2f
 exp2l
@@ -5469,7 +5458,6 @@ fgetwc
 fgetws
 floor
 floorf
-fma
 fmaf
 fmal
 fmax
@@ -5572,7 +5560,6 @@ llround
 llroundf
 llroundl
 localeconv
-log
 log10
 log10f
 log1p
@@ -5607,7 +5594,6 @@ memmove_s
 memset
 modf
 modff
-nan
 nanf
 nanl
 nearbyint
@@ -5626,7 +5612,6 @@ ntohl
 ntohs
 nvapi_QueryInterface	
 perror
-pow
 powf
 putc
 putchar
@@ -5674,7 +5659,6 @@ setsockopt
 setvbuf
 shutdown
 signal
-sin
 sinf
 sinh
 sinhf
@@ -5953,7 +5937,6 @@ strtoull
 strtoumax
 strxfrm
 system
-tan
 tanf
 tanh
 tanhf

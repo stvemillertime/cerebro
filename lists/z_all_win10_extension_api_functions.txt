@@ -402,9 +402,6 @@ _hypot
 _hypotf
 _isnan
 _isnanf
-_j0
-_j1
-_jn
 _LCbuild
 _LCmulcc
 _LCmulcr
@@ -438,9 +435,6 @@ _scalb
 _scalbf
 _set_FMA3_enable
 _set_SSE2_enable
-_y0
-_y1
-_yn
 acos
 acosf
 acosh
@@ -511,7 +505,6 @@ conjl
 copysign
 copysignf
 copysignl
-cos
 cosf
 cosh
 coshf
@@ -539,13 +532,11 @@ ctanh
 ctanhf
 ctanhl
 ctanl
-erf
 erfc
 erfcf
 erfcl
 erff
 erfl
-exp
 exp2
 exp2f
 exp2l
@@ -560,7 +551,6 @@ fdimf
 fdiml
 floor
 floorf
-fma
 fmaf
 fmal
 fmax
@@ -586,7 +576,6 @@ llrintl
 llround
 llroundf
 llroundl
-log
 log10
 log10f
 log1p
@@ -607,7 +596,6 @@ lroundf
 lroundl
 modf
 modff
-nan
 nanf
 nanl
 nearbyint
@@ -622,7 +610,6 @@ nexttowardl
 norm
 normf
 norml
-pow
 powf
 remainder
 remainderf
@@ -642,13 +629,11 @@ scalblnl
 scalbn
 scalbnf
 scalbnl
-sin
 sinf
 sinh
 sinhf
 sqrt
 sqrtf
-tan
 tanf
 tanh
 tanhf
@@ -1217,10 +1202,8 @@ _rotl64
 _rotr
 _rotr64
 _swab
-abs
 bsearch
 bsearch_s
-div
 imaxabs
 imaxdiv
 labs

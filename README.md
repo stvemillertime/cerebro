@@ -9,8 +9,9 @@ output: a check that the rules are ones YARA-X accepts and finds, not a proof th
 mutation is the right one (see [Validation](#validation)).
 
 It is one static binary, built for shell one-liners, pipelines and AI agents: it never
-prompts, its output is deterministic, and its reports, estimates and catalogue can be had
-as JSON.
+prompts, its reports, estimates and catalogue can be had as JSON, and the same inputs and
+flags give the same output byte for byte when `--date` is given too (without it the rules
+carry the day they were made).
 
 Cerebro is a detection-engineering tool. It only produces detection rules and encoded forms
 of the strings you supply. The rules label a technique ("this file holds `VirtualAlloc`
@@ -90,7 +91,7 @@ cerebro estimate -s kernel32.dll --set decoded,crypto  # count patterns without 
 cerebro gen -s kernel32.dll --set kdf                   # keys derived from common passwords
 cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,mode=cbc)'
 cerebro gen -s kernel32.dll --set iv                    # CBC with the key as IV; CTR, OFB, CFB with a zero IV
-cerebro gen -s kernel32.dll -t 'aes(keys=all,mode=ctr,offset=0-63)'
+cerebro gen -s kernel32.dll -t 'aes(keys=all,mode=ctr,offset=0-15)'  # CTR under every key of the set, the string at bytes 0 to 15
 cerebro gen -s kernel32.dll --set keyshape              # UTF-16, space-filled, pointer-sized and rand() keys
 cerebro gen -s kernel32.dll -t 'aes(key=hunter2,kdf=all,shape=utf16)'
 cerebro list                                           # every mutation, set, alphabet, key set, wordlist
@@ -146,7 +147,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `kdf` | Simple encryption under a key derived from a password: the empty password and the common ones through MD5, SHA-1, SHA-256, Windows `CryptDeriveKey` and OpenSSL `EVP_BytesToKey` without salt (`openssl enc -nosalt -k`), for RC4, AES, DES and Triple DES in ECB and CBC; ChaCha20 and Salsa20 under the SHA-256 | 854; about 700 to 1,000 for other lengths |
 | `iv` | Block ciphers in the modes and under the IVs `crypto` leaves out, for AES, DES, Triple DES and Blowfish: CBC with the key as the IV, CBC with a counting or typed-in IV under a key of the same kind, and CTR, OFB, CFB and CFB8 with a zero IV | about 650 to 950 |
 | `keyshape` | Simple encryption under a key bent out of shape by a coding slip, for the common passwords and the typed-in text keys: as UTF-16LE, with the terminating zero, filled with spaces or with itself over again, cut to `sizeof(pointer)`; the common passwords hashed as UTF-16LE; and keys filled from `rand()` with no `srand()` on the Microsoft C runtime and glibc | 1,000 to 1,250 |
-| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | about 65; use `--condition N` |
+| `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 66 for a name in mixed case (`VirtualAlloc`), 51 for one in a single case (`kernel32.dll`); use `--condition N` |
 | `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 590 for all 27 architectures, 41 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 29,400 for all 27, so use `--arch` |
 | `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 37,700 for all 27 architectures |

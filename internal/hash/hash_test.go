@@ -4,6 +4,7 @@ import (
 	"hash/adler32"
 	"hash/crc32"
 	"hash/fnv"
+	"strings"
 	"testing"
 )
 
@@ -135,6 +136,41 @@ func TestTable(t *testing.T) {
 	for _, id := range []string{"ror13", "rol7xor", "djb2", "djb2xor", "sdbm", "fnv1", "fnv1a", "fnv64", "fnv64a", "crc32", "crc32c", "joaat", "adler32", "murmur3", "poly31"} {
 		if !seen[id] {
 			t.Errorf("no algorithm %s", id)
+		}
+	}
+}
+
+// An algorithm that cites a HashDB file must be the algorithm of that file with its own
+// defaults: the file's TEST_1, the hash of hashDBText, is what the tool gives with its
+// default seed and the name as it is. A file for a seeded or case-changing variant is
+// cited where that variant is asked for, not as the source of the default.
+func TestHashDBCitationsMatchDefaults(t *testing.T) {
+	test1 := map[string]struct {
+		value uint64
+		mask  uint64 // the bits the tool keeps: sdbm_65599_x64 is the 64-bit form
+	}{
+		"ror13_add.py": {0xaba51d74, 0xffffffff}, "rol7_xor.py": {0xa99c4226, 0xffffffff},
+		"sdbm_65599_x64.py": {0xbd17a51f, 0xffffffff}, "fnv1.py": {0x06ed2ff8, 0xffffffff},
+		"fnv1a.py": {0x9b2bce4e, 0xffffffff}, "fnv1_64.py": {0x93466e18b44cc858, ^uint64(0)},
+		"fnv1a_64.py": {0xc35365f271d8c80e, ^uint64(0)}, "crc32.py": {0x1fc2e6d2, 0xffffffff},
+		"brc4_joaat.py": {0xf1f9a0f2, 0xffffffff},
+		// Files once cited as the source of a default they do not have:
+		"djb2_nokoyawa.py":  {0xe20fd810, 0xffffffff}, // hashes the name in upper case
+		"adler32_666.py":    {0x2bf817a5, 0xffffffff}, // starts at 666, not 1
+		"murmur3_4CDC03.py": {0x991f78b3, 0xffffffff}, // seed 0x4CDC03, not 0
+	}
+	for _, a := range All() {
+		file, ok := strings.CutPrefix(a.Ref, hashDB)
+		if !ok {
+			continue
+		}
+		want, known := test1[file]
+		if !known {
+			t.Errorf("%s cites HashDB %s, whose TEST_1 this test does not record", a.ID, file)
+			continue
+		}
+		if got := a.Sum([]byte(hashDBText), a.Seed) & want.mask; got != want.value {
+			t.Errorf("%s cites HashDB %s, whose TEST_1 is %#x, but its defaults give %#x", a.ID, file, want.value, got)
 		}
 	}
 }

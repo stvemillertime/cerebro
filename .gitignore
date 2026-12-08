@@ -16,3 +16,6 @@ coverage.*
 node_modules/
 dist/
 *.tsbuildinfo
+
+# Local builds (go build -o bin/cerebro)
+/bin/
