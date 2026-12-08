@@ -112,6 +112,9 @@ var decoded = []string{
 	// byte, and adding 128 is XOR 0x80, so half the seeds under the xor modifier cover them all.
 	"subprev", "utf16le | subprev", "addchain | xor(0-255)", "addchain | add(1-127) | xor(0-255)",
 	"addxorinc(0-127) | xor(0-255)",
+	// Repeating XOR under the common keys and the counting sequences. The typed-in text keys
+	// (keys=ascii, keys=all) are left to -t: they add about 110 patterns per input.
+	"xorkey(keys=common)", "xorkey(keys=seq)",
 }
 
 // compressed is a string as literals inside compressed data, for the formats that do not
@@ -176,10 +179,7 @@ func crypto() []string {
 			out = append(out, c+"(keys=all"+e+")", c+"(keys=all,mode=cbc"+e+")")
 		}
 	}
-	out = append(out, "xxtea(keys=all)", "xxtea(keys=all,length=true)", "xxtea(keys=all,endian=big)", "xxtea(keys=all,endian=big,length=true)")
-	// Repeating XOR under the common keys and the counting sequences. The typed-in text keys
-	// (keys=ascii, keys=all) are left to -t: with them three inputs pass the default --max-patterns.
-	return append(out, "xorkey(keys=common)", "xorkey(keys=seq)")
+	return append(out, "xxtea(keys=all)", "xxtea(keys=all,length=true)", "xxtea(keys=all,endian=big)", "xxtea(keys=all,endian=big,length=true)")
 }
 
 // kdf is the ciphers of CryptoAPI and of `openssl enc` under keys derived from the common
@@ -443,15 +443,15 @@ var all = []Set{
 	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
 	{"layered", "One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, an encoding inside an encoding, and RC4 under the guess-free keys written as base64 or hex. " +
 		"About 1,100 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers.", layered},
-	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, and add-and-XOR by position. " +
-		"About 2,400 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key).", decoded},
+	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, add-and-XOR by position, and repeating XOR under the common keys, filler constants such as DEADBEEF and the counting sequences, at every position of the key. " +
+		"About 2,700 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key).", decoded},
 	{"compress", "Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. " +
 		"LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input.", compressed},
 	{"layout", "Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes.", layout()},
-	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords, filler constants and published example keys; block ciphers in ECB and in CBC with a zero IV; and repeating XOR under the common keys and the counting sequences, at every position of the key. " +
+	{"crypto", "Simple encryption under keys that need no guessing: RC4, ChaCha20, Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA and XXTEA with all-zero, all-0xff, counting and typed-in ASCII keys, common passwords, filler constants and published example keys; block ciphers in ECB and in CBC with a zero IV. Ciphers only: repeating XOR under these keys is in decoded. " +
 		"Narrow by nature: a pattern matches only under exactly these keys, and only when the string is at the start of the encrypted data (stream ciphers, CBC), is the whole of it (XXTEA), or starts on a block boundary (ECB). " +
 		"A string shorter than one cipher block matches only when it also ends the plaintext or is followed by zero bytes. Each pattern's comment says which case it is; see `cerebro describe aes`. " +
-		"About 700 to 900 patterns per input, so two inputs fit the default --max-patterns and a third needs it raised. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
+		"About 500 to 700 patterns per input, so two inputs fit the default --max-patterns, and three short ones. Your own keys go in --keys-file or -t 'aes(key=…)'.", crypto()},
 	{"kdf", "Simple encryption under a key derived from a password, as code that hashes a password before it encrypts does: the empty password and the common ones, through MD5, SHA-1 and SHA-256, Windows CryptDeriveKey and OpenSSL EVP_BytesToKey without salt (`openssl enc -nosalt -k`), " +
 		"for RC4, AES, DES and Triple DES in ECB and CBC, and through SHA-256 for ChaCha20 and Salsa20. Narrow in the ways of the set crypto: exactly these passwords and derivations, at the start of the encrypted data or on a block boundary. " +
 		"A derivation with a salt (PBKDF2, salted openssl enc) gives no fixed pattern and is not covered. About 700 to 1,000 patterns per input, so two inputs fit the default --max-patterns. Your own passwords go in --keys-file or -t 'aes(key=…,kdf=all)'.", kdf()},
@@ -465,7 +465,7 @@ var all = []Set{
 		"About 1,000 to 1,250 patterns per input, so one input fits the default --max-patterns. Your own key in every shape is -t 'aes(key=…,shape=all)', your own password -t 'aes(key=…,kdf=all,shape=all)'.", keyshape()},
 	{"encrypted", "Every cipher under every key cerebro knows, in one set: RC4, ChaCha20 (counter 0 and 1), Salsa20, AES, DES, Triple DES, Blowfish, TEA, XTEA (both byte orders) and XXTEA (both byte orders, with and without the length word), " +
 		"under the key sets as they are (all-zero, all-0xff, counting, typed-in, common passwords, filler constants, published example keys), under rand() with no srand() on the Microsoft C runtime and glibc, under the text keys in every shape (UTF-16LE, with the terminating zero, filled with spaces or itself, cut to sizeof(pointer)), " +
-		"and under the passwords through every derivation (MD5, SHA-1, SHA-256, CryptDeriveKey, EVP_BytesToKey), plain and shaped; each block cipher in ECB and in CBC, CTR, OFB, CFB and CFB8 under every IV (zero, the key, counting, typed-in). No XOR: that is in crypto, decoded and layered. " +
+		"and under the passwords through every derivation (MD5, SHA-1, SHA-256, CryptDeriveKey, EVP_BytesToKey), plain and shaped; each block cipher in ECB and in CBC, CTR, OFB, CFB and CFB8 under every IV (zero, the key, counting, typed-in). No XOR: that is in decoded and layered. " +
 		"The sets crypto, kdf, iv and keyshape are slices of it. Narrow in the ways of the set crypto: exactly these keys and IVs, at the start of the encrypted data or on a block boundary. " +
 		"About 130,000 to 150,000 patterns per input, so the default --max-patterns does not apply to it, though one that is given does; a rule over YARA-X's 100,000 patterns is divided in two, and more than one input is divided over several files, so write it with -o. Your own keys go in --keys-file.", encrypted()},
 	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +

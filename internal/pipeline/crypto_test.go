@@ -437,6 +437,8 @@ func TestCipherKeyTags(t *testing.T) {
 	}
 }
 
+// The set crypto is ciphers only; the repeating XOR under its keys is in decoded, with the
+// other byte-wise XOR.
 func TestCryptoSet(t *testing.T) {
 	ps, err := sets.Expand("crypto")
 	if err != nil {
@@ -451,6 +453,9 @@ func TestCryptoSet(t *testing.T) {
 			continue
 		}
 		ids[pl.Steps[0].T.ID] = true
+		if pl.Steps[0].T.Family != "crypto" {
+			t.Errorf("set crypto holds %s, which is not a cipher (family %s)", text, pl.Steps[0].T.Family)
+		}
 		outs, _ := pl.Run([]byte("kernel32.dll"))
 		total += len(outs)
 	}
@@ -528,5 +533,21 @@ func TestKeysFileOddities(t *testing.T) {
 	}
 	if _, err := transform.ReadKeys(strings.NewReader(strings.Repeat("x", 2<<20))); err == nil || !strings.Contains(err.Error(), "one key per line") {
 		t.Errorf("over-long line: %v", err)
+	}
+}
+
+func TestDecodedSetHasRepeatingXOR(t *testing.T) {
+	ps, err := sets.Expand("decoded")
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, p := range ps {
+		have[p] = true
+	}
+	for _, want := range []string{"xorkey(keys=common)", "xorkey(keys=seq)"} {
+		if !have[want] {
+			t.Errorf("set decoded lacks %s", want)
+		}
 	}
 }
