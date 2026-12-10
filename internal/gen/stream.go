@@ -583,6 +583,14 @@ func (s *streamer) finish(b *ruleBuild) {
 // place puts r, finished, into the file being filled, and hands that file over first when r
 // does not fit in it.
 func (s *streamer) place(r *Rule) {
+	gate, skip, gd := archGate(s.o, r, s.folded)
+	if skip {
+		if s.file == nil {
+			s.file = &File{}
+		}
+		s.file.Diagnostics = append(s.file.Diagnostics, gd...)
+		return
+	}
 	if s.file != nil && s.o.MaxAtoms > 0 && s.file.Atoms+r.Atoms > s.o.MaxAtoms {
 		s.flush()
 	}
@@ -626,7 +634,6 @@ func (s *streamer) place(r *Rule) {
 	}
 	// Each part says what its own patterns are for, not what the undivided rule held.
 	m := meta(s.o, r.Patterns, s.refsOf, s.folded)
-	gate, gd := archGate(s.o, r)
 	f.Diagnostics = append(f.Diagnostics, gd...)
 	if clause == "" {
 		clause = groupClause(r.Patterns)

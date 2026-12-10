@@ -128,7 +128,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 |---|---|---|
 | `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 130 |
 | `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
-| `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed, halves swapped | 6 |
+| `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed | 5 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
 | `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
 | `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 125 |
@@ -345,7 +345,7 @@ mutation's limit, and rule comments repeat it per pattern.
 - **x86 and x64 stack rules overlap.** x64 code uses the x86 encodings with an optional
   prefix, so an x64 pattern also matches what the x86 pattern matches and one stack string
   is usually reported by both rules. `--arch` keeps one of them; `--arch-gate` ties each
-  rule to files of its own architecture.
+  rule to files of its own architecture. A rule of `parts` is always tied so; see below.
 - **Five architectures share a twin's rule.** MIPS64 code is MIPS32 code as far as a stack
   string goes, and the same holds for `mips64el`/`mipsel`, `ppc64`/`ppc`, `ppc64le`/`ppcle`
   and `sparc64`/`sparc`: the patterns are identical and only the file header tells the two
@@ -361,9 +361,13 @@ mutation's limit, and rule comments repeat it per pattern.
   turns back into the input (`add(96) | xor` on lowercase text) is skipped, because it
   would match the plain string.
 - **`utf16be` and `halves`.** `utf16be` on its own matches ordinary UTF-16LE text that
-  follows a zero byte, so it is in no set. `halves` also matches where a string ending
-  like the input sits directly before it (`secur32.dllshell32.dll`), so it is in
-  `rearrange` and not in `default`.
+  follows a zero byte, and `utf16be | base64` matches UTF-16LE text in base64 one byte
+  along, what `wide | base64` already finds; so neither is in a set. `halves` also
+  matches where a string ending like the input sits directly before one starting like it
+  (`secur32.dllshell32.dll`). Go lays out its string literals end to end with nothing
+  between them, so every Go program that names `VirtualAlloc` and `VirtualQuery` holds
+  `lAllocVirtua`: across a corpus of APT samples every match of `halves` was that. It is
+  in no set; each stays available as a step.
 - **Short strings** give weak patterns. Each pattern is rated `weak`, `ok` or `good` by its
   own bytes and modifiers, not by the input: `evidence` is its fixed bits, with a letter
   of a text pattern counted as 6, less a bit per letter under `nocase` and the bits of the
@@ -451,7 +455,15 @@ mutation's limit, and rule comments repeat it per pattern.
   instructions and means nothing. The condition looks at the first 1,024 places its anchor
   part is found, so a group can be missed in a file with more of them before the string;
   a string under 6 bytes gets no parts, and `--condition all` or a number leaves parts out
-  (`stack/parts-condition`). In JSON each part carries `group` and `span`.
+  (`stack/parts-condition`). In JSON each part carries `group` and `span`. Because each
+  part is so common, a rule of parts always requires a file header naming its
+  architecture (and those folded into it), with or without `--arch-gate`: without one,
+  data tables and other processors' code held all the parts near each other (MIPS's
+  `li $t0, 'u'` is `24 08 00 75`, which is also x86's `cmp dword [esp+8], 0; jnz`), so
+  parts find nothing in shellcode or firmware without a header, and a rule of parts that
+  no chosen format (`--pe`, `--elf`, `--macho`) can name is left out (`gate/unavailable`).
+  On MIPS a part never loads into `$zero`, which throws the value away: tables of words
+  such as `24 00 00 41` read as `li $zero, 'A'`.
 - **Size-optimised x86 and x64 code needs `base=reg`.** At `-Os` clang takes the buffer's
   address once (`lea rdi, [rsp+8]`) and stores through that register, and keeps a
   character used three times in `al`. `base=any` is ebp or esp only: the any-register form

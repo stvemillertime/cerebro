@@ -277,7 +277,7 @@ func init() {
 			}}),
 		enc(&Transform{ID: "utf7", Label: "UTF-7", Align: AlignStart, Refs: []string{"https://www.rfc-editor.org/rfc/rfc2152"}, CaseSensitive: true,
 			Desc: "UTF-7. mode shifted writes the whole string as one base64 run (+AGsAZQ…), the form used to hide text from filters; it matches when the string starts a run, and the last characters, which depend on what follows, are left off. " +
-				"For a string in the middle of a run use utf16be | base64. mode std shifts only what must be shifted, and encoders differ in two things, so it writes one pattern for each form that differs: " +
+				"For a string in the middle of a run use utf16be | base64, which also matches little-endian wide text in base64 one byte along. mode std shifts only what must be shifted, and encoders differ in two things, so it writes one pattern for each form that differs: " +
 				"iconv leaves letters, digits, space and '(),-./:? as they are and ends a run with - only before a character that could continue it; Python does that too and also leaves !\"#$%&*;<=>@[]^_`{|} as they are; " +
 				"Perl's Encode leaves the same characters as Python and ends every run with -; and the form that shifts all punctuation and ends every run with -, which RFC 2152 allows and every decoder reads. " +
 				"A form that is the string itself gives no pattern, and a - that depends on what follows the string is left off.",

@@ -23,13 +23,13 @@ var modifiers = []string{
 	"xor(1-255)", "wide | xor(1-255)",
 }
 
-// rearrangeMain is the part of the rearrange set that goes into the default set.
-var rearrangeMain = []string{"reverse", "reverse | wide", "flipflop", "swap4", "swap8"}
-
-// rearrange adds halves, which also matches where a string ending like the input sits
-// directly before it (secur32.dllshell32.dll holds the halves of shell32.dll). utf16be is
-// in no set: it matches ordinary UTF-16LE text that follows a zero byte.
-var rearrange = cat(rearrangeMain, []string{"halves"})
+// rearrange is the rearrange set, all of it in the default set too. Two rearrangements
+// are in no set. halves also matches where a string ending like the input sits directly
+// before one starting like it, as Go lays out its string literals end to end with nothing
+// between them (VirtualAllocVirtualQuery holds the halves of VirtualAlloc). utf16be
+// matches ordinary UTF-16LE text that follows a zero byte, and so does utf16be | base64:
+// it is little-endian base64 read one byte along.
+var rearrange = []string{"reverse", "reverse | wide", "flipflop", "swap4", "swap8"}
 
 var substitute = []string{"rot13", "rot47", "atbash", "fallchill", "caesar(1-25)"}
 
@@ -50,7 +50,7 @@ var moreEncodings = cat([]string{
 	"base32(alphabet=hex)", "base32(alphabet=zbase32)", "base32(alphabet=crockford)",
 	"z85", "base85", "base58(alphabet=ripple)", "base58(alphabet=flickr)", "base62", "base36 | nocase", "base45", "base91",
 	"uuencode", "uuencode(zero=space)", "qp(mode=all) | nocase",
-	"utf7", "utf16be | base64", "utf32le", "utf32be", "ebcdic", "ebcdic(cp=500)",
+	"utf7", "utf32le", "utf32be", "ebcdic", "ebcdic(cp=500)",
 	"bcd", "nibbles", "nibbles(order=lo)", "nibbles(base=97) | nocase", "nibbles(base=97,order=lo) | nocase",
 	"binary(bits=lsb)", "binary(sep=none,bits=lsb)", "nibswap | hex | nocase",
 }, encodedTwice, alphabets())
@@ -338,7 +338,7 @@ func cat(lists ...[]string) []string {
 
 var all = []Set{
 	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm.",
-		cat(modifiers, rearrangeMain, substitute, unkeyed, arith, encodings, script, stackMain)},
+		cat(modifiers, rearrange, substitute, unkeyed, arith, encodings, script, stackMain)},
 	{"modifiers", "Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each.", modifiers},
 	{"rearrange", "The same bytes in a different order.", rearrange},
 	{"substitute", "Letter-substitution ciphers.", substitute},

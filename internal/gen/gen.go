@@ -337,10 +337,19 @@ func contains(list []string, v string) bool {
 
 // archGate builds the header check for a rule whose patterns are all stack-string
 // patterns: the file must name one of their architectures. It returns "" when no gate
-// applies, with a warning saying why.
-func archGate(o Options, r *Rule) (string, []diag.Diagnostic) {
-	if !o.ArchGate {
-		return "", nil
+// applies, with a warning saying why. A rule of parts (see groupClause) is gated with or
+// without --arch-gate: each part is a common instruction or two, and a data table or
+// another processor's code holds them all near each other (MIPS's li 'u' is 24 08 00 75,
+// which is also x86's cmp dword [esp+8], 0; jnz). Its gate also names the architectures
+// folded into it (see foldTwins), and skip says to leave out a parts rule that no header
+// of the chosen formats can name.
+func archGate(o Options, r *Rule, folded map[string][]string) (gate string, skip bool, ds []diag.Diagnostic) {
+	parts := len(r.Patterns) > 0
+	for _, p := range r.Patterns {
+		parts = parts && p.Group != ""
+	}
+	if !o.ArchGate && !parts {
+		return "", false, nil
 	}
 	var archs []string
 	plain := false
@@ -349,10 +358,15 @@ func archGate(o Options, r *Rule) (string, []diag.Diagnostic) {
 			plain = true
 		} else {
 			archs = addUnique(archs, p.Arch)
+			if !o.ArchGate {
+				for _, t := range folded[p.Arch] {
+					archs = addUnique(archs, t)
+				}
+			}
 		}
 	}
 	if len(archs) == 0 {
-		return "", nil
+		return "", false, nil
 	}
 	warn := func(code, format string, args ...any) []diag.Diagnostic {
 		d := diag.New(diag.Warning, code, format, args...)
@@ -360,7 +374,7 @@ func archGate(o Options, r *Rule) (string, []diag.Diagnostic) {
 		return []diag.Diagnostic{d}
 	}
 	if plain {
-		return "", warn("gate/mixed", "the rule also holds patterns that are not tied to an architecture, so the architecture gate is not applied to it; --group per-family keeps them apart")
+		return "", false, warn("gate/mixed", "the rule also holds patterns that are not tied to an architecture, so the architecture gate is not applied to it; --group per-family keeps them apart")
 	}
 	pe, elf, macho := o.PE, o.ELF, o.MachO
 	if !pe && !elf && !macho {
@@ -376,12 +390,15 @@ func archGate(o Options, r *Rule) (string, []diag.Diagnostic) {
 		}
 	}
 	if len(missing) > 0 {
-		return "", warn("gate/unavailable", "%s has no header form in the selected file format(s), so the architecture gate is not applied", strings.Join(missing, ", "))
+		if parts {
+			return "", true, warn("gate/unavailable", "%s has no header form in the selected file format(s), and a rule of parts is written only with one, so it is left out", strings.Join(missing, ", "))
+		}
+		return "", false, warn("gate/unavailable", "%s has no header form in the selected file format(s), so the architecture gate is not applied", strings.Join(missing, ", "))
 	}
 	if len(terms) == 1 {
-		return terms[0], nil
+		return terms[0], false, nil
 	}
-	return "(" + strings.Join(terms, " or ") + ")", nil
+	return "(" + strings.Join(terms, " or ") + ")", false, nil
 }
 
 // ConditionOK reports whether c is a condition Options takes: any, all or a positive number.

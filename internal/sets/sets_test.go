@@ -1,6 +1,7 @@
 package sets
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stvemillertime/cerebro/internal/pipeline"
@@ -21,13 +22,20 @@ func TestNoisyRearrangements(t *testing.T) {
 		}
 		return false
 	}
+	// halves, utf16be and utf16be | base64 match text that is not the rearranged string
+	// (Go's string literals laid end to end; UTF-16LE one byte along), so no set holds
+	// them. utf16be before a big-endian processor's stack string is that processor's
+	// wide text, and stays.
 	for _, s := range all {
-		if in(s.Name, "utf16be") {
-			t.Errorf("set %s holds utf16be on its own", s.Name)
+		ps, err := Expand(s.Name)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if in("default", "halves") || !in("rearrange", "halves") {
-		t.Error("halves belongs in rearrange and not in default")
+		for _, p := range ps {
+			if p == "halves" || p == "utf16be" || strings.HasPrefix(p, "utf16be | base64") {
+				t.Errorf("set %s holds %q", s.Name, p)
+			}
+		}
 	}
 	if !in("decoded", "xor(1-255)") {
 		t.Error("decoded lacks plain single-byte XOR")

@@ -288,7 +288,7 @@ func (a *Arch) loadSave(c []byte, o Options, off uint64) (l, head, tail piece, e
 	}
 	// A gap asked for also goes between the instructions of a split load: a scheduler
 	// puts other loads between movz and its movk.
-	parts, err := a.seqParts(load, val, known, o.Base, off)
+	parts, err := a.seqParts(load, val, known, o.Base, off, false)
 	if err != nil {
 		return
 	}
@@ -847,7 +847,7 @@ func (a *Arch) Parts(in []byte, o Options) (*Group, error) {
 		c := in[at : at+n]
 		at += n
 		val, known := a.value(c, n)
-		ps, err := a.seqParts(a.Load[n], val, known, "", uint64(sampleFrame+at-n))
+		ps, err := a.seqParts(a.Load[n], val, known, "", uint64(sampleFrame+at-n), true)
 		if err != nil {
 			return nil, err
 		}

@@ -89,7 +89,11 @@ func TestPartsRuleNeedsEveryPartNearby(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var apart, missing []byte
+	// A rule of parts wants a header naming its architecture: an ELF header for arm64.
+	elf := make([]byte, 64)
+	copy(elf, "\x7fELF\x02\x01\x01")
+	elf[18] = 183 // EM_AARCH64
+	apart, missing := append([]byte(nil), elf...), append([]byte(nil), elf...)
 	for i, p := range g.Parts {
 		apart = append(append(apart, p.Samples[0]...), make([]byte, 4096)...)
 		if i > 0 {
@@ -106,8 +110,11 @@ func TestPartsRuleNeedsEveryPartNearby(t *testing.T) {
 	for i := len(g.Parts) - 1; i >= 0; i-- { // any order
 		near = append(append(near, g.Parts[i].Samples[0]...), 0x1f, 0x20, 0x03, 0xd5) // nop
 	}
-	if scanHits(t, rules, near) == "" {
+	if scanHits(t, rules, append(append([]byte(nil), elf...), near...)) == "" {
 		t.Error("the loads next to each other, last first, do not match")
+	}
+	if hits := scanHits(t, rules, near); hits != "" {
+		t.Errorf("the loads with no file header match: %s", hits)
 	}
 }
 

@@ -87,3 +87,46 @@ func TestScoreHexByFixedBits(t *testing.T) {
 		t.Errorf("text: %+v", n)
 	}
 }
+
+// A rule of parts is gated on a file header naming its architecture even without
+// --arch-gate: its parts are common instructions that tables and other processors' code
+// hold near each other. The gate names the architectures folded into the rule too, other
+// stack rules stay ungated, and a parts rule no chosen format can name is left out.
+func TestPartsAlwaysGated(t *testing.T) {
+	o := Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"stack_mips(parts)", "stack_mips64(parts)", "stack_mips(load)"}}
+	res := Generate(o)
+	var parts, load string
+	for _, r := range res.Rules {
+		switch {
+		case strings.HasSuffix(r.Name, "_parts"):
+			parts = r.Condition
+		case strings.HasSuffix(r.Name, "stack_mips"):
+			load = r.Condition
+		}
+	}
+	mips := "uint32be(0) == 0x7f454c46 and uint8(4) == 1 and uint8(5) == 2 and uint16be(18) == 8"
+	mips64 := "uint32be(0) == 0x7f454c46 and uint8(4) == 2 and uint8(5) == 2 and uint16be(18) == 8"
+	if !strings.HasPrefix(parts, "("+mips+" or "+mips64+") and all of them and for any i") {
+		t.Errorf("parts: %s", parts)
+	}
+	if load != "any of them" {
+		t.Errorf("load: %s", load)
+	}
+	// Big-endian MIPS has no PE form: under --pe its parts rule is left out.
+	o.PE = true
+	res = Generate(o)
+	for _, r := range res.Rules {
+		if strings.HasSuffix(r.Name, "_parts") {
+			t.Errorf("--pe kept %s: %s", r.Name, r.Condition)
+		}
+	}
+	if !strings.Contains(diagCodes(res), "gate/unavailable") {
+		t.Errorf("--pe: no gate/unavailable (%s)", diagCodes(res))
+	}
+	// Little-endian MIPS has one.
+	o.Pipelines = []string{"stack_mipsel(parts)"}
+	res = Generate(o)
+	if len(res.Rules) != 1 || !strings.Contains(res.Rules[0].Condition, "uint16(") {
+		t.Errorf("mipsel --pe: %+v", res.Rules)
+	}
+}

@@ -391,7 +391,7 @@ rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts {
     $VirtualAlloc_stack_arm64_parts_p8 = { (e? | f?) 0d 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 9 of 10: counts only with the others, within 192 bytes)
     $VirtualAlloc_stack_arm64_parts_p9 = { (6? | 7?) 0c 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 10 of 10: counts only with the others, within 192 bytes)
   condition:
-    all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_p0[i] - 192..@VirtualAlloc_stack_arm64_parts_p0[i] + 192)))
+    (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_p0[i] - 192..@VirtualAlloc_stack_arm64_parts_p0[i] + 192)))
 }
 
 rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts_8 {
@@ -408,7 +408,7 @@ rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts_8 {
     $VirtualAlloc_stack_arm64_parts_8_p0 = { (c? | d?) 2a 8d d2 [0-8] (4? | 5?) 8e ae f2 [0-8] (a? | b?) 2e cc f2 [0-8] (8? | 9?) 2d e8 f2 } // VirtualAlloc | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 1 of 2: counts only with the others, within 80 bytes)
     $VirtualAlloc_stack_arm64_parts_8_p1 = { (8? | 9?) 8d 8d 52 [0-8] (e? | f?) 6d ac 72 } // VirtualAlloc | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
   condition:
-    all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_8_p0[i] - 80..@VirtualAlloc_stack_arm64_parts_8_p0[i] + 80)))
+    (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_8_p0[i] - 80..@VirtualAlloc_stack_arm64_parts_8_p0[i] + 80)))
 }
 
 rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts {
@@ -432,7 +432,7 @@ rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts {
     $kernel32_dll_stack_arm64_parts_p7 = { (c? | d?) 05 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 8 of 9: counts only with the others, within 192 bytes)
     $kernel32_dll_stack_arm64_parts_p8 = { (8? | 9?) 0c 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 9 of 9: counts only with the others, within 192 bytes)
   condition:
-    all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_p0[i] - 192..@kernel32_dll_stack_arm64_parts_p0[i] + 192)))
+    (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_p0[i] - 192..@kernel32_dll_stack_arm64_parts_p0[i] + 192)))
 }
 
 rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts_8 {
@@ -449,7 +449,7 @@ rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts_8 {
     $kernel32_dll_stack_arm64_parts_8_p0 = { (6? | 7?) ad 8c d2 [0-8] (4? | 5?) ce ad f2 [0-8] (a? | b?) 8c cd f2 [0-8] (6? | 7?) 46 e6 f2 } // kernel32.dll | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 1 of 2: counts only with the others, within 80 bytes)
     $kernel32_dll_stack_arm64_parts_8_p1 = { (c? | d?) 85 8c 52 [0-8] (8? | 9?) 8d ad 72 } // kernel32.dll | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
   condition:
-    all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_8_p0[i] - 80..@kernel32_dll_stack_arm64_parts_8_p0[i] + 80)))
+    (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_8_p0[i] - 80..@kernel32_dll_stack_arm64_parts_8_p0[i] + 80)))
 }
 
 rule cerebro_set_2113e959_stack_arm64 {

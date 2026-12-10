@@ -37,13 +37,13 @@ func init() {
 		rearr(&Transform{ID: "swap8", Label: "each 8 bytes reversed", Desc: "Each 8-byte chunk reversed (a qword byte swap).", Params: []ParamSpec{tail},
 			Examples: []Example{{"swap8", "kernel32.dll", "23lenrek.dll"}},
 			Apply:    func(in []byte, p Params) ([]Variant, error) { return one(chunkSwap(in, 8, p.Str("tail") == "reverse")) }}),
-		rearr(&Transform{ID: "halves", Label: "halves swapped", Desc: "The second half followed by the first half. It also matches where a string that ends like the input sits directly before it: secur32.dllshell32.dll holds 32.dllshell, the halves of shell32.dll.",
+		rearr(&Transform{ID: "halves", Label: "halves swapped", Desc: "The second half followed by the first half. It also matches where a string that ends like the input sits directly before one that starts like it: secur32.dllshell32.dll holds 32.dllshell, the halves of shell32.dll, and Go, which lays out its string literals end to end with nothing between them, holds VirtualAllocVirtualQuery and so the halves of VirtualAlloc. It is in no set; use it as a step.",
 			Examples: []Example{{"halves", "abcdef", "defabc"}, {"halves", "abcde", "cdeab"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {
 				h := len(in) / 2
 				return one(append(append([]byte(nil), in[h:]...), in[:h]...))
 			}}),
-		rearr(&Transform{ID: "utf16be", Label: "UTF-16BE", Desc: "The text as UTF-16, the high byte of each unit first (big-endian wide text): for ASCII, each byte preceded by 00. Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64." + charsNote,
+		rearr(&Transform{ID: "utf16be", Label: "UTF-16BE", Desc: "The text as UTF-16, the high byte of each unit first (big-endian wide text): for ASCII, each byte preceded by 00. Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. utf16be | base64 is little-endian wide text in base64 read one byte along, so it matches what wide | base64 matches. It is in no set; use it as a step, before the stack string of a big-endian processor." + charsNote,
 			Examples: []Example{{"utf16be", "Hi", "\x00H\x00i"}},
 			Chars:    func(c Chars, _ Params) ([]Variant, error) { return one(utf16Bytes(c.Units(), true)) }}),
 		rearr(&Transform{ID: "utf16le", Label: "UTF-16LE as bytes", Desc: "The text as UTF-16LE, as a pipeline step: for ASCII, each byte followed by 00. On its own, prefer the wide modifier." + charsNote,

@@ -72,7 +72,8 @@ Rules:
   --condition C    any (default), all, or a number N for "N of them"
   --pe --elf --macho           only match that file format
   --arch-gate      stack-string rules also require a file header naming their architecture
-                   (off by default: shellcode and firmware images have no header)
+                   (off by default: shellcode and firmware images have no header; rules of
+                   the parts form always require one)
   --max-filesize SIZE          e.g. 10MB
   --author TEXT  --description TEXT  --date YYYY-MM-DD  --tag TAG  --meta KEY=VALUE
   --min-quality Q  drop patterns scored below weak|ok|good

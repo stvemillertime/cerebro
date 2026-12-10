@@ -82,3 +82,39 @@ func TestFixedChunksReportWhatTheyLeaveOut(t *testing.T) {
 		}
 	}
 }
+
+// The parts form on MIPS loads no value into $zero: a word table such as 24 00 00 41,
+// 24 00 00 42, … reads as li $zero, 'A'; li $zero, 'B', and the 1-byte parts of a string
+// found it in Office documents. A load into another register still matches.
+func TestMIPSPartsSkipZeroRegister(t *testing.T) {
+	for _, id := range []string{"mips", "mipsel", "mips64", "mips64el"} {
+		a := must(t, id)
+		g, err := a.Parts([]byte("VirtualAlloc"), Options{Form: "parts", Size: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		word := func(rt, c byte) []byte {
+			w := []byte{0x24, rt, 0x00, c} // li rt, c
+			if !a.CodeBE {
+				w = []byte{c, 0x00, rt, 0x24}
+			}
+			return w
+		}
+		var table []byte
+		for c := 0x20; c < 0x80; c++ {
+			table = append(table, word(0, byte(c))...)
+		}
+		chars := []byte("VirtualAoc") // the string's different bytes, in the order of its parts
+		if len(g.Parts) != len(chars) {
+			t.Fatalf("%s: %d parts, want %d", id, len(g.Parts), len(chars))
+		}
+		for i, p := range g.Parts {
+			if ir.FindHex(p.Tokens, table) >= 0 {
+				t.Errorf("%s: part %d matches a table of li $zero words", id, i)
+			}
+			if ir.FindHex(p.Tokens, word(8, chars[i])) < 0 { // $t0
+				t.Errorf("%s: part %d misses li $t0, %q", id, i, chars[i])
+			}
+		}
+	}
+}

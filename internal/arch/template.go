@@ -37,6 +37,12 @@ type Alt struct {
 	Max       uint64 // when set, usable only for chunk values up to Max
 	Min       uint64 // usable only for chunk values from Min
 	Zero      bool   // usable only for a zero chunk (a move from the zero register)
+	// NonZero names a free field that is never all zero bits: a destination register
+	// where register 0 is hardwired to zero, as MIPS's $zero, and a load into it is
+	// thrown away. The field must lie within one byte, best one whose other bits are
+	// fixed: the byte is written out as every value it may take. Only the parts form
+	// applies it (see seqParts).
+	NonZero byte
 }
 
 // Part is a run of bytes with one or more alternative encodings. Shift selects which bits
@@ -301,7 +307,7 @@ func alternation(options [][]ir.HexToken) []ir.HexToken {
 // seq encodes a sequence for one chunk value. base narrows stack addressing to "bp" or
 // "sp" ("" or "any" keeps both); off is the sample stack offset.
 func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, error) {
-	parts, err := a.seqParts(s, val, known, base, off)
+	parts, err := a.seqParts(s, val, known, base, off, false)
 	var out piece
 	for _, p := range parts {
 		out.add(p)
@@ -310,8 +316,10 @@ func (a *Arch) seq(s Seq, val, known uint64, base string, off uint64) (piece, er
 }
 
 // seqParts is seq with the instructions kept apart, for a caller that lets other code
-// stand between them.
-func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]piece, error) {
+// stand between them. nonZero spells out the NonZero fields of the alternatives; it is
+// for the parts form, where one instruction is a pattern on its own, and is left out
+// elsewhere, as the alternation it writes would multiply those of a longer pattern.
+func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64, nonZero bool) ([]piece, error) {
 	sample := map[byte]uint64{'o': off}
 	for k, v := range a.Sample {
 		sample[k] = v
@@ -328,7 +336,11 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]pi
 				continue // nothing to add; an all-zero value keeps its last instruction
 			}
 		}
-		type encoded struct{ v, mask, imm []byte }
+		type encoded struct {
+			v, mask, imm []byte
+			nz           int  // the byte that holds a NonZero field, or -1
+			nzBits       byte // that field's bits in it
+		}
 		var encs []encoded
 		for _, alt := range part.Alts {
 			if (alt.Base != "" && base != "" && base != "any" && alt.Base != base) || (alt.Base == "reg" && base != "reg") || (alt.Low && base == "reg") || (alt.Head && off != sampleFrame) || (alt.Max != 0 && val > alt.Max) || val < alt.Min || (alt.Zero && val != 0) {
@@ -354,7 +366,13 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]pi
 			if err != nil {
 				return all, err
 			}
-			encs = append(encs, encoded{v, mask, imm})
+			e := encoded{v: v, mask: mask, imm: imm, nz: -1}
+			if alt.NonZero != 0 && nonZero {
+				if e.nz, e.nzBits, err = a.fieldByte(alt.Bits, alt.NonZero, field, fieldKnown, sample); err != nil {
+					return all, err
+				}
+			}
+			encs = append(encs, e)
 		}
 		if len(encs) == 0 {
 			if base == "" || base == "any" {
@@ -371,14 +389,21 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]pi
 				for i := range e.v {
 					tokens[i] = LooseToken(e.v[i], e.mask[i], e.imm[i], widen, a.ascii)
 				}
+				if e.nz >= 0 {
+					// A stand-in while the combinations are spelled out; the byte's own
+					// alternation goes in after, nested, so that it does not multiply them.
+					tokens[e.nz] = ir.HexToken{T: ir.TByte, V: e.v[e.nz]}
+				}
 				if len(encs) == 1 {
-					return [][]ir.HexToken{tokens}
+					return [][]ir.HexToken{nonZeroAt(tokens, e.nz, e.v, e.mask, e.nzBits)}
 				}
 				flat := flat(tokens, maxOptions)
 				if flat == nil {
 					return nil
 				}
-				options = append(options, flat...)
+				for _, f := range flat {
+					options = append(options, nonZeroAt(f, e.nz, e.v, e.mask, e.nzBits))
+				}
 			}
 			if len(options) > maxOptions {
 				return nil
@@ -396,4 +421,70 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64) ([]pi
 		all = append(all, out)
 	}
 	return all, nil
+}
+
+// fieldByte finds the byte of an encoded template that holds the free field c, and the
+// field's bits in it.
+func (a *Arch) fieldByte(tmpl string, c byte, imm, known uint64, sample map[byte]uint64) (int, byte, error) {
+	ones := map[byte]uint64{}
+	for k, v := range sample {
+		ones[k] = v
+	}
+	ones[c] = ^uint64(0)
+	zero := map[byte]uint64{}
+	for k, v := range sample {
+		zero[k] = v
+	}
+	zero[c] = 0
+	v1, _, _, err := a.encode(tmpl, imm, known, ones)
+	if err != nil {
+		return -1, 0, err
+	}
+	v0, _, _, err := a.encode(tmpl, imm, known, zero)
+	if err != nil {
+		return -1, 0, err
+	}
+	at := -1
+	for i := range v1 {
+		if v1[i] != v0[i] {
+			if at >= 0 {
+				return -1, 0, fmt.Errorf("%s: field %q of template %q spans more than one byte", a.ID, c, tmpl)
+			}
+			at = i
+		}
+	}
+	if at < 0 {
+		return -1, 0, fmt.Errorf("%s: template %q has no field %q", a.ID, tmpl, c)
+	}
+	return at, v1[at] ^ v0[at], nil
+}
+
+// nonZeroAt puts at tokens[at] every byte that byte may be, under its mask with the bits
+// of field left free, except those with all of field's bits zero: whole high nibbles as
+// one masked token, the rest byte by byte. It does nothing when at is -1.
+func nonZeroAt(tokens []ir.HexToken, at int, v, mask []byte, field byte) []ir.HexToken {
+	if at < 0 {
+		return tokens
+	}
+	fixed := mask[at] &^ field
+	var opts [][]ir.HexToken
+	for hi := 0; hi < 16; hi++ {
+		var vals []byte
+		for lo := 0; lo < 16; lo++ {
+			b := byte(hi<<4 | lo)
+			if b&fixed == v[at]&fixed && b&field != 0 {
+				vals = append(vals, b)
+			}
+		}
+		if len(vals) == 16 {
+			opts = append(opts, []ir.HexToken{{T: ir.TMasked, V: byte(hi << 4), Mask: 0xf0}})
+			continue
+		}
+		for _, b := range vals {
+			opts = append(opts, []ir.HexToken{{T: ir.TByte, V: b}})
+		}
+	}
+	out := append([]ir.HexToken(nil), tokens...)
+	out[at] = ir.HexToken{T: ir.TAlt, Options: opts}
+	return out
 }

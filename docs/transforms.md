@@ -15,9 +15,9 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 |---|---|---|
 | `default` | 72 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm. |
 | `modifiers` | 5 | Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each. |
-| `rearrange` | 6 | The same bytes in a different order. |
+| `rearrange` | 5 | The same bytes in a different order. |
 | `substitute` | 5 | Letter-substitution ciphers. |
-| `encodings` | 85 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
+| `encodings` | 84 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
 | `ciphers` | 21 | Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet). |
 | `layered` | 15 | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, and an encoding inside an encoding. About 1,000 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers. |
 | `decoded` | 25 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, add-and-XOR by position, and repeating XOR under the common keys, filler constants such as DEADBEEF and the counting sequences, at every position of the key. About 2,700 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key). |
@@ -27,7 +27,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 | `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
 | `stack` | 644 | Stack strings for every architecture (narrow with --arch): each form at each chunk size, first chunk first and last chunk first, with a gap of up to 8 bytes between instructions for the chunk sizes optimised code uses, the same over UTF-16, and the parts form for code whose loads are scheduled out of order. The string is built on the stack by code, so these are hex patterns over instructions. Other gaps, a fixed base register and terminators beyond these go in -t: see `cerebro describe stack_x64`. Not found by any of it: a string copied from data or loaded from a literal pool (the plain-text pattern finds that), and a 64-bit value built with shifts (MIPS64, PowerPC64). |
 | `tight` | 146 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Over the byte-wise form and the 4-byte form in both orders: up to 1,530 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 1015 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 34,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `all` | 1013 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 34,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -810,7 +810,7 @@ Examples:
 
 `halves` — halves swapped
 
-The second half followed by the first half. It also matches where a string that ends like the input sits directly before it: secur32.dllshell32.dll holds 32.dllshell, the halves of shell32.dll.
+The second half followed by the first half. It also matches where a string that ends like the input sits directly before one that starts like it: secur32.dllshell32.dll holds 32.dllshell, the halves of shell32.dll, and Go, which lays out its string literals end to end with nothing between them, holds VirtualAllocVirtualQuery and so the halves of VirtualAlloc. It is in no set; use it as a step.
 
 - Kind: `bytes` · Align: `any`
 
@@ -823,7 +823,7 @@ Examples:
 
 `utf16be` — UTF-16BE
 
-The text as UTF-16, the high byte of each unit first (big-endian wide text): for ASCII, each byte preceded by 00. Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. It is in no set; use it as a step, as in utf16be | base64. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
+The text as UTF-16, the high byte of each unit first (big-endian wide text): for ASCII, each byte preceded by 00. Use the wide modifier for little-endian. On its own it cannot tell the two apart: little-endian text that follows a zero byte holds the same bytes, so it matches most files with ordinary wide strings. utf16be | base64 is little-endian wide text in base64 read one byte along, so it matches what wide | base64 matches. It is in no set; use it as a step, before the stack string of a big-endian processor. Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1402,7 +1402,7 @@ References:
 
 `utf7(mode?)` — UTF-7
 
-UTF-7. mode shifted writes the whole string as one base64 run (+AGsAZQ…), the form used to hide text from filters; it matches when the string starts a run, and the last characters, which depend on what follows, are left off. For a string in the middle of a run use utf16be | base64. mode std shifts only what must be shifted, and encoders differ in two things, so it writes one pattern for each form that differs: iconv leaves letters, digits, space and '(),-./:? as they are and ends a run with - only before a character that could continue it; Python does that too and also leaves !"#$%&*;<=>@[]^_`{|} as they are; Perl's Encode leaves the same characters as Python and ends every run with -; and the form that shifts all punctuation and ends every run with -, which RFC 2152 allows and every decoder reads. A form that is the string itself gives no pattern, and a - that depends on what follows the string is left off.
+UTF-7. mode shifted writes the whole string as one base64 run (+AGsAZQ…), the form used to hide text from filters; it matches when the string starts a run, and the last characters, which depend on what follows, are left off. For a string in the middle of a run use utf16be | base64, which also matches little-endian wide text in base64 one byte along. mode std shifts only what must be shifted, and encoders differ in two things, so it writes one pattern for each form that differs: iconv leaves letters, digits, space and '(),-./:? as they are and ends a run with - only before a character that could continue it; Python does that too and also leaves !"#$%&*;<=>@[]^_`{|} as they are; Perl's Encode leaves the same characters as Python and ends every run with -; and the form that shifts all punctuation and ends every run with -, which RFC 2152 allows and every decoder reads. A form that is the string itself gives no pattern, and a - that depends on what follows the string is left off.
 
 - Kind: `bytes` · Align: `start`
 - Limit: Matches only when the string is the start of (or all of) the encoded data.
