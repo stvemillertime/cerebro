@@ -118,8 +118,11 @@ var unkeyed = []string{"rot5", "rot18", "xorprev"}
 // Since NOT is XOR 0xff, three schemes are others under that modifier and are left out:
 // negation is xorb(0x7f) then add(1), xor then sub(j) is xorb(k^0x7f) then add(j), and
 // falling keys from k are rising keys from 127-k (TestNoSetPipelineAlwaysMerged).
+// XOR then add takes every key of both: a top bit of either key is the modifier's XOR
+// 0x80, so xorb(1-127) | add(1-127) | xor(0-255) is every XOR key with every add or
+// subtract (TestDecodedSetCoversEveryKey).
 var decoded = noCaseFlip(
-	"add(1-127) | xor(0-255)", "xorb(1-127) | add(1-4) | xor(0-255)",
+	"add(1-127) | xor(0-255)", "xorb(1-127) | add(1-127) | xor(0-255)",
 	"xorinc(0-127) | xor(0-255)", "addinc(0-127) | xor(0-255)", "subinc(0-127) | xor(0-255)",
 	"xorprev", "xorchain | xor(0-255)",
 	"xor(1-255)", // plain single-byte XOR, which no pipeline above may match (it would match the plain string too)
@@ -372,8 +375,8 @@ var all = []Set{
 	{"ciphers", "Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet).", ciphers()},
 	{"layered", "One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, and an encoding inside an encoding. " +
 		"About 1,000 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers.", layered},
-	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, add-and-XOR by position, and repeating XOR under the common keys, hexspeak constants such as DEADBEEF and the counting sequences, at every position of the key. " +
-		"About 2,600 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 3000). A known multi-byte key goes in -t as xorkey(key).", decoded},
+	{"decoded", "Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add or subtract then xor and xor then add or subtract under every pair of single-byte keys, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, add-and-XOR by position, and repeating XOR under the common keys, hexspeak constants such as DEADBEEF and the counting sequences, at every position of the key. " +
+		"About 3,700 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 5000). A known multi-byte key goes in -t as xorkey(key).", decoded},
 	{"compress", "Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. " +
 		"LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input.", compressed},
 	{"layout", "Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes.", layout()},
@@ -400,7 +403,7 @@ func init() {
 		}
 	}
 	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in hash set and tight strings included. " +
-		"About 34,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
+		"About 35,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 

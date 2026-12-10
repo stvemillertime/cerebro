@@ -303,8 +303,8 @@ func TestDecodedSetCoversEveryKey(t *testing.T) {
 			}
 		}
 	}
-	if len(pats) == 0 || len(pats) > 4000 { // before patterns that match the same bytes are merged
-		t.Errorf("decoded set gives %d patterns per input, want 1-4000", len(pats))
+	if len(pats) == 0 || len(pats) > 20000 { // before patterns that match the same bytes are merged
+		t.Errorf("decoded set gives %d patterns per input, want 1-20000", len(pats))
 	}
 	covered := func(target []byte) bool {
 		for _, p := range pats {
@@ -366,6 +366,40 @@ func TestDecodedSetCoversEveryKey(t *testing.T) {
 				t.Errorf("%s with key %d is not covered by the decoded set", name, k)
 			}
 		}
+	}
+	// XOR then add or subtract: every key of the XOR with every value added (a subtraction
+	// is the add of its complement). A pattern under the xor modifier is kept with its
+	// first byte XORed to zero, so every XOR of it looks the same.
+	norm := func(v []byte) string {
+		out := make([]byte, len(v))
+		for i := range v {
+			out[i] = v[i] ^ v[0]
+		}
+		return string(out)
+	}
+	exact, anyXor := map[string]bool{}, map[string]bool{}
+	for _, p := range pats {
+		exact[string(p.v)] = true
+		if p.xor {
+			anyXor[norm(p.v)] = true
+		}
+	}
+	missed := 0
+	for k := 0; k < 256; k++ {
+		for a := 0; a < 256; a++ {
+			if k == 0 && a == 0 {
+				continue // the string itself
+			}
+			target := enc(func(b byte, i int) byte { return (b ^ byte(k)) + byte(a) })
+			if !exact[string(target)] && !anyXor[norm(target)] {
+				if missed++; missed <= 10 {
+					t.Errorf("xor 0x%02x then add 0x%02x (sub 0x%02x) is not covered by the decoded set", k, a, byte(256-a))
+				}
+			}
+		}
+	}
+	if missed > 10 {
+		t.Errorf("and %d more XOR-then-add pairs", missed-10)
 	}
 }
 

@@ -82,7 +82,7 @@ cerebro: 2 rule(s), 3 pattern(s) · YARA-X 1.25.0: compiled · self-test 3/3 sam
 The rules go to standard output and the summary line to standard error. More:
 
 ```sh
-cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 12 rules, about 120 patterns
+cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 140 patterns
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
@@ -127,20 +127,20 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | Set | What it covers | Patterns per input |
 |---|---|---|
 | `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 140 |
-| `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
+| `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 7 |
 | `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed | 5 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
 | `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
-| `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 125 |
+| `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 130 |
 | `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
 | `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, an encoding inside an encoding | about 1,000 |
-| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plain single-byte XOR, and repeating XOR (`xorkey`) under the common keys, hexspeak constants such as `DEADBEEF` and the counting sequences | about 2,600, so raise `--max-patterns`; more for longer inputs |
+| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add or subtract then xor and xor then add or subtract, every pair of single-byte keys; rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plain single-byte XOR, and repeating XOR (`xorkey`) under the common keys, hexspeak constants such as `DEADBEEF` and the counting sequences | about 3,700, so raise `--max-patterns`; more for longer inputs |
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
 | `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 590 for all 27 architectures, 41 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 29,400 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 34,000 for all 27 architectures, most of them stack and tight strings |
+| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 35,000 for all 27 architectures, most of them stack and tight strings |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -183,7 +183,7 @@ path as `rules_001.yar.<pid>-0.tmp` as soon as it is complete, and Cerebro lets 
 Only when the whole run has passed do the files take their names; a run that fails, or is
 stopped with Ctrl-C, removes them and leaves what an earlier run wrote. So an unbudgeted
 `gen` holds a few files' worth of patterns at once, whatever its size: the 27 names of
-`common_windows_dlls` with `--set all` (about 960,000 patterns in 38 files) peak at
+`common_windows_dlls` with `--set all` (about 990,000 patterns in 40 files) peak at
 about 3 GB without validation. What does not shrink: a run whose rules fit in one file
 holds that file; `--max-atoms 0` makes everything one file; and `--format json` or
 `jsonl` is one report of every pattern, so it holds the whole run. Under a budget the

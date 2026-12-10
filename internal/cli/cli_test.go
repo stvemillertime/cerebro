@@ -393,8 +393,8 @@ func TestNamedAlphabets(t *testing.T) {
 	if code, out, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--validate", "none", "--format", "json"); code != ExitInvalid || !strings.Contains(out, "budget/exceeded") {
 		t.Errorf("decoded within the default budget? exit %d", code)
 	}
-	if code, _, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--max-patterns", "3000", "--validate", "none", "--format", "json"); code != ExitOK {
-		t.Errorf("decoded over a budget of 3000: exit %d", code)
+	if code, _, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--max-patterns", "5000", "--validate", "none", "--format", "json"); code != ExitOK {
+		t.Errorf("decoded over a budget of 5000: exit %d", code)
 	}
 	if code, out, _ := run("", "gen", "-s", "cmd.exe", "--set", "decoded", "--max-patterns", "100", "--validate", "none", "--format", "json"); code != ExitInvalid || !strings.Contains(out, "budget/exceeded") {
 		t.Errorf("decoded within a budget of 100? exit %d", code)
