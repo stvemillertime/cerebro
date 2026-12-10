@@ -61,7 +61,10 @@ Inputs (any mix; with none given, lines are read from standard input):
 What to generate:
   --set NAMES      comma-separated sets (default: default)
   -t PIPELINES     comma-separated pipelines, e.g. -t 'reverse,flipflop|wide,add(1-8)|xor'
-                   steps are joined with |; byte steps first, YARA-X modifiers last
+                   steps are joined with |; byte steps first, YARA-X modifiers last.
+                   Keys are a value or range, decimal or hex: xorb(0x0A)|add(1-16).
+                   Ranges multiply: check with cerebro estimate. A final xor is every
+                   key in one pattern; xorb is XOR as a middle step, one pattern per key
   --arch LIST      keep stack-string patterns only for these architectures, e.g. x64,arm64
                    (default: all; see: cerebro list)
 

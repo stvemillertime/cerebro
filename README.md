@@ -119,6 +119,41 @@ modifier, case variants are `nocase`, base64 at its three alignments is the `bas
 modifier (with a custom alphabet if you name one). A pipeline that only reproduces a
 modifier is refused or flagged, with the modifier to use instead.
 
+### Building your own
+
+Any steps chain, in any order, as long as YARA-X modifiers come last and a stack-string
+form (`stack_x64(…)` and the rest) comes after the byte steps it encodes. `cerebro list`
+names every step; `cerebro describe STEP` gives its parameters and examples.
+
+- **Keys.** A key is one value or a range, in decimal or hex: `add(0x6B)`, `xorb(10)`,
+  `add(1-16)`, `xorb(0x01-0x1f)`. A step with several parameters takes them by name:
+  `xorkey(key=s3cr3t)`.
+- **Ranges multiply.** Each range gives one pattern per key, and the ranges of one
+  pipeline multiply: `xorb(1-255) | add(1-255)` is about 16,000 patterns for one string,
+  `add(1-255) | xorb(1-255) | sub(1-255)` about 940,000. Run `cerebro estimate` with the
+  same arguments first; `--max-patterns` (default 2,000) stops a run that is larger.
+- **`xor` and `xorb`.** `xor` is the YARA-X modifier: last in a pipeline, it is every key
+  of a final single-byte XOR in one pattern. `xorb` is the same XOR as a step, for the
+  middle of a pipeline, at one pattern per key. So the cheap shape is one that ends in
+  a XOR: `add(1-127) | xor(0-255)` is every add followed by every XOR in about 120
+  patterns, and the top bit of a key (k+128 is k XOR 0x80) is carried by that final XOR,
+  which is why ranges of 1-127 are enough before it.
+- **Key 0x20.** XOR with 0x20 on text only swaps the case of letters, so `xor` and
+  `xorb` leave that key out of a range when they XOR the text itself (`xorb(1-255) |
+  add(1)` is 254 patterns). In a later layer, where the bytes are no longer text, the
+  key stays; a key named on its own, `xorb(0x20)`, is always kept.
+
+A decoding loop that XORs each byte with 0A and then adds 6B:
+
+```sh
+cerebro gen -s VirtualAlloc -t 'xorb(0x0A) | add(0x6B)'                   # that key pair: 1 pattern
+cerebro gen -s VirtualAlloc -t 'xorb(1-127) | add(0x6B) | xor(0-255)'     # any XOR key, then add 6B: about 120
+cerebro estimate -s VirtualAlloc -t 'xorb(1-127) | add(1-127) | xor(0-255)' # any XOR, any add or subtract: about 2,100
+```
+
+The `decoded` set already holds that last pipeline, with add then XOR and the other
+schemes of decoding loops.
+
 ## Sets
 
 A set is a named list of pipelines for `--set`. Counts are for one 12-character input
