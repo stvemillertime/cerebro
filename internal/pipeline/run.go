@@ -96,6 +96,28 @@ func withoutCaseBit(p ir.Pattern, layered bool) (ranges [][2]int, ok bool) {
 	return ranges, true
 }
 
+// caseBitInRange reports whether st is xorb over a range of keys that holds 0x20. As the
+// first step it XORs the text itself, where 0x20 only swaps the case of letters, so that
+// key is left out, as the xor modifier leaves it out (withoutCaseBit). A key named on its
+// own is kept, and so is 0x20 in a later layer, where the bytes it changes are no text.
+func caseBitInRange(st Step) bool {
+	r, ok := st.Params["k"].(transform.Range)
+	return st.T.ID == "xorb" && ok && r.Min <= caseBit && r.Max >= caseBit
+}
+
+// isCaseFlip reports whether out is in with every byte XORed with 0x20.
+func isCaseFlip(out, in []byte) bool {
+	if len(out) != len(in) {
+		return false
+	}
+	for i := range in {
+		if out[i] != in[i]^caseBit {
+			return false
+		}
+	}
+	return true
+}
+
 // skips counts the variants one step left out of one run, and keeps the first reason.
 type skips struct {
 	n     int
@@ -193,8 +215,9 @@ func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []d
 	tooShort := func(st Step) error {
 		return transform.SkipError(fmt.Sprintf("needs at least %d bytes, skipped", st.T.MinLen))
 	}
-	for _, st := range pl.Steps {
+	for si, st := range pl.Steps {
 		var sk skips
+		dropCase := si == 0 && caseBitInRange(st)
 		switch st.T.Kind {
 		case transform.Bytes:
 			var next []item
@@ -215,6 +238,11 @@ func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []d
 					continue
 				}
 				for _, v := range vs {
+					if dropCase && isCaseFlip(v.Bytes, c.bytes) {
+						notes = append(notes, diag.New(diag.Info, "pipeline/xor-case",
+							"%s: XOR with 0x20 only swaps the case of letters, so under that key the pattern would be %q: the range leaves out what is not an encoding", st.Text, flipCase(c.bytes)))
+						continue
+					}
 					if v.Note != "" {
 						notes = append(notes, diag.New(diag.Info, "pipeline/limit", "%s: %s", st.Text, v.Note))
 						continue

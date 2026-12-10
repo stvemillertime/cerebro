@@ -120,6 +120,36 @@ func TestXorRangeLeavesOutTheCaseBit(t *testing.T) {
 			t.Errorf("%s on %q: pipeline/xor-case note present = %v, want %v", c.pipeline, c.in, got, c.note)
 		}
 	}
+	// xorb as the first step XORs the text itself: a range leaves out 0x20 there too. A
+	// key named on its own is kept, and so is 0x20 in a later layer, where the bytes
+	// are no text.
+	keys := func(outs []Output) (n int, k20 bool) {
+		for _, o := range outs {
+			n++
+			k20 = k20 || strings.Contains(o.Variant, "k20")
+		}
+		return
+	}
+	for _, c := range []struct {
+		pipeline string
+		n        int
+		k20      bool
+	}{
+		{"xorb(1-255) | add(1)", 254, false},
+		{"xorb(16-48) | add(1)", 32, false},
+		{"add(1) | xorb(1-255) | sub(1)", 255, true},
+	} {
+		_, outs, ds := runOne(t, c.pipeline, "VirtualAlloc")
+		if n, k20 := keys(outs); n != c.n || k20 != c.k20 {
+			t.Errorf("%s: %d patterns, key 0x20 %v; want %d, %v", c.pipeline, n, k20, c.n, c.k20)
+		}
+		if got := hasCode(ds, "pipeline/xor-case"); got == c.k20 {
+			t.Errorf("%s: pipeline/xor-case note present = %v", c.pipeline, got)
+		}
+	}
+	if _, outs, ds := runOne(t, "xorb(0x20) | add(1)", "VirtualAlloc"); len(outs) != 1 || hasCode(ds, "pipeline/xor-case") {
+		t.Errorf("xorb(0x20) | add(1), a key named on its own: %d patterns, %v", len(outs), ds)
+	}
 	// The two halves need identifiers of their own.
 	_, outs, _ := runOne(t, "xor(1-255)", "calc")
 	if len(outs) == 2 && (outs[0].Variant == outs[1].Variant || outs[0].Variant == "" || outs[1].Variant == "") {

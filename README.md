@@ -436,8 +436,9 @@ mutation's limit, and rule comments repeat it per pattern.
   palindrome). Single-byte XOR never uses key 0x20, which only swaps
   the case of letters (`"calc" xor(1-255)` would match plain `CALC`, and `VirtualAlloc`
   becomes `vIRTUALaLLOC`), nor key 0, the text itself: `xor(1-255)` is written as
-  `xor(1-31)` and `xor(33-255)` (`pipeline/xor-case`), and the sets split `xorb` and
-  `xorskip` the same way. A XOR over keys 0-255 after another step (the `layered` set's
+  `xor(1-31)` and `xor(33-255)` (`pipeline/xor-case`). `xorb` as the first step leaves
+  0x20 out of its range the same way (`xorb(1-255) | add(1)` is 254 patterns), and the sets
+  split `xorskip` too. `xorb(0x20)` named on its own is kept. A XOR over keys 0-255 after another step (the `layered` set's
   `add(1-255) | xor(0-255)`) is a second layer and keeps every key. `nocase` is refused after
   a substitution that treats the two cases differently (`rot47`, `fallchill`,
   `rot13(case=lower)`).

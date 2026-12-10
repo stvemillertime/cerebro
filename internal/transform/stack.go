@@ -198,7 +198,8 @@ func fixedBytes(tokens []ir.HexToken) []byte {
 
 func init() {
 	xorb := keyed("xorb", "byte XOR k (pipeline step)", "Every byte XORed with k, as a step before another step or a stack-string form: xorb(1-255) | stack_x64(mixed) is a tight string. "+
-		"On its own, or followed only by steps that move or invert bytes (reverse, flipflop, not), it would only repeat YARA-X's xor modifier at one pattern per key, so a pipeline can't end that way.", "k", 255,
+		"On its own, or followed only by steps that move or invert bytes (reverse, flipflop, not), it would only repeat YARA-X's xor modifier at one pattern per key, so a pipeline can't end that way. "+
+		"As the first step, a range leaves out key 0x20, which only swaps the case of letters, as the xor modifier does (pipeline/xor-case); a later step keeps it, and so does xorb(0x20) named on its own.", "k", 255,
 		Example{"xorb(1) | add(1)", "HAL", "JAN"}, func(b byte, k int) byte { return b ^ byte(k) })
 	xorb.StepOnly = true
 	// After these a byte XOR is still a byte XOR with the same key (of the moved or
