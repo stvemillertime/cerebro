@@ -115,6 +115,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	for i, text := range o.Pipelines {
 		pl, err := pipeline.Resolve(text)
 		if err == nil {
+			pl.NoCaseKey = o.NoXorCase
 			setOnly[pl.Text] = i < o.SetCount && (setOnly[pl.Text] || !seenPl[pl.Text])
 		}
 		if err != nil {

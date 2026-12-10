@@ -527,10 +527,11 @@ func TestLayeredSet(t *testing.T) {
 		modifier string // the modifier YARA-X applies on top, "" for none
 		data     []byte // what the pattern's own bytes must occur in
 	}{
-		{"xorb(33-255) | base64", "base64", mapb(around("x"), xor(0x5a))},
-		{"utf16le | xorb(33-255) | base64", "base64", mapb(wide(around("xy")), xor(0xc3))},
+		{"xorb(1-255) | base64", "base64", mapb(around("x"), xor(0x5a))},
+		{"xorb(1-255) | base64", "base64", mapb(around("x"), xor(0x20))},
+		{"utf16le | xorb(1-255) | base64", "base64", mapb(wide(around("xy")), xor(0xc3))},
 		{"add(1-255) | base64", "base64", mapb(around(""), func(b byte) byte { return b + 0x27 })},
-		{"xorb(33-255) | hex | nocase", "nocase", []byte(hex.EncodeToString(mapb(around("x"), xor(0x8f))))},
+		{"xorb(1-255) | hex | nocase", "nocase", []byte(hex.EncodeToString(mapb(around("x"), xor(0x8f))))},
 		{"base64x | xor(1-255)", "xor", b64(around(""))},
 		{"base64x | xor(1-255)", "xor", b64(around("x"))},
 		{"base64x | xor(1-255)", "xor", b64(around("xy"))},

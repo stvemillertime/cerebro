@@ -135,6 +135,9 @@ func forms(t Target, r *rand.Rand) []form {
 	if x, ok := p.Mod(ir.Xor); ok {
 		var next []form
 		for _, b := range bases {
+			if x.Max < x.Min {
+				continue // a range with no key in it: nothing to plant
+			}
 			for _, k := range []int{x.Min, x.Max, x.Min + r.Intn(x.Max-x.Min+1)} {
 				e := make([]byte, len(b.bytes))
 				for i, c := range b.bytes {

@@ -87,9 +87,10 @@ func TestNocaseAfterCaseSensitiveSubstitutionIsRefused(t *testing.T) {
 	}
 }
 
-// Q2
-func TestXorRuleDoesNotMatchTheOtherCase(t *testing.T) {
-	rules := writeRules(t, "gen", "-s", "calc", "-t", "xor(1-255)")
+// Q2. A run that asks to leave key 0x20 out: the xor rule for a name does not match the
+// name in the other case, and still matches under the keys around it.
+func TestXorRuleDoesNotMatchTheOtherCaseWhenAsked(t *testing.T) {
+	rules := writeRules(t, "gen", "-s", "calc", "-t", "xor(1-255)", "--no-xor-case")
 	if hits := scanHits(t, rules, []byte("xx CALC yy")); hits != "" {
 		t.Errorf("the xor rule for calc matches plain CALC: %s", hits)
 	}
@@ -100,6 +101,41 @@ func TestXorRuleDoesNotMatchTheOtherCase(t *testing.T) {
 		}
 		if hits := scanHits(t, rules, data); hits == "" {
 			t.Errorf("the xor rule for calc misses key %#02x", key)
+		}
+	}
+}
+
+// Without that, key 0x20 is a key like any other: a path and an address XORed with it are
+// found by a range, by the default set, by xor alone and by the key named on its own. The
+// samples are 2f 62 69 6e 2f 62 75 73 79 62 6f 78 and 31 39 32 2e 31 36 38 2e 31 2e 31,
+// each byte XORed with 20 by hand.
+func TestXorRuleFindsKey20(t *testing.T) {
+	samples := map[string][]byte{
+		"/bin/busybox": {0x0f, 0x42, 0x49, 0x4e, 0x0f, 0x42, 0x55, 0x53, 0x59, 0x42, 0x4f, 0x58},
+		"192.168.1.1":  {0x11, 0x19, 0x12, 0x0e, 0x11, 0x16, 0x18, 0x0e, 0x11, 0x0e, 0x11},
+	}
+	for in, enc := range samples {
+		data := append(append([]byte{0, 0, 0, 0}, enc...), 0, 0, 0, 0)
+		for _, args := range [][]string{{"-t", "xor(1-255)"}, {"--set", "default"}, {"-t", "xor(0x20)"}, {"-t", "xor"}} {
+			rules := writeRules(t, append([]string{"gen", "-s", in}, args...)...)
+			if hits := scanHits(t, rules, data); hits == "" {
+				t.Errorf("%s %v misses the string XORed with 0x20", in, args)
+			}
+		}
+		// The run that leaves the key out does not find it: that is what was asked for.
+		rules := writeRules(t, "gen", "-s", in, "-t", "xor(1-255)", "--no-xor-case")
+		if hits := scanHits(t, rules, data); hits != "" {
+			t.Errorf("%s under --no-xor-case matches the string XORed with 0x20: %s", in, hits)
+		}
+	}
+}
+
+// xor(0) is a range with no key in it: an error that says so, and no panic where the
+// self-test picks a key for its sample.
+func TestXorZeroAloneIsNoPattern(t *testing.T) {
+	for _, args := range [][]string{{}, {"--validate", "none"}} {
+		if e := noRules(t, append([]string{"gen", "-s", "busybox", "-t", "xor(0)"}, args...)...); !strings.Contains(e, "pipeline/unchanged") {
+			t.Errorf("no pipeline/unchanged note:\n%s", e)
 		}
 	}
 }

@@ -76,28 +76,53 @@ func TestAllSet(t *testing.T) {
 	}
 }
 
-// No set XORs a string with a single byte of 0x20 in a step, which only swaps the case of
-// its letters, or of 0, which leaves it as it is. The xor modifier leaves the key out of
-// its range when the patterns are written. A XOR over keys 0-255 after another step is a
-// second layer, where key 0 is that step alone, and stays whole.
-func TestNoSetFlipsCase(t *testing.T) {
+// A set takes every single-byte XOR key but 0, which leaves the string as it is: key 0x20
+// is in the range of each of its XOR steps. NoCaseFlip, for a run that asks to leave that
+// key out (--no-xor-case), writes each of those steps without it. A XOR over keys 0-255
+// after another step is a second layer, where key 0 is that step alone, and stays whole.
+func TestSetsKeepTheCaseBitAndNoCaseFlipDropsIt(t *testing.T) {
 	step := regexp.MustCompile(`\b(xorb|xorskip)\((\d+)-(\d+)\)`)
+	holds := func(p string) (k20, k0 bool) {
+		for _, m := range step.FindAllStringSubmatch(p, -1) {
+			lo, _ := strconv.Atoi(m[2])
+			hi, _ := strconv.Atoi(m[3])
+			k20, k0 = k20 || (lo <= 0x20 && 0x20 <= hi), k0 || lo == 0
+		}
+		return
+	}
 	for _, set := range all {
 		ps, err := Expand(set.Name)
 		if err != nil {
 			t.Fatal(err)
 		}
+		steps, with := 0, 0
 		for _, p := range ps {
+			if strings.Contains(p, "xor(0-255)") || !step.MatchString(p) {
+				continue // a second layer, or no XOR step
+			}
+			k20, k0 := holds(p)
+			if k0 {
+				t.Errorf("set %s: %q XORs with 0", set.Name, p)
+			}
+			steps++
+			if k20 {
+				with++
+			}
+		}
+		if steps != with {
+			t.Errorf("set %s: %d of its %d single-byte XOR steps hold key 0x20, want all", set.Name, with, steps)
+		}
+		without := NoCaseFlip(ps)
+		for _, p := range without {
 			if strings.Contains(p, "xor(0-255)") {
-				continue // a second layer
+				continue
 			}
-			for _, m := range step.FindAllStringSubmatch(p, -1) {
-				lo, _ := strconv.Atoi(m[2])
-				hi, _ := strconv.Atoi(m[3])
-				if lo <= 0x20 && 0x20 <= hi || lo == 0 {
-					t.Errorf("set %s: %q XORs with 0x20 or 0", set.Name, p)
-				}
+			if k20, k0 := holds(p); k20 || k0 {
+				t.Errorf("set %s under NoCaseFlip: %q XORs with 0x20 or 0", set.Name, p)
 			}
+		}
+		if len(without) < len(ps) {
+			t.Errorf("set %s under NoCaseFlip: %d pipelines from %d", set.Name, len(without), len(ps))
 		}
 	}
 }

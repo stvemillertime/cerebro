@@ -30,6 +30,12 @@ type Pipeline struct {
 	Family string            // family of the last non-modifier step, or "modifier"
 	Arch   string            // processor architecture of the code-pattern step, if there is one
 	Hints  []diag.Diagnostic // lint: a YARA-X modifier would do the same in fewer patterns
+	// NoCaseKey leaves key 0x20 out of a range of single-byte XOR keys over the text itself
+	// (the xor modifier, and xorb as the first step): under it letters only change case,
+	// so a rule for a name that programs also hold in the other case matches those too.
+	// Off unless asked for (--no-xor-case): a path, an address or a command under that key
+	// is encoded like under any other.
+	NoCaseKey bool
 }
 
 // ShortHash is the 4-hex-digit FNV-1a tag used to keep identifiers unique.

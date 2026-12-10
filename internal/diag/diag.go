@@ -88,7 +88,7 @@ var Codes = []Code{
 	{"pipeline/unchanged", Info, "the pipeline leaves this input as it is, or as a plain XOR the xor modifier already covers; skipped"},
 	{"pipeline/variants-skipped", "info|warning", "some variants of the earlier steps could not go through a step and were left out"},
 	{"pipeline/wide-fullword", Warning, "fullword on non-ASCII UTF-16LE text checks only the character after the text"},
-	{"pipeline/xor-case", Info, "XOR key 0x20 only swaps the case of letters, so a range leaves it out"},
+	{"pipeline/xor-case", Info, "XOR key 0x20 only swaps the case of letters, and --no-xor-case asked to leave it out of a range"},
 	{"rule/none", Error, "no patterns were generated for these inputs and pipelines; nothing written"},
 	{"rule/split", Warning, "a rule held too many atoms or patterns and was divided into several rules"},
 	{"rule/split-count", Error, "a divided rule cannot keep --condition N; use --condition any, raise --max-atoms or narrow the run"},
