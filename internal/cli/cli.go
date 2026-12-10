@@ -101,10 +101,29 @@ Output:
 Exit codes: 0 ok · 1 YARA-X compile error · 2 usage, budget or validation failure · 3 internal error
 
 Examples:
-  cerebro gen -s VirtualAlloc
+  Sets
+  cerebro gen -s VirtualAlloc                                   the default set
   printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
-  cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
+  cerebro gen -s VirtualAlloc --set decoded --max-patterns 5000 -o decoded.yar
   cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
+  cerebro gen -s VirtualAlloc -s VirtualProtect --set hash      API hashes, 2 names
+  cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
+
+  Pipelines of your own
+  cerebro gen -s VirtualAlloc -t 'reverse|wide|base64'          reversed, UTF-16, base64
+  cerebro gen -s VirtualAlloc -t 'rot13|xor'                    ROT13, then any XOR key
+  cerebro gen -s VirtualAlloc -t 'xorb(0x0A)|add(0x6B)'         XOR 0A then add 6B: 1 pattern
+  cerebro gen -s VirtualAlloc -t 'add(1-127)|xor(0-255)'        any add, then any XOR
+  cerebro gen -s VirtualAlloc -t 'xorb(1-127)|add(1-127)|xor(0-255)' --max-patterns 3000
+                                                                any XOR, then any add or sub
+  cerebro gen -s kernel32.dll -t 'xorkey(key=s3cr3t)'           repeating XOR, a known key
+  cerebro gen -s cmd.exe -t 'xorb(1-255)|stack_x64(form=store)'   a tight string, x64
+  cerebro gen --hex 4d5a90000300 -t 'reverse|xor'               raw bytes as input
+
+  Before and after
+  cerebro estimate -s kernel32.dll --set decoded,layered        count patterns first
+  cerebro describe xorb                                         one step, its keys and examples
+  cerebro check decoded.yar                                     compile rules with YARA-X
 `
 
 type multi []string
