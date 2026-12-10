@@ -244,7 +244,8 @@ inputs.
 
 ## For agents
 
-Cerebro is meant to be driven by programs.
+Cerebro is meant to be driven by programs. `cerebro help agents` prints this contract from
+the binary, with every diagnostic code and its meaning.
 
 - **Input.** With no input flag, lines are read from standard input. It never prompts.
   Lines are taken as the bytes they are: a UTF-8 byte order mark at the start is dropped,
@@ -307,12 +308,19 @@ Cerebro is meant to be driven by programs.
   `file`, then a final `summary` holding `version`, `exitCode`, `validation` and `yar`.
 - **Diagnostics.** Each has `severity` (`error`, `warning`, `info`), a stable `code`, a
   `message`, an `origin` (`cerebro` or `yara-x`), and where it applies the `rule`, `input`
-  and `pipeline` (`line` and `column` for YARA-X compile errors). Codes include
-  `usage/invalid`, `pipeline/invalid`, `budget/exceeded`, `compat/blocked`,
-  `lint/modifier`, `pattern/duplicate`, `pattern/short`, `pipeline/unchanged`,
-  `pipeline/xor-case`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`, `hash/chance`, `hash/condition`, `rule/split`, `rule/split-count`, `output/split`,
-  `output/resplit`, `output/atoms`, `validate/skipped`, `validate/failed`, `selftest/miss` and
-  `selftest/untested`.
+  and `pipeline` (`line` and `column` for YARA-X compile errors). A YARA-X diagnostic
+  carries YARA-X's own code, or `yara-x`. The codes Cerebro emits, each with its meaning
+  in `cerebro help agents`, are `arch/filtered`, `arch/folded`, `budget/exceeded`, `compat/alphabet`,
+  `compat/base64-short`, `compat/blocked`, `compat/case-sensitive`, `compat/xor-fullword`,
+  `condition/invalid`, `condition/unreachable`, `gate/mixed`, `gate/unavailable`,
+  `gate/unused`, `hash/chance`, `hash/condition`, `input/non-ascii`, `input/not-utf8`,
+  `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `pattern/duplicate`,
+  `pattern/empty`, `pattern/low-quality`, `pattern/render`, `pattern/short`,
+  `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,
+  `pipeline/unchanged`, `pipeline/variants-skipped`, `pipeline/wide-fullword`,
+  `pipeline/xor-case`, `rule/none`, `rule/split`, `rule/split-count`, `selftest/miss`,
+  `selftest/untested`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`,
+  `stack/parts-incomplete`, `usage/invalid`, `validate/failed` and `validate/skipped`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
   with a `reason` means YARA-X was not found and the rules are unchecked: a warning, which
   `--validate yara-x`, `--yara-x` or a set `CEREBRO_YARA_X` makes an error instead.

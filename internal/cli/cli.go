@@ -49,8 +49,9 @@ Usage:
   cerebro estimate  [inputs] [--set NAMES | -t PIPELINES] [--json]    count patterns only
   cerebro list      [--json]                                          mutations, sets, wordlists
   cerebro describe  ID [--json]                                       one mutation or set in detail
-  cerebro check     [--json] FILE...                                  compile rule files with YARA-X
+  cerebro check     [--yara-x PATH] [--json] FILE...                  compile rule files with YARA-X
   cerebro version   [--json]
+  cerebro help agents     JSON fields, diagnostic codes and exit codes, for scripts and agents
 
 Inputs (any mix; with none given, lines are read from standard input):
   -s STRING        a string to mutate (repeatable)
@@ -99,6 +100,7 @@ Output:
   -q               no summary line on standard error
 
 Exit codes: 0 ok · 1 YARA-X compile error · 2 usage, budget or validation failure · 3 internal error
+            130, 143 stopped by Ctrl-C or SIGTERM, nothing written
 
 Examples:
   Sets
@@ -149,6 +151,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 		fmt.Fprint(stderr, usage)
 		return ExitInvalid
 	}
+	if u, ok := commandUsage[args[0]]; ok && wantsHelp(args[1:]) {
+		fmt.Fprint(stdout, u)
+		return ExitOK
+	}
 	switch args[0] {
 	case "gen":
 		return e.gen(args[1:], false)
@@ -166,8 +172,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	case "version", "--version", "-V":
 		return e.version(args[1:])
 	case "help", "-h", "--help":
-		fmt.Fprint(stdout, usage)
-		return ExitOK
+		return e.help(args[1:])
 	}
 	fmt.Fprintf(stderr, "cerebro: unknown command %q\n\n%s", args[0], usage)
 	return ExitInvalid
