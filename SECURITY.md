@@ -35,5 +35,5 @@ please open an ordinary issue.
 
 Cerebro is for detection engineering. It writes YARA-X rules, and the encoded forms of
 strings you supply so the rules can find them. The keyed mutations use keys that are
-already public (counting sequences, common passwords, textbook example keys); see
+already public (counting sequences, hexspeak constants, textbook example keys); see
 [CREDITS.md](CREDITS.md).

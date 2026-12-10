@@ -16,7 +16,7 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 - **Nothing of one malware family.** A key, a fixed chain of steps or a transform that
   only one family uses does not go in: it is a guess that helps nobody else, and it belongs
   in `-t`. A key goes into `CommonKeys` (`internal/transform/keys.go`)
-  when anybody might have typed it: a common password, a placeholder, a filler constant.
+  when anybody might have typed it: a magic number, a filler constant.
   The base64 alphabets in `internal/transform/familydata.go` are the one exception; they
   are taken by name and no set may use them (`TestNoFamilyData`). One more needs the
   family, the report, a check character for character against the report, and a known

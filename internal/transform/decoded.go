@@ -123,10 +123,10 @@ func init() {
 		&Transform{ID: "xorkey", Family: "decoded", Kind: Bytes, Label: "XOR with a repeating key", CaseSensitive: true, Refs: []string{refFloss},
 			Desc: "XOR with a known key of several bytes, repeated. The string can start at any position of the key, so there is one pattern for each. " +
 				"A key of one byte, or of one byte repeated, is refused: that is what the xor modifier does. " +
-				"keys= takes a set of keys in place of one (see `cerebro list`): seq and ascii, counting sequences and typed-in text at 4, 8 and 16 bytes; common, the common passwords, placeholder words and filler constants at their own length; " +
-				"rand, the bytes rand() gives with no srand(); default, seq and ascii together; all, default and common together. About 330 patterns for keys=all, one for each position of each key.",
+				"keys= takes a set of keys in place of one (see `cerebro list`): seq and ascii, counting sequences and typed-in text at 4, 8 and 16 bytes; common, hexspeak constants and textbook example keys at their own length; " +
+				"rand, the bytes rand() gives with no srand(); default, seq and ascii together; all, default and common together. About 300 patterns for keys=all, one for each position of each key.",
 			Params: []ParamSpec{{Name: "key", Type: "string", Desc: "The key: text, or hex digits after hex: (hex:deadbeef)"}, phaseParam,
-				{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one group of patterns for each. In a pattern identifier each key has a tag (seq1_32 for the 4-byte key 01 02 03 04, password, deadbeef)", Values: XorKeySets}},
+				{Name: "keys", Type: "enum", Desc: "A set of keys to try when no key is given, one group of patterns for each. In a pattern identifier each key has a tag (seq1_32 for the 4-byte key 01 02 03 04, deadbeef, yellowsub)", Values: XorKeySets}},
 			Check: func(p Params) error {
 				_, err := xorkeyKeys(p)
 				return err

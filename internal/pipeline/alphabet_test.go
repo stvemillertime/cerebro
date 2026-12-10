@@ -146,7 +146,7 @@ func TestXorkeyKeySets(t *testing.T) {
 		}
 	}
 	// The common keys at their own length, without padding. A key of one byte repeated
-	// (111111) is left out: that one is the xor modifier's work.
+	// would be left out: that one is the xor modifier's work.
 	ncommon := 0
 	for _, c := range transform.CommonKeys {
 		b, _ := transform.ParseKey(c.Key)
@@ -155,17 +155,17 @@ func TestXorkeyKeySets(t *testing.T) {
 		}
 	}
 	common := byVariant(t, "xorkey(keys=common,phase=first)", in)
-	if len(common) != ncommon || common["p111111"] != nil {
+	if len(common) != ncommon {
 		t.Errorf("xorkey(keys=common,phase=first): %d patterns, want %d", len(common), ncommon)
 	}
-	same("common", "password", "password")
+	same("common", "baadf00d", "hex:baadf00d")
 	same("common", "deadbeef", "hex:deadbeef")
 	same("common", "cafebabe", "hex:cafebabe")
 	same("common", "abcd", "hex:abcd")
-	// One key less in all: the password 12345678 is the typed-in key dig1 at 8 bytes.
+	// all is default and common together: no common key is also a generated one.
 	all := byVariant(t, "xorkey(keys=all,phase=first)", in)
-	if len(all) != nseq+nascii+ncommon-1 || all["dig1_64"] == nil || all["p12345678"] != nil {
-		t.Errorf("xorkey(keys=all,phase=first): %d patterns, want %d", len(all), nseq+nascii+ncommon-1)
+	if len(all) != nseq+nascii+ncommon {
+		t.Errorf("xorkey(keys=all,phase=first): %d patterns, want %d", len(all), nseq+nascii+ncommon)
 	}
 	// Every position of the key: a longer buffer under a common key holds one of the patterns.
 	buf := values(t, "xorkey(key=hex:deadbeef,phase=first)", []byte("abc"+string(in)+"tail"))[0]

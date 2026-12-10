@@ -949,7 +949,7 @@ func (e env) list(args []string) int {
 	for _, k := range transform.KeySets {
 		fmt.Fprintf(e.stdout, "  %-10s %s\n", k.Name, k.Desc)
 	}
-	fmt.Fprintln(e.stdout, "  In a pattern identifier a key is named by its tag (seq0, hexlc, password, …); a generated key is followed by its size in bits (seq0_32).")
+	fmt.Fprintln(e.stdout, "  In a pattern identifier a key is named by its tag (seq0, hexlc, deadbeef, …); a generated key is followed by its size in bits (seq0_32).")
 	fmt.Fprintln(e.stdout, "  The common set, by tag:")
 	for _, k := range transform.CommonKeys {
 		fmt.Fprintf(e.stdout, "    %-11s %-18s %s\n", k.Tag, k.Key, k.Source)

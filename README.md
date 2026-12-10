@@ -87,7 +87,7 @@ printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
 cerebro estimate -s kernel32.dll --set decoded,layered # count patterns without generating
-cerebro gen -s kernel32.dll -t 'xorkey(keys=common)'    # repeating XOR under common passwords and filler constants
+cerebro gen -s kernel32.dll -t 'xorkey(keys=common)'    # repeating XOR under hexspeak constants and textbook keys
 cerebro list                                           # every mutation, set, alphabet, key set, wordlist
 cerebro describe xorkey                                # parameters, limits, examples, references
 cerebro check rules.yar                                # compile rule files with YARA-X
@@ -134,7 +134,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 125 |
 | `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
 | `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, an encoding inside an encoding | about 1,000 |
-| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plain single-byte XOR, and repeating XOR (`xorkey`) under the common keys, filler constants such as `DEADBEEF` and the counting sequences | about 2,700, so raise `--max-patterns`; more for longer inputs |
+| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add then xor, xor then add, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plain single-byte XOR, and repeating XOR (`xorkey`) under the common keys, hexspeak constants such as `DEADBEEF` and the counting sequences | about 2,600, so raise `--max-patterns`; more for longer inputs |
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
@@ -397,7 +397,7 @@ mutation's limit, and rule comments repeat it per pattern.
   pattern.
 - **Length prefixes** (`layout`) match only when the input is the whole stored string.
 - **No keys or schemes of single malware families.** A key is built in only when anybody
-  might have used it: counting bytes, typed-in text, a common password, a filler constant
+  might have used it: counting bytes, typed-in text, a hexspeak constant
   such as `DEADBEEF`: `xorkey(keys=common)`, `xorkey(keys=seq)`, `xorkey(keys=all)`. A key
   from a report on one family goes in `-t 'xorkey(key=…)'`. The one exception
   is a few base64 alphabets that reports give for a family: they are taken by name

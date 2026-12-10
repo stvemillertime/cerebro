@@ -9,8 +9,8 @@ import (
 
 // Keys for xorkey. Nobody can guess a real key, so these are the keys that need no
 // guessing: counting sequences, the ASCII strings people type into sample code, the bytes
-// rand() gives with no srand(), and a short list of well-known passwords, placeholder
-// words and filler constants. A caller with a real key passes it as key=.
+// rand() gives with no srand(), and a short list of hexspeak constants and example keys
+// from widely copied documentation. A caller with a real key passes it as key=.
 
 // Key is one key to try, with the tag that names it in a pattern identifier.
 type Key struct {
@@ -28,7 +28,7 @@ type KeySet struct {
 var KeySets = []KeySet{
 	{"seq", "Counting sequences. seq0: 00 01 02 …; seq1: 01 02 03 …; nib: 01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10; rep: 00 11 22 … ff."},
 	{"ascii", "Typed-in text keys, each repeated or cut to the key size. hexlc: 0123456789abcdef; hexuc: 0123456789ABCDEF; dig1: 1234567890…; dig0: 0123456789…; alpha: abcdefgh…"},
-	{"common", "A short list of very common passwords, placeholder words, filler constants (DEADBEEF) and example keys from widely copied documentation (see `cerebro list`), each at its own length."},
+	{"common", "A short list of hexspeak constants (DEADBEEF, CAFEBABE, BAADF00D, FEEDFACE, …) and example keys from widely copied documentation (see `cerebro list`), each at its own length."},
 	{"rand", "Keys filled from the C library's rand() with no srand() before it, one byte from the low 8 bits of each call (key[i] = rand() % 256): the same bytes on every run. msvc: the Microsoft C runtime, 29 23 be 84 e1 6c d6 ae …; glibc: the GNU C library, 67 c6 69 73 51 ff 4a ec …. In neither default nor all: ask for it by name."},
 	{"default", "seq and ascii together."},
 	{"all", "default and common together."},
@@ -93,41 +93,32 @@ type CommonKey struct {
 }
 
 const (
-	refCommonPasswords = "https://en.wikipedia.org/wiki/List_of_the_most_common_passwords"
-	refCryptopals      = "https://cryptopals.com/sets/1/challenges/7"
-	refPyCryptodome    = "https://pycryptodome-master.readthedocs.io/en/latest/src/cipher/aes.html"
-	refHexspeak        = "https://en.wikipedia.org/wiki/Hexspeak"
-	refSecLists2025    = "https://github.com/danielmiessler/SecLists/blob/master/Passwords/Common-Credentials/2025-199_most_used_passwords.txt"
-	ownChoice          = "placeholder word, our own choice"
-	ownFiller          = "filler constant, our own choice"
+	refCryptopals   = "https://cryptopals.com/sets/1/challenges/7"
+	refPyCryptodome = "https://pycryptodome-master.readthedocs.io/en/latest/src/cipher/aes.html"
+	refHexspeak     = "https://en.wikipedia.org/wiki/Hexspeak"
+	ownFiller       = "filler constant, our own choice"
 )
 
 // CommonKeys is the common set. Every entry names where it is published. The rule for
 // this set and for every generated one: nothing in them is the key of one malware family.
-// A key belongs here when anybody might have typed it: a password, a placeholder, a
-// constant that programmers fill memory with.
+// A key belongs here when anybody might have typed it: a magic number or a constant that
+// programmers fill memory with. No passwords or placeholder words: no malware report
+// shows one used as a repeating-XOR key.
 var CommonKeys = []CommonKey{
-	{"password", "password", refCommonPasswords},
-	{"p123456", "123456", refCommonPasswords},
-	{"p12345678", "12345678", refCommonPasswords},
-	{"p123456789", "123456789", refCommonPasswords},
-	{"qwerty", "qwerty", refCommonPasswords},
-	{"abc123", "abc123", refCommonPasswords},
-	{"p111111", "111111", refCommonPasswords},
-	{"admin", "admin", refCommonPasswords},
-	{"letmein", "letmein", refCommonPasswords},
-	// The rest of the top ten of the most used passwords of 2025.
-	{"p12345", "12345", refSecLists2025},
-	{"aa123456", "Aa123456", refSecLists2025},
-	{"p1234567890", "1234567890", refSecLists2025},
-	{"pass123", "Pass@123", refSecLists2025},
-	{"admin123", "admin123", refSecLists2025},
-	{"secret", "secret", ownChoice},
-	{"key", "key", ownChoice},
-	{"test", "test", ownChoice},
-	{"changeme", "changeme", ownChoice},
+	// Hexspeak: magic numbers and fill values that spell words in hex digits.
 	{"deadbeef", "hex:deadbeef", refHexspeak},
 	{"cafebabe", "hex:cafebabe", refHexspeak},
+	{"baadf00d", "hex:baadf00d", refHexspeak},
+	{"feedface", "hex:feedface", refHexspeak},
+	{"facefeed", "hex:facefeed", refHexspeak},
+	{"deadc0de", "hex:deadc0de", refHexspeak},
+	{"x8badf00d", "hex:8badf00d", refHexspeak},
+	{"cafed00d", "hex:cafed00d", refHexspeak},
+	{"deaddead", "hex:deaddead", refHexspeak},
+	{"defec8ed", "hex:defec8ed", refHexspeak},
+	{"fee1dead", "hex:fee1dead", refHexspeak},
+	{"x1badb002", "hex:1badb002", refHexspeak},
+	{"abadbabe", "hex:abadbabe", refHexspeak},
 	{"abcd", "hex:abcd", ownFiller},
 	{"yellowsub", "YELLOW SUBMARINE", refCryptopals},
 	{"sixteen", "Sixteen byte key", refPyCryptodome},
