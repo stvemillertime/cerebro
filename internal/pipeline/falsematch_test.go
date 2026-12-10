@@ -25,8 +25,8 @@ func TestXorOfInputWithAsciiAndWide(t *testing.T) {
 		t.Errorf("add(96) | ascii | wide | xor gave %d pattern(s), diagnostics %v: it matches the plain string under key 0xa0", len(outs), ds)
 	}
 	// Wide alone: the zero bytes are XORed too, so no key gives back plain text.
-	if _, outs, _ := runOne(t, "add(96) | wide | xor", "virtualalloc"); len(outs) != 1 {
-		t.Errorf("add(96) | wide | xor gave %d patterns, want 1", len(outs))
+	if _, outs, _ := runOne(t, "add(96) | wide | xor", "virtualalloc"); len(outs) != 2 {
+		t.Errorf("add(96) | wide | xor gave %d patterns, want 2 (keys 1-31 and 33-255)", len(outs))
 	}
 }
 
@@ -79,7 +79,9 @@ func TestNocaseAfterCaseSensitiveSubstitution(t *testing.T) {
 }
 
 // Q2: XOR with 0x20 turns letters of one case into the other, so "calc" xor(1-255)
-// matches plain CALC. The range leaves that key out for text that is all letters of one case.
+// matches plain CALC, and VirtualAlloc becomes vIRTUALaLLOC, which nothing has encoded.
+// The range leaves that key out of every single-byte XOR. A range from 0 is a second
+// layer over the step before it, where 0x20 is one more key of that step.
 func TestXorRangeLeavesOutTheCaseBit(t *testing.T) {
 	ranges := func(outs []Output) string {
 		var s []string
@@ -100,12 +102,15 @@ func TestXorRangeLeavesOutTheCaseBit(t *testing.T) {
 		{"xor(16-32)", "calc", "xor(16-31)", true},
 		{"xor(32)", "calc", "", true},
 		{"reverse | xor", "calc", "xor(1-31) xor(33-255)", true},
-		// Not all letters, or both cases: key 0x20 gives no ordinary text.
-		{"xor(1-255)", "VirtualAlloc", "xor(1-255)", false},
-		{"xor(1-255)", "cmd.exe", "xor(1-255)", false},
-		// Wide alone: the zero bytes become 0x20, which is not wide text.
-		{"wide | xor", "calc", "xor(1-255)", false},
+		// Both cases, other characters, wide text, encoded text: the key is left out too.
+		{"xor(1-255)", "VirtualAlloc", "xor(1-31) xor(33-255)", true},
+		{"xor(1-255)", "cmd.exe", "xor(1-31) xor(33-255)", true},
+		{"wide | xor", "calc", "xor(1-31) xor(33-255)", true},
+		{"hex | xor", "calc", "xor(1-31) xor(33-255)", true},
 		{"xor(1-31)", "calc", "xor(1-31)", false},
+		// A second layer keeps every key, 0 and 0x20 included.
+		{"add(1) | xor(0-255)", "VirtualAlloc", "xor", false},
+		{"xorinc(5) | xor(0-255)", "VirtualAlloc", "xor", false},
 	} {
 		_, outs, ds := runOne(t, c.pipeline, c.in)
 		if got := ranges(outs); got != c.want {

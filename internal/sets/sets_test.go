@@ -1,6 +1,8 @@
 package sets
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -69,6 +71,32 @@ func TestAllSet(t *testing.T) {
 		for _, p := range s.Pipelines {
 			if !have[p] {
 				t.Errorf("all lacks %s of set %s", p, s.Name)
+			}
+		}
+	}
+}
+
+// No set XORs a string with a single byte of 0x20 in a step, which only swaps the case of
+// its letters, or of 0, which leaves it as it is. The xor modifier leaves the key out of
+// its range when the patterns are written. A XOR over keys 0-255 after another step is a
+// second layer, where key 0 is that step alone, and stays whole.
+func TestNoSetFlipsCase(t *testing.T) {
+	step := regexp.MustCompile(`\b(xorb|xorskip)\((\d+)-(\d+)\)`)
+	for _, set := range all {
+		ps, err := Expand(set.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range ps {
+			if strings.Contains(p, "xor(0-255)") {
+				continue // a second layer
+			}
+			for _, m := range step.FindAllStringSubmatch(p, -1) {
+				lo, _ := strconv.Atoi(m[2])
+				hi, _ := strconv.Atoi(m[3])
+				if lo <= 0x20 && 0x20 <= hi || lo == 0 {
+					t.Errorf("set %s: %q XORs with 0x20 or 0", set.Name, p)
+				}
 			}
 		}
 	}

@@ -43,7 +43,7 @@ func names(n int) []Input {
 func TestStreamLetsGoOfEachFile(t *testing.T) {
 	for _, grouping := range Groupings {
 		t.Run(grouping, func(t *testing.T) {
-			o := Options{Inputs: names(300), Pipelines: []string{"xor", "reverse | xor"}, Grouping: grouping, Name: "big", Date: "2026-01-01", MaxAtoms: 2000}
+			o := Options{Inputs: names(300), Pipelines: []string{"xor(33-255)", "reverse | xor(33-255)"}, Grouping: grouping, Name: "big", Date: "2026-01-01", MaxAtoms: 2000}
 			var f follow
 			f.start(t)
 			files, most, largest := 0, 0, 0
@@ -74,7 +74,7 @@ func TestStreamLetsGoOfEachFile(t *testing.T) {
 // What a run hands over is what Generate gives: the same rules, in the same files.
 func TestStreamGivesWhatGenerateGives(t *testing.T) {
 	o := Options{Inputs: inputs("kernel32.dll", "VirtualAlloc", "CreateProcessA", "LoadLibraryA", "WinExec1"),
-		Pipelines: []string{"xor", "reverse", "add(1-9)", "base64"}, Grouping: Combined, Name: "big", Date: "2026-01-01", MaxAtoms: 600}
+		Pipelines: []string{"xor(33-255)", "reverse", "add(1-9)", "base64"}, Grouping: Combined, Name: "big", Date: "2026-01-01", MaxAtoms: 600}
 	res := Generate(o)
 	var got [][]string
 	Stream(o, func(diag.Diagnostic) {}, func(f *File) bool {
@@ -100,7 +100,7 @@ func TestStreamGivesWhatGenerateGives(t *testing.T) {
 
 // A run that is told to stop stops there: it makes no more patterns and hands over no more files.
 func TestStreamStopsWhenTold(t *testing.T) {
-	o := Options{Inputs: names(200), Pipelines: []string{"xor", "reverse"}, Grouping: Combined, Name: "big", MaxAtoms: 2000}
+	o := Options{Inputs: names(200), Pipelines: []string{"xor(33-255)", "reverse"}, Grouping: Combined, Name: "big", MaxAtoms: 2000}
 	var f follow
 	f.start(t)
 	files := 0
@@ -115,7 +115,7 @@ func TestStreamStopsWhenTold(t *testing.T) {
 func TestStreamDedupesAcrossParts(t *testing.T) {
 	vals := names(60)
 	vals = append(vals, vals[0], vals[1], vals[59]) // the same inputs again, long after their first patterns left
-	o := Options{Inputs: vals, Pipelines: []string{"xor", "reverse"}, Grouping: Combined, Name: "big", MaxAtoms: 2000}
+	o := Options{Inputs: vals, Pipelines: []string{"xor(33-255)", "reverse"}, Grouping: Combined, Name: "big", MaxAtoms: 2000}
 	n, ids := 0, map[string]bool{}
 	Stream(o, func(diag.Diagnostic) {}, func(f *File) bool {
 		for _, r := range f.Rules {

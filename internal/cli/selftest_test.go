@@ -46,7 +46,7 @@ func TestPrivatePatternsAreSelfTested(t *testing.T) {
 func TestSelfTestCountsSamplesAndPatterns(t *testing.T) {
 	t.Parallel()
 	needEngine(t)
-	code, out, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "reverse|xor(1-255)", "--format", "json")
+	code, out, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "reverse|xor(33-255)", "--format", "json")
 	r := parse(t, out)
 	if st := r.Validation.SelfTest; code != ExitOK || st == nil || st.Samples != 3 || st.Passed != 3 || st.Patterns != 1 {
 		t.Errorf("exit %d, self-test %+v, want 3 samples of 1 pattern\n%s", code, r.Validation.SelfTest, errOut)
@@ -55,7 +55,7 @@ func TestSelfTestCountsSamplesAndPatterns(t *testing.T) {
 	if !strings.Contains(out, `"failed": []`) {
 		t.Errorf("no empty list of failures in the report:\n%s", out[:min(len(out), 400)])
 	}
-	_, _, errOut = run("", "gen", "-s", "VirtualAlloc", "-t", "reverse|xor(1-255)", "-o", filepath.Join(t.TempDir(), "r.yar"))
+	_, _, errOut = run("", "gen", "-s", "VirtualAlloc", "-t", "reverse|xor(33-255)", "-o", filepath.Join(t.TempDir(), "r.yar"))
 	if !strings.Contains(errOut, "self-test 3/3 samples of 1 pattern(s)") {
 		t.Errorf("summary %q", errOut)
 	}

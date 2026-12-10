@@ -42,8 +42,10 @@ func TestParityWithTypeScript(t *testing.T) {
 		fixture string
 		o       Options
 	}{
+		// Its xor(1-255) is left out: the TypeScript implementation XORed with 0x20 too, which
+		// Cerebro leaves out of single-byte XOR (see pipeline.withoutCaseBit).
 		{"combined-gates", Options{Inputs: inputs("VirtualAlloc", "WriteProcessMemory", "CreateRemoteThread"),
-			Pipelines: []string{"reverse", "flipflop", "hex", "wide | base64", "xor(1-255)"}, Grouping: Combined, MinQuality: "ok"}},
+			Pipelines: []string{"reverse", "flipflop", "hex", "wide | base64"}, Grouping: Combined, MinQuality: "ok"}},
 		{"encodings", Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "IsDebuggerPresent"), Grouping: PerPipeline,
 			Pipelines: []string{"hex", "hex(style=xesc)", "hex(style=0xs, case=upper)", "decimal(sep=comma)", "octal", "fromcharcode", "vbachr | nocase",
 				"pschar | nocase", "bytearray", "url", "percentu", "htmlent", "uesc", "base64x", "base32", "ascii85", "base58", "reverse | hex"}}},
@@ -63,7 +65,9 @@ func TestParityWithTypeScript(t *testing.T) {
 		}
 		want := map[string]string{}
 		for _, p := range fx.Patterns {
-			want[strings.Replace(p.ID, "$_", "$", 1)] = p.Rendered
+			if !strings.HasSuffix(p.Rendered, " xor(1-255)") {
+				want[strings.Replace(p.ID, "$_", "$", 1)] = p.Rendered
+			}
 		}
 		res := Generate(c.o)
 		got := map[string]string{}
@@ -207,7 +211,7 @@ func TestDedupeEquivalent(t *testing.T) {
 		{"kernel32.dll", []string{"xorinc(0) | xor(0-255)", "xorinc(16) | xor(0-255)", "xordec(15) | xor(0-255)"}, 1},
 		{"kernel32.dll", []string{"add(3) | xor(0-255)", "add(99) | xor(0-255)"}, 1},
 		{"kernel32.dll", []string{"add(3) | xor(0-255)", "add(4) | xor(0-255)"}, 2},
-		{"kernel32.dll", []string{"add(3) | xor(1-255)", "add(99) | xor(1-255)"}, 2},               // a partial range leaves out a different value in each
+		{"kernel32.dll", []string{"add(3) | xor(33-255)", "add(99) | xor(33-255)"}, 2},             // a partial range leaves out a different value in each
 		{"kernel32.dll", []string{"add(3) | wide | xor(0-255)", "add(99) | wide | xor(0-255)"}, 2}, // xor follows wide
 		// Alphabets that differ only in characters the encoded string does not use.
 		{"kernel32.dll", []string{"base64(alphabet=urlsafe)", "base64(alphabet=filesafe)", "base64(alphabet=xml)", "base64(alphabet=y64)"}, 1},

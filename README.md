@@ -126,7 +126,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 
 | Set | What it covers | Patterns per input |
 |---|---|---|
-| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 130 |
+| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 140 |
 | `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
 | `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed | 5 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
@@ -433,9 +433,12 @@ mutation's limit, and rule comments repeat it per pattern.
   modifiers).
 - **What a pattern would match beyond its mutation is left out.** A step that leaves the
   input as it is gives no pattern, whatever modifier follows (`reverse | wide` on a
-  palindrome). An `xor` range over text that is all letters of one case skips key 0x20,
-  which only changes the case: `"calc" xor(1-255)` would match plain `CALC`, so it is
-  written as `xor(1-31)` and `xor(33-255)` (`pipeline/xor-case`). `nocase` is refused after
+  palindrome). Single-byte XOR never uses key 0x20, which only swaps
+  the case of letters (`"calc" xor(1-255)` would match plain `CALC`, and `VirtualAlloc`
+  becomes `vIRTUALaLLOC`), nor key 0, the text itself: `xor(1-255)` is written as
+  `xor(1-31)` and `xor(33-255)` (`pipeline/xor-case`), and the sets split `xorb` and
+  `xorskip` the same way. A XOR over keys 0-255 after another step (the `layered` set's
+  `add(1-255) | xor(0-255)`) is a second layer and keeps every key. `nocase` is refused after
   a substitution that treats the two cases differently (`rot47`, `fallchill`,
   `rot13(case=lower)`).
 - **Fixed-size stack forms match whole chunks only.** `stack_x64(load,size=8)` on a 12-byte

@@ -115,12 +115,12 @@ func TestFolding(t *testing.T) {
 		return s
 	}
 	for in, want := range map[string]string{
-		"wide | base64":   `"VirtualAlloc" wide base64`,
-		"base64 | wide":   `"VirtualAlloc" base64wide`,
-		"wide | xor(3)":   `"VirtualAlloc" wide xor(3)`,
-		"nocase | ascii":  `"VirtualAlloc" ascii nocase`,
-		"xor(0-255)":      `"VirtualAlloc" xor`,
-		"add(1) | xor(7)": `"WjsuvbmBmmpd" xor(7)`,
+		"wide | base64":      `"VirtualAlloc" wide base64`,
+		"base64 | wide":      `"VirtualAlloc" base64wide`,
+		"wide | xor(3)":      `"VirtualAlloc" wide xor(3)`,
+		"nocase | ascii":     `"VirtualAlloc" ascii nocase`,
+		"rot13 | xor(0-255)": `"IveghnyNyybp" xor`,
+		"add(1) | xor(7)":    `"WjsuvbmBmmpd" xor(7)`,
 	} {
 		if got := render(in); got != want {
 			t.Errorf("%s = %s, want %s", in, got, want)
@@ -289,7 +289,7 @@ func TestXorModifierUndoesStep(t *testing.T) {
 			continue
 		}
 		outs, ds := pl.Run([]byte(c.input))
-		if c.kept != (len(outs) == 1) {
+		if c.kept != (len(outs) > 0) { // kept: one pattern, or two when the range leaves out 0x20
 			t.Errorf("%s on %q: %d pattern(s), kept should be %v (%v)", c.pipeline, c.input, len(outs), c.kept, ds)
 		}
 		if !c.kept && (len(ds) != 1 || ds[0].Code != "pipeline/unchanged") {

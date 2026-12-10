@@ -53,10 +53,10 @@ func (f *follow) alive() int {
 	return n
 }
 
-// streamArgs is a run of 300 patterns of about 255 atoms, which --max-atoms 2000 divides
+// streamArgs is a run of 300 patterns of 256 atoms, which --max-atoms 2000 divides
 // into about 43 files of seven.
 func streamArgs() []string {
-	args := []string{"gen", "-t", "xor", "-t", "reverse | xor", "--group", "combined", "--name", "big", "--max-atoms", "2000", "--max-patterns", "0", "--date", "2026-01-01"}
+	args := []string{"gen", "-t", "rot13 | xor(0-255)", "-t", "reverse | xor(0-255)", "--group", "combined", "--name", "big", "--max-atoms", "2000", "--max-patterns", "0", "--date", "2026-01-01"}
 	for i := range 150 {
 		args = append(args, "-s", fmt.Sprintf("Stream%04dEx", i))
 	}

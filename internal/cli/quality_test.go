@@ -56,7 +56,7 @@ func TestShortPatternsAreRatedWeak(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit %d", code)
 	}
-	for _, id := range []string{"$calc_xor_k21_ff", "$calc_xor_k01_1f", "$calc_base64x_xor_o1", "$calc_caesar1_25_n0f", "$calc_rol1_7_n05", "$calc_rot13", "$calc_reverse"} {
+	for _, id := range []string{"$calc_xor_k21_ff", "$calc_xor_k01_1f", "$calc_base64x_xor_o1_k21_ff", "$calc_caesar1_25_n0f", "$calc_rol1_7_n05", "$calc_rot13", "$calc_reverse"} {
 		if p := r.byID(t, id); p.Noise.Quality != "weak" || len(p.Noise.Reasons) == 0 {
 			t.Errorf("%s = %s is rated %s %v, want weak with a reason", id, p.Rendered, p.Noise.Quality, p.Noise.Reasons)
 		}
@@ -108,9 +108,9 @@ func TestCommonTokenDoesNotCondemnLongPatterns(t *testing.T) {
 	}
 }
 
-// Q3. Full-range xor patterns cost the scan 255 atoms each and nothing said so.
+// Q3. Full-range xor patterns cost the scan 256 atoms each and nothing said so.
 func TestScanCostIsReported(t *testing.T) {
-	code, out, e := run("", "gen", "-s", "VirtualAlloc", "-t", "xoralt(d=1-255) | xor, reverse", "--validate", "none")
+	code, out, e := run("", "gen", "-s", "VirtualAlloc", "-t", "xoralt(d=1-255) | xor(0-255), reverse", "--validate", "none")
 	if code != ExitOK {
 		t.Fatalf("exit %d\n%s", code, e)
 	}
@@ -119,7 +119,7 @@ func TestScanCostIsReported(t *testing.T) {
 		switch {
 		case strings.Contains(line, "$VirtualAlloc_xoralt"):
 			costly++
-			if !strings.Contains(line, "[cost: 255 atoms]") {
+			if !strings.Contains(line, "[cost: 256 atoms]") {
 				t.Errorf("no cost note: %s", line)
 			}
 		case strings.Contains(line, "$VirtualAlloc_reverse"):

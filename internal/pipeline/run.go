@@ -61,22 +61,6 @@ func wideOnly(p ir.Pattern) bool { return p.Has(ir.Wide) && !p.Has(ir.Ascii) }
 // caseBit is the XOR key that turns a letter into the same letter of the other case.
 const caseBit = 0x20
 
-// oneCase reports whether b is all letters, and all of them of one case.
-func oneCase(b []byte) bool {
-	upper, lower := 0, 0
-	for _, c := range b {
-		switch {
-		case c >= 'A' && c <= 'Z':
-			upper++
-		case c >= 'a' && c <= 'z':
-			lower++
-		default:
-			return false
-		}
-	}
-	return len(b) > 0 && (upper == 0 || lower == 0)
-}
-
 func flipCase(b []byte) string {
 	out := make([]byte, len(b))
 	for i, c := range b {
@@ -85,16 +69,26 @@ func flipCase(b []byte) string {
 	return string(out)
 }
 
-// withoutCaseBit gives the xor ranges for a text pattern that is all letters of one case:
-// the modifier's range without key 0x20, under which the pattern would match the same
-// text in the other case, which nothing has encoded. ok is false when the range stays.
-func withoutCaseBit(p ir.Pattern) (ranges [][2]int, ok bool) {
+// withoutCaseBit gives the xor ranges for a pattern under single-byte XOR without key
+// 0x20, under which the pattern would match its own letters in the other case
+// (VirtualAlloc as vIRTUALaLLOC), and without key 0, under which it would match itself:
+// neither is an encoding. layered says a step before the modifier changed the bytes;
+// then a range from key 0 is a second layer, where 0 is that step alone and 0x20 one more
+// key of it, and it stays. ok is false when the range stays.
+func withoutCaseBit(p ir.Pattern, layered bool) (ranges [][2]int, ok bool) {
 	m, has := p.Mod(ir.Xor)
-	if !has || wideOnly(p) || m.Min > caseBit || m.Max < caseBit || !oneCase(p.Value) {
+	if !has || (m.Min == 0 && layered) {
 		return nil, false
 	}
-	if m.Min < caseBit {
-		ranges = append(ranges, [2]int{m.Min, caseBit - 1})
+	lo := max(m.Min, 1)
+	if lo > caseBit || m.Max < caseBit {
+		if lo == m.Min {
+			return nil, false
+		}
+		return [][2]int{{lo, m.Max}}, true
+	}
+	if lo < caseBit {
+		ranges = append(ranges, [2]int{lo, caseBit - 1})
 	}
 	if m.Max > caseBit {
 		ranges = append(ranges, [2]int{caseBit + 1, m.Max})
@@ -337,15 +331,19 @@ func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []d
 				"%s is this input XORed with %#02x, which the xor modifier undoes: the pattern would match the plain string, skipped (xor(1-255) covers single-byte XOR)", pl.Text, k))
 			continue
 		}
-		ranges, narrowed := withoutCaseBit(p)
+		ranges, narrowed := withoutCaseBit(p, string(c.bytes) != string(input))
 		if !narrowed {
 			if !give(Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Limit: c.limit, Diagnostics: checkValue(p)}) {
 				return ds
 			}
 			continue
 		}
+		zero := ""
+		if m, _ := p.Mod(ir.Xor); m.Min == 0 {
+			zero = ", and XOR with 0 leaves it as it is"
+		}
 		ds = append(ds, diag.New(diag.Info, "pipeline/xor-case",
-			"%s: XOR with 0x20 only changes the case of letters, so under that key the pattern would match %q, which nothing has encoded: the xor range leaves the key out", pl.Text, flipCase(c.bytes)))
+			"%s: XOR with 0x20 only swaps the case of letters, so under that key the pattern would match %q%s: the xor range leaves out what is not an encoding", pl.Text, flipCase(c.bytes), zero))
 		for _, r := range ranges {
 			q := p
 			q.Mods = append([]ir.Modifier(nil), p.Mods...)

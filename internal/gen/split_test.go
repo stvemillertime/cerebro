@@ -6,9 +6,9 @@ import (
 )
 
 func TestSplitByAtoms(t *testing.T) {
-	// Each xor pattern (keys 1-255) is 255 atoms; reverse is 1. 600 atoms hold two inputs.
+	// Each xor pattern (keys 33-255) is 223 atoms; reverse is 1. 600 atoms hold two inputs.
 	o := Options{Inputs: inputs("kernel32.dll", "VirtualAlloc", "CreateProcessA", "LoadLibraryA", "WinExec1"),
-		Pipelines: []string{"xor", "reverse"}, Grouping: Combined, Name: "big", Date: "2026-01-01", MaxAtoms: 600}
+		Pipelines: []string{"xor(33-255)", "reverse"}, Grouping: Combined, Name: "big", Date: "2026-01-01", MaxAtoms: 600}
 	res := Generate(o)
 	var names []string
 	for _, r := range res.Rules {
@@ -51,7 +51,7 @@ func TestSplitByAtoms(t *testing.T) {
 	}
 
 	// Whole rules are packed into files in order; nothing is divided when each rule fits.
-	o.Grouping, o.MaxAtoms = PerFamily, 1277
+	o.Grouping, o.MaxAtoms = PerFamily, 1117
 	res = Generate(o)
 	if len(res.Rules) != 2 || len(res.Files) != 2 || res.Files[0].Rules[0] != res.Rules[0] {
 		t.Errorf("per-family: %d rules in %d files, want 2 in 2", len(res.Rules), len(res.Files))
@@ -60,7 +60,7 @@ func TestSplitByAtoms(t *testing.T) {
 	// No limit: one file, the rule as it was.
 	o.Grouping, o.MaxAtoms = Combined, 0
 	res = Generate(o)
-	if len(res.Rules) != 1 || res.Rules[0].Name != "big" || len(res.Files) != 1 || res.Rules[0].Atoms != 5*255+5 {
+	if len(res.Rules) != 1 || res.Rules[0].Name != "big" || len(res.Files) != 1 || res.Rules[0].Atoms != 5*223+5 {
 		t.Errorf("no limit: %d rules, %d files, %d atoms", len(res.Rules), len(res.Files), res.Rules[0].Atoms)
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/stvemillertime/cerebro/internal/gen"
 )
 
-var splitArgs = []string{"gen", "-s", "kernel32.dll", "-s", "VirtualAlloc", "-s", "LoadLibraryA", "-t", "xor,reverse",
+var splitArgs = []string{"gen", "-s", "kernel32.dll", "-s", "VirtualAlloc", "-s", "LoadLibraryA", "-t", "rot13 | xor(0-255),reverse",
 	"--group", "combined", "--name", "big", "--max-atoms", "300", "--date", "2026-01-01", "-q"}
 
 func TestSplitOutput(t *testing.T) {
@@ -73,7 +73,7 @@ func TestSplitOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	if code != ExitOK || rep.Yar != "" || len(rep.Files) != 3 || rep.Files[2].Index != 3 || rep.Files[1].Rules[0] != "big_002" ||
-		!strings.Contains(rep.Files[1].Yar, "rule big_002 {") || rep.Files[0].Atoms != 256 {
+		!strings.Contains(rep.Files[1].Yar, "rule big_002 {") || rep.Files[0].Atoms != 257 {
 		t.Errorf("json: exit %d, yar %q, files %+v", code, rep.Yar, rep.Files)
 	}
 
@@ -153,9 +153,9 @@ func TestVersionShowsBuild(t *testing.T) {
 func TestJSONEverywhere(t *testing.T) {
 	t.Parallel()
 	// estimate takes --json like list and describe, and reports the atom estimate.
-	code, out, _ := run("", "estimate", "-s", "kernel32.dll", "-t", "xor,reverse", "--json")
+	code, out, _ := run("", "estimate", "-s", "kernel32.dll", "-t", "xor(33-255),reverse", "--json")
 	var est struct{ Patterns, Atoms, Files int }
-	if err := json.Unmarshal([]byte(out), &est); err != nil || code != ExitOK || est.Patterns != 2 || est.Atoms != 256 || est.Files != 1 {
+	if err := json.Unmarshal([]byte(out), &est); err != nil || code != ExitOK || est.Patterns != 2 || est.Atoms != 224 || est.Files != 1 {
 		t.Errorf("estimate --json: exit %d, %+v (%v)", code, est, err)
 	}
 	// Every pattern and mutation that matches only at the start says so in JSON too.

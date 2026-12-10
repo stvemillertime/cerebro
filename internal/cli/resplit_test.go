@@ -35,10 +35,10 @@ func TestRefusedFileIsDividedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "rules.yar")
-	// Six patterns of about 255 atoms: one file at the first limit, refused; two files of
+	// Six patterns of 256 atoms: one file at the first limit, refused; two files of
 	// three at half of it, refused; three files of two at a quarter, accepted.
 	args := []string{"gen", "-s", "kernel32.dll", "-s", "VirtualAlloc", "-s", "LoadLibraryA", "-s", "CreateThread", "-s", "WinExecCmd", "-s", "ntdll.dll",
-		"-t", "xor", "--group", "combined", "--name", "big", "--max-atoms", "2400", "--yara-x", fake, "-o", out}
+		"-t", "rot13 | xor(0-255)", "--group", "combined", "--name", "big", "--max-atoms", "2400", "--yara-x", fake, "-o", out}
 	code, _, errOut := run("", args...)
 	if code != ExitOK || !strings.Contains(errOut, "output/resplit") || !strings.Contains(errOut, "divided again at 600") ||
 		!strings.Contains(errOut, "in 3 files") || !strings.Contains(errOut, "self-test 18/18") || strings.Contains(errOut, "E049") {
