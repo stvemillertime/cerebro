@@ -2,10 +2,12 @@ package sets
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/stvemillertime/cerebro/internal/arch"
 	"github.com/stvemillertime/cerebro/internal/pipeline"
 )
 
@@ -124,5 +126,52 @@ func TestSetsKeepTheCaseBitAndNoCaseFlipDropsIt(t *testing.T) {
 		if len(without) < len(ps) {
 			t.Errorf("set %s under NoCaseFlip: %d pipelines from %d", set.Name, len(without), len(ps))
 		}
+	}
+}
+
+// The short list for an architecture --arch names: a part of its stack set, spelled the
+// same way, and nothing for the four the default set already has forms for.
+func TestStackShort(t *testing.T) {
+	for _, a := range arch.All() {
+		short := StackShort([]string{a.ID})
+		if slices.Contains(mainArchs, a.ID) {
+			if len(short) != 0 {
+				t.Errorf("%s is in stackMain and has a short list: %v", a.ID, short)
+			}
+			continue
+		}
+		if len(short) == 0 {
+			t.Errorf("%s has no short list", a.ID)
+		}
+		full := stackForms(a)
+		if len(full) > 2 && len(short)*2 > len(full) {
+			t.Errorf("%s: the short list is %d of the %d forms", a.ID, len(short), len(full))
+		}
+		seen := map[string]bool{}
+		for _, p := range short {
+			if !slices.Contains(full, p) {
+				t.Errorf("%s is not a pipeline of the stack set as it spells them", p)
+			}
+			if seen[p] {
+				t.Errorf("%s is listed twice", p)
+			}
+			seen[p] = true
+			if _, err := pipeline.Resolve(p); err != nil {
+				t.Errorf("%s: %v", p, err)
+			}
+		}
+	}
+	for _, id := range mainArchs {
+		if !slices.ContainsFunc(stackMain, func(p string) bool { return strings.HasPrefix(p, "stack_"+id+"(") }) {
+			t.Errorf("stackMain has nothing for %s", id)
+		}
+	}
+	if got := StackShort([]string{"mips", "x64", "nosuch", "sh4"}); len(got) == 0 || !strings.HasPrefix(got[0], "stack_mips(") || !strings.HasPrefix(got[len(got)-1], "stack_sh4(") {
+		t.Errorf("mips, x64, an unknown name and sh4 give %v", got)
+	}
+	want := []string{"stack_mips(load,size=1)", "stack_mips(load,size=2)", "stack_mips(load,size=4)", "stack_mips(load,size=4,order=rev)", "stack_mips(load,size=4,gap=0-8)",
+		"stack_mips(mixed)", "stack_mips(mixed,nul=1,gap=0-8)", "stack_mips(windowed)", "stack_mips(parts,size=1)", "stack_mips(parts,size=2)", "stack_mips(parts,size=4)"}
+	if got := StackShort([]string{"mips"}); !slices.Equal(got, want) {
+		t.Errorf("mips: %v, want %v", got, want)
 	}
 }

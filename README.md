@@ -164,7 +164,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 
 | Set | What it covers | Patterns per input |
 |---|---|---|
-| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 133 |
+| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm; with `--arch`, for the architectures it names (`--set default --arch mipsel` holds the main MIPS forms, about 25 more patterns) | about 133 |
 | `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
 | `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed | 5 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
@@ -313,7 +313,7 @@ the binary, with every diagnostic code and its meaning.
   `message`, an `origin` (`cerebro` or `yara-x`), and where it applies the `rule`, `input`
   and `pipeline` (`line` and `column` for YARA-X compile errors). A YARA-X diagnostic
   carries YARA-X's own code, or `yara-x`. The codes Cerebro emits, each with its meaning
-  in `cerebro help agents`, are `arch/filtered`, `arch/folded`, `budget/exceeded`, `compat/alphabet`,
+  in `cerebro help agents`, are `arch/filtered`, `arch/folded`, `arch/unused`, `budget/exceeded`, `compat/alphabet`,
   `compat/base64-short`, `compat/blocked`, `compat/case-sensitive`, `compat/xor-fullword`,
   `condition/invalid`, `condition/unreachable`, `gate/mixed`, `gate/unavailable`,
   `gate/unused`, `hash/chance`, `hash/condition`, `input/non-ascii`, `input/not-utf8`,
