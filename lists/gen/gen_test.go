@@ -58,7 +58,9 @@ func testSources(t *testing.T) sources {
 		"Functions":[{"Name":"CreatePipe","DllImport":"KERNEL32.dll"},{"Name":"WaitNamedPipeW","DllImport":"KERNEL32.dll"},
 		{"Name":"WaitNamedPipeA","DllImport":"KERNEL32.dll"}],"UnicodeAliases":["WaitNamedPipe"]}`)
 	write("win32json/api/Networking.WinSock.json", `{"Functions":[{"Name":"WSAStartup"},{"Name":"send"},{"Name":"WSAPoll"},{"Name":"ntohl"}]}`)
-	write("mingw/mingw-w64-crt/lib-common/ntdll.def.in", "LIBRARY \"ntdll.dll\"\nEXPORTS\nNtClose\nRtlGetSuiteMask\n")
+	write("mingw/mingw-w64-crt/lib-common/ntdll.def.in", "LIBRARY \"ntdll.dll\"\nEXPORTS\nNtClose\nRtlGetSuiteMask\nZwClose\n")
+	write("mingw/mingw-w64-crt/lib64/ntoskrnl.def", "LIBRARY ntoskrnl.exe\nEXPORTS\nIoCreateDevice\nZwClose\nZwOpenProcess\nKdDebuggerEnabled DATA\n_wfopen\neAudit\n")
+	write("mingw/mingw-w64-crt/lib32/ntoskrnl.def", "LIBRARY ntoskrnl.exe\nEXPORTS\nIoCreateDevice@28\nKeTickCount DATA\n")
 	write("mingw/mingw-w64-crt/lib32/psapi.def", "LIBRARY PSAPI.DLL\nEXPORTS\nGetMappedFileNameA@16\n")
 	write("mingw/mingw-w64-crt/lib-common/msvcrt.def.in", "LIBRARY \"msvcrt.dll\"\nEXPORTS\nfopen\n_wfopen\n")
 	write("mingw/mingw-w64-crt/lib-common/api-ms-win-crt-stdio-l1-1-0.def", "LIBRARY api-ms-win-crt-stdio-l1-1-0\nEXPORTS\nfopen\n")
@@ -95,6 +97,11 @@ func TestBuild(t *testing.T) {
 		// The functions that rules name: with A and W where the function has them, and
 		// without what only the C runtime exports (fopen) or no source holds (fork).
 		{list{name: "capa", capa: true}, "NtClose WaitNamedPipeA WaitNamedPipeW"},
+		// The exports of libraries, from the .def files of every processor, functions and
+		// data, without the names the C runtime has (_wfopen).
+		{list{name: "native", libraries: []string{"ntdll"}, without: "Zw"}, "NtClose RtlGetSuiteMask"},
+		{list{name: "zw", libraries: []string{"ntdll", "ntoskrnl"}, prefix: "Zw"}, "ZwClose ZwOpenProcess"},
+		{list{name: "kernel", libraries: []string{"ntoskrnl"}, not: "eAudit"}, "IoCreateDevice KdDebuggerEnabled KeTickCount ZwClose ZwOpenProcess"},
 	} {
 		got, err := s.build(c.l)
 		if err != nil || strings.Join(got, " ") != c.want {
@@ -104,6 +111,8 @@ func TestBuild(t *testing.T) {
 	for _, l := range []list{
 		{name: "C runtime", also: "fopen"},
 		{name: "base name", also: "WaitNamedPipe"},
+		{name: "library", libraries: []string{"win32k"}},
+		{name: "not there", libraries: []string{"ntdll"}, not: "NtOpenFile"},
 		{name: "unknown", also: "NtClose NoSuchFunction"},
 		{name: "namespace", namespaces: []string{"System.Pipe"}},
 		{name: "empty", namespaces: []string{"System.Pipes"}, prefix: "Zz"},
@@ -145,8 +154,8 @@ func TestCapaName(t *testing.T) {
 }
 
 // The lists in the repository are what the table says, as far as that shows without the
-// sources: each is there, in byte order, holds every name its entry adds, and only names
-// with the entry's prefix when it adds none.
+// sources: each is there, in byte order, holds every name its entry adds and none it
+// leaves out, and only names with the entry's prefix when it adds none.
 func TestTableAgainstLists(t *testing.T) {
 	seen := map[string]bool{}
 	for _, l := range windowsLists {
@@ -168,6 +177,14 @@ func TestTableAgainstLists(t *testing.T) {
 			have[n] = true
 			if l.also == "" && !strings.HasPrefix(n, l.prefix) {
 				t.Errorf("%s holds %s, without the prefix %s", l.name, n, l.prefix)
+			}
+			if l.without != "" && strings.HasPrefix(n, l.without) {
+				t.Errorf("%s holds %s, with the prefix %s it leaves out", l.name, n, l.without)
+			}
+		}
+		for _, n := range strings.Fields(l.not) {
+			if have[n] {
+				t.Errorf("%s holds %s, which its entry leaves out", l.name, n)
 			}
 		}
 		for _, n := range strings.Fields(l.also) {
