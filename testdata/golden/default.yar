@@ -416,16 +416,16 @@ rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts {
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=parts)"
   strings:
-    $VirtualAlloc_stack_arm64_parts_p0 = { (c? | d?) 0a 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 1 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p1 = { (2? | 3?) 0d 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 2 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p2 = { (4? | 5?) 0e 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 3 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p3 = { (8? | 9?) 0e 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 4 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p4 = { (a? | b?) 0e 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 5 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p5 = { (2? | 3?) 0c 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 6 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p6 = { (8? | 9?) 0d 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 7 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p7 = { (2? | 3?) 08 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 8 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p8 = { (e? | f?) 0d 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 9 of 10: counts only with the others, within 192 bytes)
-    $VirtualAlloc_stack_arm64_parts_p9 = { (6? | 7?) 0c 80 52 } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 10 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p0 = { (c? | d?) 0a 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 1 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p1 = { (2? | 3?) 0d 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 2 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p2 = { (4? | 5?) 0e 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 3 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p3 = { (8? | 9?) 0e 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 4 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p4 = { (a? | b?) 0e 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 5 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p5 = { (2? | 3?) 0c 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 6 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p6 = { (8? | 9?) 0d 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 7 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p7 = { (2? | 3?) 08 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 8 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p8 = { (e? | f?) 0d 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 9 of 10: counts only with the others, within 192 bytes)
+    $VirtualAlloc_stack_arm64_parts_p9 = { (6? | 7?) 0c 80 (52 | d2) } // VirtualAlloc | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 10 of 10: counts only with the others, within 192 bytes)
   condition:
     (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_p0[i] - 192..@VirtualAlloc_stack_arm64_parts_p0[i] + 192)))
 }
@@ -442,7 +442,7 @@ rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts_8 {
     cerebro_pipeline = "stack_arm64(form=parts,size=8)"
   strings:
     $VirtualAlloc_stack_arm64_parts_8_p0 = { (c? | d?) 2a 8d d2 [0-8] (4? | 5?) 8e ae f2 [0-8] (a? | b?) 2e cc f2 [0-8] (8? | 9?) 2d e8 f2 } // VirtualAlloc | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 1 of 2: counts only with the others, within 80 bytes)
-    $VirtualAlloc_stack_arm64_parts_8_p1 = { (8? | 9?) 8d 8d 52 [0-8] (e? | f?) 6d ac 72 } // VirtualAlloc | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
+    $VirtualAlloc_stack_arm64_parts_8_p1 = { (8? | 9?) 8d 8d (52 | d2) [0-8] (e? | f?) 6d ac (72 | f2) } // VirtualAlloc | stack_arm64(form=parts,size=8) [ok] [cost: 64 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
   condition:
     (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_8_p0[i] - 80..@VirtualAlloc_stack_arm64_parts_8_p0[i] + 80)))
 }
@@ -458,15 +458,15 @@ rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts {
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=parts)"
   strings:
-    $kernel32_dll_stack_arm64_parts_p0 = { (6? | 7?) 0d 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 1 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p1 = { (a? | b?) 0c 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 2 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p2 = { (4? | 5?) 0e 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 3 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p3 = { (c? | d?) 0d 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 4 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p4 = { (8? | 9?) 0d 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 5 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p5 = { (6? | 7?) 06 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 6 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p6 = { (4? | 5?) 06 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 7 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p7 = { (c? | d?) 05 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 8 of 9: counts only with the others, within 192 bytes)
-    $kernel32_dll_stack_arm64_parts_p8 = { (8? | 9?) 0c 80 52 } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 32 atoms] (part 9 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p0 = { (6? | 7?) 0d 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 1 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p1 = { (a? | b?) 0c 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 2 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p2 = { (4? | 5?) 0e 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 3 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p3 = { (c? | d?) 0d 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 4 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p4 = { (8? | 9?) 0d 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 5 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p5 = { (6? | 7?) 06 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 6 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p6 = { (4? | 5?) 06 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 7 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p7 = { (c? | d?) 05 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 8 of 9: counts only with the others, within 192 bytes)
+    $kernel32_dll_stack_arm64_parts_p8 = { (8? | 9?) 0c 80 (52 | d2) } // kernel32.dll | stack_arm64(form=parts) [ok] [cost: 64 atoms] (part 9 of 9: counts only with the others, within 192 bytes)
   condition:
     (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_p0[i] - 192..@kernel32_dll_stack_arm64_parts_p0[i] + 192)))
 }
@@ -483,7 +483,7 @@ rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts_8 {
     cerebro_pipeline = "stack_arm64(form=parts,size=8)"
   strings:
     $kernel32_dll_stack_arm64_parts_8_p0 = { (6? | 7?) ad 8c d2 [0-8] (4? | 5?) ce ad f2 [0-8] (a? | b?) 8c cd f2 [0-8] (6? | 7?) 46 e6 f2 } // kernel32.dll | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 1 of 2: counts only with the others, within 80 bytes)
-    $kernel32_dll_stack_arm64_parts_8_p1 = { (c? | d?) 85 8c 52 [0-8] (8? | 9?) 8d ad 72 } // kernel32.dll | stack_arm64(form=parts,size=8) [ok] [cost: 32 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
+    $kernel32_dll_stack_arm64_parts_8_p1 = { (c? | d?) 85 8c (52 | d2) [0-8] (8? | 9?) 8d ad (72 | f2) } // kernel32.dll | stack_arm64(form=parts,size=8) [ok] [cost: 64 atoms] (part 2 of 2: counts only with the others, within 80 bytes)
   condition:
     (uint32be(0) == 0x7f454c46 and uint8(5) == 1 and uint16(18) == 183 or uint16be(0) == 0x4d5a and uint32(uint32(0x3c)) == 0x00004550 and uint16(uint32(0x3c) + 4) == 0xaa64 or uint32be(0) == 0xcffaedfe and uint32(4) == 0x0100000c or uint32be(0) == 0xcafebabe and uint32be(4) < 45) and all of them and for any i in (1..1024) : (for all of them : ($ in (@kernel32_dll_stack_arm64_parts_8_p0[i] - 80..@kernel32_dll_stack_arm64_parts_8_p0[i] + 80)))
 }
@@ -499,10 +499,10 @@ rule cerebro_set_2113e959_stack_arm64 {
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=load); stack_arm64(form=load,size=4)"
   strings:
-    $VirtualAlloc_stack_arm64_load = { (c? | d?) 0a 80 52 ?? ?? ?? (38 | 39) (2? | 3?) 0d 80 52 ?? ?? ?? (38 | 39) (4? | 5?) 0e 80 52 ?? ?? ?? (38 | 39) (8? | 9?) 0e 80 52 ?? ?? ?? (38 | 39) (a? | b?) 0e 80 52 ?? ?? ?? (38 | 39) (2? | 3?) 0c 80 52 ?? ?? ?? (38 | 39) (8? | 9?) 0d 80 52 ?? ?? ?? (38 | 39) (2? | 3?) 08 80 52 ?? ?? ?? (38 | 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (e? | f?) 0d 80 52 ?? ?? ?? (38 | 39) (6? | 7?) 0c 80 52 ?? ?? ?? (38 | 39) } // VirtualAlloc | stack_arm64(form=load) [ok] [cost: 64 atoms]
-    $VirtualAlloc_stack_arm64_load_4 = { (c? | d?) 2a 8d 52 (4? | 5?) 8e ae 72 ?? ?? ?? (b8 | b9) (a? | b?) 2e 8c 52 (8? | 9?) 2d a8 72 ?? ?? ?? (b8 | b9) (8? | 9?) 8d 8d 52 (e? | f?) 6d ac 72 ?? ?? ?? (b8 | b9) } // VirtualAlloc | stack_arm64(form=load,size=4) [ok] [cost: 32 atoms]
-    $kernel32_dll_stack_arm64_load = { (6? | 7?) 0d 80 52 ?? ?? ?? (38 | 39) (a? | b?) 0c 80 52 ?? ?? ?? (38 | 39) (4? | 5?) 0e 80 52 ?? ?? ?? (38 | 39) (c? | d?) 0d 80 52 ?? ?? ?? (38 | 39) (a? 0c 80 52 ?? ?? ?? 38 | a? 0c 80 52 ?? ?? ?? 39 | b? 0c 80 52 ?? ?? ?? 38 | b? 0c 80 52 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (8? | 9?) 0d 80 52 ?? ?? ?? (38 | 39) (6? | 7?) 06 80 52 ?? ?? ?? (38 | 39) (4? | 5?) 06 80 52 ?? ?? ?? (38 | 39) (c? | d?) 05 80 52 ?? ?? ?? (38 | 39) (8? | 9?) 0c 80 52 ?? ?? ?? (38 | 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) } // kernel32.dll | stack_arm64(form=load) [ok] [cost: 64 atoms]
-    $kernel32_dll_stack_arm64_load_4 = { (6? | 7?) ad 8c 52 (4? | 5?) ce ad 72 ?? ?? ?? (b8 | b9) (a? | b?) 8c 8d 52 (6? | 7?) 46 a6 72 ?? ?? ?? (b8 | b9) (c? | d?) 85 8c 52 (8? | 9?) 8d ad 72 ?? ?? ?? (b8 | b9) } // kernel32.dll | stack_arm64(form=load,size=4) [ok] [cost: 32 atoms]
+    $VirtualAlloc_stack_arm64_load = { (c? | d?) 0a 80 (52 | d2) ?? ?? ?? (38 | 39) (2? | 3?) 0d 80 (52 | d2) ?? ?? ?? (38 | 39) (4? | 5?) 0e 80 (52 | d2) ?? ?? ?? (38 | 39) (8? | 9?) 0e 80 (52 | d2) ?? ?? ?? (38 | 39) (a? | b?) 0e 80 (52 | d2) ?? ?? ?? (38 | 39) (2? | 3?) 0c 80 (52 | d2) ?? ?? ?? (38 | 39) (8? | 9?) 0d 80 (52 | d2) ?? ?? ?? (38 | 39) (2? | 3?) 08 80 (52 | d2) ?? ?? ?? (38 | 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 8? 0d 80 d2 ?? ?? ?? 38 | 8? 0d 80 d2 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 d2 ?? ?? ?? 38 | 9? 0d 80 d2 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 8? 0d 80 d2 ?? ?? ?? 38 | 8? 0d 80 d2 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 d2 ?? ?? ?? 38 | 9? 0d 80 d2 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (e? | f?) 0d 80 (52 | d2) ?? ?? ?? (38 | 39) (6? | 7?) 0c 80 (52 | d2) ?? ?? ?? (38 | 39) } // VirtualAlloc | stack_arm64(form=load) [ok] [cost: 64 atoms]
+    $VirtualAlloc_stack_arm64_load_4 = { (c? | d?) 2a 8d (52 | d2) (4? | 5?) 8e ae (72 | f2) ?? ?? ?? (b8 | b9) (a? | b?) 2e 8c (52 | d2) (8? | 9?) 2d a8 (72 | f2) ?? ?? ?? (b8 | b9) (8? | 9?) 8d 8d (52 | d2) (e? | f?) 6d ac (72 | f2) ?? ?? ?? (b8 | b9) } // VirtualAlloc | stack_arm64(form=load,size=4) [ok] [cost: 64 atoms]
+    $kernel32_dll_stack_arm64_load = { (6? | 7?) 0d 80 (52 | d2) ?? ?? ?? (38 | 39) (a? | b?) 0c 80 (52 | d2) ?? ?? ?? (38 | 39) (4? | 5?) 0e 80 (52 | d2) ?? ?? ?? (38 | 39) (c? | d?) 0d 80 (52 | d2) ?? ?? ?? (38 | 39) (a? 0c 80 52 ?? ?? ?? 38 | a? 0c 80 52 ?? ?? ?? 39 | a? 0c 80 d2 ?? ?? ?? 38 | a? 0c 80 d2 ?? ?? ?? 39 | b? 0c 80 52 ?? ?? ?? 38 | b? 0c 80 52 ?? ?? ?? 39 | b? 0c 80 d2 ?? ?? ?? 38 | b? 0c 80 d2 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (8? | 9?) 0d 80 (52 | d2) ?? ?? ?? (38 | 39) (6? | 7?) 06 80 (52 | d2) ?? ?? ?? (38 | 39) (4? | 5?) 06 80 (52 | d2) ?? ?? ?? (38 | 39) (c? | d?) 05 80 (52 | d2) ?? ?? ?? (38 | 39) (8? | 9?) 0c 80 (52 | d2) ?? ?? ?? (38 | 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 8? 0d 80 d2 ?? ?? ?? 38 | 8? 0d 80 d2 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 d2 ?? ?? ?? 38 | 9? 0d 80 d2 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) (8? 0d 80 52 ?? ?? ?? 38 | 8? 0d 80 52 ?? ?? ?? 39 | 8? 0d 80 d2 ?? ?? ?? 38 | 8? 0d 80 d2 ?? ?? ?? 39 | 9? 0d 80 52 ?? ?? ?? 38 | 9? 0d 80 52 ?? ?? ?? 39 | 9? 0d 80 d2 ?? ?? ?? 38 | 9? 0d 80 d2 ?? ?? ?? 39 | ?? ?? ?? 38 | ?? ?? ?? 39) } // kernel32.dll | stack_arm64(form=load) [ok] [cost: 64 atoms]
+    $kernel32_dll_stack_arm64_load_4 = { (6? | 7?) ad 8c (52 | d2) (4? | 5?) ce ad (72 | f2) ?? ?? ?? (b8 | b9) (a? | b?) 8c 8d (52 | d2) (6? | 7?) 46 a6 (72 | f2) ?? ?? ?? (b8 | b9) (c? | d?) 85 8c (52 | d2) (8? | 9?) 8d ad (72 | f2) ?? ?? ?? (b8 | b9) } // kernel32.dll | stack_arm64(form=load,size=4) [ok] [cost: 64 atoms]
   condition:
     any of them
 }

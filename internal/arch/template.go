@@ -34,9 +34,20 @@ type Alt struct {
 	// registers do not need. Head marks one for the chunk at the start of the string only:
 	// a store with no displacement.
 	Low, Head bool
-	Max       uint64 // when set, usable only for chunk values up to Max
-	Min       uint64 // usable only for chunk values from Min
-	Zero      bool   // usable only for a zero chunk (a move from the zero register)
+	// Enc marks an alternative whose immediate field is not the value's bits but an
+	// encoding of them (AArch64's bitmask immediate): it gives the field, or false for a
+	// value the instruction cannot load, which leaves the alternative out. Part.Enc is the
+	// same for an instruction that stands in place of the others; this one stands beside
+	// them.
+	Enc func(val uint64) (field uint64, ok bool)
+	// Narrow marks an encoding that differs from the others in several bytes and that only
+	// some compilers write. Beside a gap with a wide range it is left out: YARA-X does not
+	// reliably match an alternation of whole encodings there (see safe), and a pattern
+	// without this one is better than none.
+	Narrow bool
+	Max    uint64 // when set, usable only for chunk values up to Max
+	Min    uint64 // usable only for chunk values from Min
+	Zero   bool   // usable only for a zero chunk (a move from the zero register)
 	// NonZero names a free field that is never all zero bits: a destination register
 	// where register 0 is hardwired to zero, as MIPS's $zero, and a load into it is
 	// thrown away. The field must lie within one byte, best one whose other bits are
@@ -90,6 +101,26 @@ func (s Seq) whole(val, known uint64) Seq {
 		}
 	}
 	return rest
+}
+
+// wide is s without the alternatives marked Narrow, for a pattern whose gap has a wide
+// range. A part left with no alternative keeps them all: the gap is then refused, as it
+// would be without the mark.
+func (s Seq) wide() Seq {
+	out := make(Seq, len(s))
+	for i, p := range s {
+		out[i] = p
+		var keep []Alt
+		for _, alt := range p.Alts {
+			if !alt.Narrow {
+				keep = append(keep, alt)
+			}
+		}
+		if len(keep) > 0 && len(keep) < len(p.Alts) {
+			out[i].Alts = keep
+		}
+	}
+	return out
 }
 
 // Seq is a sequence of parts: one instruction, or several that belong together.
@@ -366,6 +397,13 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64, nonZe
 			if part.Enc != nil {
 				field, _ = part.Enc(val)
 				fieldKnown = m
+			}
+			if alt.Enc != nil {
+				f, ok := alt.Enc(val)
+				if !ok || known != ^uint64(0) {
+					continue // not a value this instruction loads, or not all of it is known
+				}
+				field, fieldKnown = f, m
 			}
 			v, mask, imm, err := a.encode(alt.Bits, field, fieldKnown, sample)
 			if err != nil {

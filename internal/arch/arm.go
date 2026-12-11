@@ -67,15 +67,23 @@ func arm64Orr(sf string, size int) Part {
 }
 
 func arm64(id, label string, dataBE bool) *Arch {
-	movz := "0101 0010 100" + rep("a", 16) + "ttttt"                                              // movz w, #imm16
+	// GCC and clang load a chunk of up to four bytes into the 32-bit register. The Go
+	// compiler loads every immediate into the 64-bit one, whatever the width of the store
+	// that follows: movz x, and movk x for the upper half of a 32-bit chunk. The two differ
+	// in one bit, which is left open.
+	movz := "?101 0010 100" + rep("a", 16) + "ttttt"                                              // movz w or x, #imm16
+	movzX := "1101 0010 100" + rep("a", 16) + "ttttt"                                             // movz x, #imm16
 	movk := func(sf, hw string) string { return sf + "111 0010 1" + hw + rep("a", 16) + "ttttt" } // movk, lsl #(16*hw)
+	// A value that is a run of one bits ('x', 'p', '0', a space) Go loads with orr from the
+	// zero register, where GCC and clang keep to movz for a value of 16 bits or fewer.
+	orrX := Alt{Bits: "1011 0010 0" + rep("a", 13) + "11111 ttttt", Narrow: true, Enc: func(v uint64) (uint64, bool) { return bitmaskImm(v, 64) }}
 	return &Arch{ID: id, Label: label, Unit: 4, DataBE: dataBE, Sample: map[byte]uint64{'t': 8},
-		Notes: "Models mov (movz) with movk for wider values, and mov of a bitmask immediate (orr) for a value such as \"pppp\" that is one, then strb/strh/str through sp or x29. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.",
+		Notes: "Models mov (movz) with movk for wider values, and mov of a bitmask immediate (orr) for a value such as \"pppp\" that is one, then strb/strh/str through sp or x29. A chunk of up to four bytes is taken in the 32-bit register, as GCC and clang load it, and in the 64-bit one, as the Go compiler does. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.",
 		Load: map[int]Seq{
-			1: {one(movz)},
-			2: {one(movz)},
-			4: {arm64Orr("0", 32), one(movz), {Alts: []Alt{{Bits: movk("0", "01")}}, Shift: 16, ZeroSkip: true}},
-			8: {arm64Orr("1", 64), one("1101 0010 100" + rep("a", 16) + "ttttt"), {Alts: []Alt{{Bits: movk("1", "01")}}, Shift: 16, ZeroSkip: true},
+			1: {{Alts: []Alt{{Bits: movz}, orrX}}},
+			2: {{Alts: []Alt{{Bits: movz}, orrX}}},
+			4: {arm64Orr("0", 32), one(movz), {Alts: []Alt{{Bits: movk("?", "01")}}, Shift: 16, ZeroSkip: true}},
+			8: {arm64Orr("1", 64), one(movzX), {Alts: []Alt{{Bits: movk("1", "01")}}, Shift: 16, ZeroSkip: true},
 				{Alts: []Alt{{Bits: movk("1", "10")}}, Shift: 32, ZeroSkip: true}, {Alts: []Alt{{Bits: movk("1", "11")}}, Shift: 48, ZeroSkip: true}},
 		},
 		Save: map[int]Seq{1: arm64Store("00"), 2: arm64Store("01"), 4: arm64Store("10"), 8: arm64Store("11")},

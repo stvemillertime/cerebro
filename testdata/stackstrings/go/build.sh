@@ -9,7 +9,7 @@
 set -eu
 cd "$(dirname "$0")"
 go version | cut -d' ' -f3 > VERSION
-for arch in mips64 mips64le; do
+for arch in mips64 mips64le arm64; do
     mkdir -p "$arch"
     for opt in opt O0; do
         flags=""

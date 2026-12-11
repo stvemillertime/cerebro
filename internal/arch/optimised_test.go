@@ -324,3 +324,58 @@ func TestMIPS64FindsGoCode(t *testing.T) {
 		}
 	}
 }
+
+// The Go compiler on AArch64 loads every immediate into the 64-bit register: movz x for a
+// character, where GCC and clang write movz w, and movk x for the upper half of a 32-bit
+// chunk. A character that is a run of one bits it loads with orr from the zero register.
+func TestARM64FindsGoCode(t *testing.T) {
+	a := must(t, "arm64")
+	g, err := a.Parts([]byte("kernel32.dll"), Options{Form: "parts", Size: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, opt := range []string{"O0"} { // optimised, Go merges the byte stores into wider ones
+		if data := goObject(t, "arm64", "chars."+opt); !partsWithin(g, data) {
+			t.Errorf("the parts do not find the string in go/arm64/chars.%s.o; see chars.%s.s", opt, opt)
+		}
+	}
+	// Known answers, from the Go assembler (go tool objdump of a linked program) and from
+	// clang: the load of one character, little-endian as in the file.
+	for _, c := range []struct {
+		char byte
+		code string
+		what string
+	}{
+		{'/', "e1058052", "movz w1, #47 (clang)"},
+		{'/', "e10580d2", "MOVD $47, R1: movz x1, #47 (Go)"},
+		{'x', "e10f7db2", "ORR $120, ZR, R1 (Go)"},
+		{'p', "e20b7cb2", "ORR $112, ZR, R2 (Go)"},
+	} {
+		code, _ := hex.DecodeString(c.code)
+		g, err := a.Parts([]byte{c.char, 'a', 'b', 'c', 'd', 'e', 'f'}, Options{Form: "parts", Size: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ir.FindHex(g.Parts[0].Tokens, code) != 0 {
+			t.Errorf("the load of %q does not match %s, %s", c.char, c.code, c.what)
+		}
+	}
+	// orr is for a run of one bits only, and for that value only: the load of 'k' takes
+	// neither the orr of 'x' nor a movz of another character.
+	for _, other := range []string{"e10f7db2", "e10580d2"} {
+		if code, _ := hex.DecodeString(other); ir.FindHex(g.Parts[0].Tokens, code) == 0 {
+			t.Errorf("the load of 'k' matches %s", other)
+		}
+	}
+	// Beside a gap with a wide range the orr is left out and the pattern still stands.
+	if _, err := a.Emit([]byte("x/bin/sh"), Options{Form: "load", Size: 1, GapMin: 2, GapMax: 40}); err != nil {
+		t.Errorf("a wide gap is refused for a string with a character Go loads by orr: %v", err)
+	}
+	// The upper half of a 32-bit chunk by movk x: MOVD $25135, R1; MOVK $(28265<<16), R1 is
+	// "/bin" (Go), and the store that follows is MOVW R1, 24(RSP).
+	code, _ := hex.DecodeString("e1458cd2" + "21cdadf2" + "e11b00b9")
+	r, err := a.Emit([]byte("/bin"), Options{Form: "load", Size: 4})
+	if err != nil || ir.FindHex(r.Tokens, code) != 0 {
+		t.Errorf("load of /bin by movz x and movk x is not matched (%v)", err)
+	}
+}
