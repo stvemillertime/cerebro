@@ -83,7 +83,7 @@ cerebro: 2 rule(s), 4 pattern(s) · YARA-X 1.25.0: compiled · self-test 4/4 sam
 The rules go to standard output and the summary line to standard error. More:
 
 ```sh
-cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 148 patterns
+cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 152 patterns
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen --list linux_system_paths -t 'xor,base64' --preset edge -o paths.yar
@@ -581,7 +581,8 @@ mutation's limit, and rule comments repeat it per pattern.
 - **The Go compiler lays a string out its own way.** It merges bytes stored one by one
   into wider stores, the odd bytes first: a 13-byte string is a store of 1 byte, then 4,
   then 8, each where the one before ends. `form=merged` follows that plan on x64 and arm64
-  (where arm64 stores two 8-byte chunks with one `stp`), and the `stack` set holds it.
+  (where arm64 stores two 8-byte chunks with one `stp`). The `default` and `stack` sets
+  hold it, with and without a terminator: one pattern each.
   Go code built without optimisation (`-gcflags '-N -l'`) stores each byte on its own, and
   the byte-wise forms find it.
 - **Optimised code needs the `parts` form on load-then-store processors.** On arm64, ARM,
