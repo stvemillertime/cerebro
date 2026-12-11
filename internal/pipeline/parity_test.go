@@ -60,6 +60,12 @@ func TestParityTransformExamples(t *testing.T) {
 			for k, v := range ex.Params {
 				params = append(params, fmt.Sprintf("%s=%v", k, v))
 			}
+			// The TypeScript implementation rearranged a string in chunks as if it were all
+			// of the data, which is mode=whole here; the default is a pattern for each
+			// place the string can start in a chunk (see TestChunkSwapsAtAnyOffset).
+			if c.ID == "flipflop" || c.ID == "swap4" || c.ID == "swap8" || (c.ID == "percentu" && ex.Params["unit"] == "pair") {
+				params = append(params, "mode=whole")
+			}
 			sort.Strings(params)
 			step := c.ID
 			if len(params) > 0 {

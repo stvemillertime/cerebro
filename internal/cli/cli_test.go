@@ -79,7 +79,7 @@ func TestGenYarIsDeterministic(t *testing.T) {
 	args := []string{"gen", "-s", "VirtualAlloc", "-s", "kernel32.dll", "--date", "2026-01-01", "--validate", "none", "-q"}
 	c1, a, _ := run("", args...)
 	c2, b, _ := run("", args...)
-	if c1 != 0 || c2 != 0 || a != b || !strings.Contains(a, `$kernel32_dll_flipflop = "eknrle23d.ll"`) {
+	if c1 != 0 || c2 != 0 || a != b || !strings.Contains(a, `$kernel32_dll_flipflop_o0 = "eknrle23d.ll"`) {
 		t.Fatalf("exit %d/%d, equal %v\n%s", c1, c2, a == b, a)
 	}
 	if strings.Contains(a, "yr ") || !strings.Contains(a, "YARA-X") {
@@ -91,7 +91,7 @@ func TestStdinAndJSON(t *testing.T) {
 	t.Parallel()
 	code, out, _ := run("# comment\n\nVirtualAlloc\n  kernel32.dll  \n", "gen", "-t", "reverse,flipflop|wide", "--format", "json", "--validate", "none", "--group", "combined", "--name", "x", "--condition", "2", "--pe", "--meta", "tlp=clear", "--tag", "methodology")
 	r := parse(t, out)
-	if code != 0 || r.ExitCode != 0 || len(r.Patterns) != 4 || len(r.Rules) != 1 || r.Rules[0].Condition != "uint16be(0) == 0x4d5a and 2 of them" {
+	if code != 0 || r.ExitCode != 0 || len(r.Patterns) != 6 || len(r.Rules) != 1 || r.Rules[0].Condition != "uint16be(0) == 0x4d5a and 2 of them" {
 		t.Fatalf("exit %d: %+v", code, r.Rules)
 	}
 	if r.Rules[0].Meta["tlp"] != "clear" || r.Validation.Status != "skipped" || !strings.Contains(r.Yar, "rule x : methodology {") {

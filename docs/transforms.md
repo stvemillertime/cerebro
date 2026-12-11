@@ -757,16 +757,20 @@ References:
 
 ### flipflop
 
-`flipflop` — byte pairs swapped (FLIPFLOP)
+`flipflop(mode?)` — byte pairs swapped (FLIPFLOP, 2 positions)
 
-Every pair of bytes swapped, as in APT29's FLIPFLOP. An odd last byte stays in place.
+Every pair of bytes swapped, as in APT29's FLIPFLOP. One pattern for the string starting a pair and one for it starting in the middle of one, each of the whole pairs only. mode=whole: the string swapped on its own; an odd last byte stays in place.
 
 - Kind: `bytes` · Align: `any`
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `mode` | enum | `offsets` | offsets: one pattern per position in a 2-byte chunk (2), of the whole chunks only; matches inside longer data. A string too short for that is written as whole. whole: the value rearranged on its own One of: `offsets`, `whole`. |
 
 Examples:
 
 - `flipflop`: `"kernel32.dll"` → `"eknrle23d.ll"`
-- `flipflop`: `"abcde"` → `"badce"`
+- `flipflop(mode=whole)`: `"abcde"` → `"badce"`
 
 References:
 
@@ -774,37 +778,40 @@ References:
 
 ### swap4
 
-`swap4(tail?)` — each 4 bytes reversed
+`swap4(mode?,tail?)` — each 4 bytes reversed (4 positions)
 
-Each 4-byte chunk reversed (a dword byte swap).
+Each 4-byte chunk reversed (a dword byte swap). One pattern for each of the 4 places the string can start in a chunk, of the whole chunks only. mode=whole: the string swapped on its own.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `tail` | enum | `keep` | What to do with a partial last chunk One of: `keep`, `reverse`. |
+| `mode` | enum | `offsets` | offsets: one pattern per position in a 4-byte chunk (4), of the whole chunks only; matches inside longer data. A string too short for that is written as whole. whole: the value rearranged on its own One of: `offsets`, `whole`. |
+| `tail` | enum | `keep` | What became of a partial last chunk of the string rearranged on its own. reverse: reversed too, which is mode=whole whether or not mode says so One of: `keep`, `reverse`. |
 
 Examples:
 
 - `swap4`: `"kernel32.dll"` → `"nrek23lelld."`
-- `swap4`: `"abcdef"` → `"dcbaef"`
+- `swap4(mode=whole)`: `"abcdef"` → `"dcbaef"`
 - `swap4(tail=reverse)`: `"abcdef"` → `"dcbafe"`
 
 ### swap8
 
-`swap8(tail?)` — each 8 bytes reversed
+`swap8(mode?,tail?)` — each 8 bytes reversed (8 positions)
 
-Each 8-byte chunk reversed (a qword byte swap).
+Each 8-byte chunk reversed (a qword byte swap). One pattern for each of the 8 places the string can start in a chunk, of the whole chunks only. mode=whole: the string swapped on its own.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `tail` | enum | `keep` | What to do with a partial last chunk One of: `keep`, `reverse`. |
+| `mode` | enum | `offsets` | offsets: one pattern per position in a 8-byte chunk (8), of the whole chunks only; matches inside longer data. A string too short for that is written as whole. whole: the value rearranged on its own One of: `offsets`, `whole`. |
+| `tail` | enum | `keep` | What became of a partial last chunk of the string rearranged on its own. reverse: reversed too, which is mode=whole whether or not mode says so One of: `keep`, `reverse`. |
 
 Examples:
 
-- `swap8`: `"kernel32.dll"` → `"23lenrek.dll"`
+- `swap8(mode=whole)`: `"kernel32.dll"` → `"23lenrek.dll"`
+- `swap8`: `"VirtualAllocExNuma"` → `"AlautriVuNxEcoll"`
 
 ### halves
 
@@ -1325,9 +1332,9 @@ Examples:
 
 ### percentu
 
-`percentu(unit?,case?)` — %uXXXX escapes
+`percentu(unit?,case?,mode?)` — %uXXXX escapes
 
-JavaScript escape()/unescape() %uXXXX form. unit byte: one %uNNNN per character (%u00NN for ASCII). unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948); an odd last byte is %NN. For unit byte: Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
+JavaScript escape()/unescape() %uXXXX form. unit byte: one %uNNNN per character (%u00NN for ASCII). unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948), one pattern for the string starting a pair and one for it starting in the middle of one, each of the whole pairs only; with mode=whole the string encoded on its own, an odd last byte as %NN. For unit byte: Text outside ASCII is read as UTF-8 and written by its characters (é is U+00E9); bytes given with --hex, bytes that are not UTF-8 and the output of a step that changes bytes are taken one byte a character.
 
 - Kind: `bytes` · Align: `any`
 
@@ -1335,11 +1342,13 @@ JavaScript escape()/unescape() %uXXXX form. unit byte: one %uNNNN per character 
 |---|---|---|---|
 | `unit` | enum | `byte` | byte or pair One of: `byte`, `pair`. |
 | `case` | enum | `upper` | Hex digit case One of: `lower`, `upper`. |
+| `mode` | enum | `offsets` | With unit=pair. offsets: one pattern per position in a 2-byte chunk (2), of the whole chunks only; matches inside longer data. A string too short for that is written as whole. whole: the value rearranged on its own One of: `offsets`, `whole`. |
 
 Examples:
 
 - `percentu`: `"Hi"` → `"%u0048%u0069"`
-- `percentu(unit=pair)`: `"Hi!"` → `"%u6948%21"`
+- `percentu(unit=pair,mode=whole)`: `"Hi!"` → `"%u6948%21"`
+- `percentu(unit=pair)`: `"Hi!!!"` → `"%u6948%u2121"`
 
 ### htmlent
 

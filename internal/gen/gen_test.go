@@ -42,13 +42,16 @@ func TestParityWithTypeScript(t *testing.T) {
 		fixture string
 		o       Options
 	}{
+		// flipflop and swap4 are mode=whole: the TypeScript implementation rearranged the
+		// string on its own, which Cerebro now does only when asked (the default is a
+		// pattern for each position in a chunk). The identifiers lose the _whole it adds.
 		{"combined-gates", Options{Inputs: inputs("VirtualAlloc", "WriteProcessMemory", "CreateRemoteThread"),
-			Pipelines: []string{"reverse", "flipflop", "hex", "wide | base64", "xor(1-255)"}, Grouping: Combined, MinQuality: "ok"}},
+			Pipelines: []string{"reverse", "flipflop(mode=whole)", "hex", "wide | base64", "xor(1-255)"}, Grouping: Combined, MinQuality: "ok"}},
 		{"encodings", Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "IsDebuggerPresent"), Grouping: PerPipeline,
 			Pipelines: []string{"hex", "hex(style=xesc)", "hex(style=0xs, case=upper)", "decimal(sep=comma)", "octal", "fromcharcode", "vbachr | nocase",
 				"pschar | nocase", "bytearray", "url", "percentu", "htmlent", "uesc", "base64x", "base32", "ascii85", "base58", "reverse | hex"}}},
 		{"stairwell-classic", Options{Inputs: inputs(append(listInputs(t, "../../lists/windows_pipe_functions.txt"), "kernel32.dll", "VirtualAlloc")...),
-			Grouping: PerPipeline, Pipelines: []string{"flipflop", "reverse", "fallchill", "rot13", "swap4", "wide | base64"}}},
+			Grouping: PerPipeline, Pipelines: []string{"flipflop(mode=whole)", "reverse", "fallchill", "rot13", "swap4(mode=whole)", "wide | base64"}}},
 	}
 	for _, c := range cases {
 		raw, err := os.ReadFile("../../testdata/parity/" + c.fixture + ".json")
@@ -68,7 +71,11 @@ func TestParityWithTypeScript(t *testing.T) {
 		res := Generate(c.o)
 		got := map[string]string{}
 		for _, p := range res.Patterns {
-			got[p.ID] = p.Rendered
+			id := p.ID
+			if strings.HasSuffix(id, "_flipflop_whole") || strings.HasSuffix(id, "_swap4_whole") {
+				id = strings.TrimSuffix(id, "_whole")
+			}
+			got[id] = p.Rendered
 		}
 		if len(got) != len(want) {
 			t.Errorf("%s: %d patterns, TypeScript produced %d", c.fixture, len(got), len(want))
