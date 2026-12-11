@@ -94,7 +94,7 @@ func TestGenYarIsDeterministic(t *testing.T) {
 
 func TestStdinAndJSON(t *testing.T) {
 	t.Parallel()
-	code, out, _ := run("# comment\n\nVirtualAlloc\n  kernel32.dll  \n", "gen", "-t", "reverse,flipflop|wide", "--format", "json", "--validate", "none", "--group", "combined", "--name", "x", "--condition", "2", "--pe", "--meta", "tlp=clear", "--tag", "methodology")
+	code, out, _ := run("\nVirtualAlloc\n  kernel32.dll  \n", "gen", "-t", "reverse,flipflop|wide", "--format", "json", "--validate", "none", "--group", "combined", "--name", "x", "--condition", "2", "--pe", "--meta", "tlp=clear", "--tag", "methodology")
 	r := parse(t, out)
 	if code != 0 || r.ExitCode != 0 || len(r.Patterns) != 6 || len(r.Rules) != 1 || r.Rules[0].Condition != "uint16be(0) == 0x4d5a and 2 of them" {
 		t.Fatalf("exit %d: %+v", code, r.Rules)

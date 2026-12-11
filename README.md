@@ -269,12 +269,21 @@ keeps more, and `--preset edge --pe` gates on PE.
 cerebro gen --list linux_shell_commands --set default --preset edge --max-patterns 0 -o shell.yar
 ```
 
+**Lines.** In a file (`-f`, or `--list` with a path) and on standard input, each line is
+one string. White space at the ends of a line is not part of the string, and a line with
+nothing else is skipped. A line that starts with `#` is a string like any other
+(`#!/bin/sh`, `#include`), as it is with `-s`: `#` starts a comment only in a built-in
+list. The run says how many lines it read so, as the notes `input/hash-line` and
+`input/trimmed`, on standard error and in the JSON report. A string that starts or ends
+with white space goes in with `-s` or `--hex`.
+
 ## For agents
 
 Cerebro is meant to be driven by programs. `cerebro help agents` prints this contract from
 the binary, with every diagnostic code and its meaning.
 
 - **Input.** With no input flag, lines are read from standard input. It never prompts.
+  A line that starts with `#` is a string, not a comment (see Lines above).
   Lines are taken as the bytes they are: a UTF-8 byte order mark at the start is dropped,
   and UTF-16 text or a line holding a NUL is refused (bytes go in with `--hex`).
 - **Discovery.** `cerebro list --json` returns every mutation, set, alphabet, key set,
@@ -349,8 +358,8 @@ the binary, with every diagnostic code and its meaning.
   in `cerebro help agents`, are `arch/filtered`, `arch/folded`, `arch/unused`, `budget/exceeded`, `compat/alphabet`,
   `compat/base64-short`, `compat/blocked`, `compat/case-sensitive`, `compat/xor-fullword`,
   `condition/invalid`, `condition/unreachable`, `gate/mixed`, `gate/unavailable`,
-  `gate/unused`, `hash/chance`, `hash/condition`, `input/non-ascii`, `input/not-utf8`,
-  `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `pattern/duplicate`,
+  `gate/unused`, `hash/chance`, `hash/condition`, `input/hash-line`, `input/non-ascii`,
+  `input/not-utf8`, `input/trimmed`, `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `pattern/duplicate`,
   `pattern/empty`, `pattern/low-quality`, `pattern/render`, `pattern/short`,
   `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,
   `pipeline/unchanged`, `pipeline/variants-skipped`, `pipeline/wide-fullword`,

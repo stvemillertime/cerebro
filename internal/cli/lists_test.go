@@ -18,11 +18,11 @@ const minListName = 4
 func TestBuiltInListsHoldNoShortNames(t *testing.T) {
 	t.Parallel()
 	for _, name := range listNames() {
-		f, err := openList(name)
-		if err != nil {
-			t.Fatal(err)
+		f, builtIn, err := openList(name)
+		if err != nil || !builtIn {
+			t.Fatalf("%s: built in %v, %v", name, builtIn, err)
 		}
-		names, err := readLines(f)
+		names, _, err := readLines(f, builtIn)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
@@ -54,7 +54,7 @@ func TestLinuxLists(t *testing.T) {
 			t.Fatal(err)
 		}
 		lines := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
-		names, err := readLines(bytes.NewReader(raw))
+		names, _, err := readLines(bytes.NewReader(raw), true) // as a built-in list is read: a line that starts with # is a comment
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

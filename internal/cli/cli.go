@@ -55,7 +55,9 @@ Usage:
 
 Inputs (any mix; with none given, lines are read from standard input):
   -s STRING        a string to mutate (repeatable)
-  -f FILE          a file with one string per line; - for standard input (repeatable)
+  -f FILE          a file with one string per line; - for standard input (repeatable).
+                   A line that starts with # is a string too; white space at the ends
+                   of a line is not
   --list NAME      a built-in wordlist, or a path to one (see: cerebro list)
   --hex HEX        raw bytes given as hex (repeatable)
 
@@ -189,44 +191,88 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	return ExitInvalid
 }
 
+// lineCounts is what reading one string a line did to the lines that are not plainly a
+// string each.
+type lineCounts struct {
+	hash, trimmed           int    // lines kept that start with #; lines with white space at an end, left out
+	firstHash, firstTrimmed string // the first of each, as it stood in the input
+}
+
+// notes says of the lines of one source (a file's name, or standard input) what a reader
+// of it would not see in the rules: a # line of theirs is a string and was a comment
+// before, and white space at the ends of a line is not in the string.
+func (c lineCounts) notes(source string) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	if c.hash > 0 {
+		ds = append(ds, diag.New(diag.Info, "input/hash-line", "%d line(s) of %s start with # and are taken as strings (the first: %q); a # line is a comment only in a built-in list", c.hash, source, c.firstHash))
+	}
+	if c.trimmed > 0 {
+		ds = append(ds, diag.New(diag.Info, "input/trimmed", "%d line(s) of %s have white space at an end, which is not taken as part of the string (the first: %q); a string that starts or ends with white space goes in with -s or --hex", c.trimmed, source, c.firstTrimmed))
+	}
+	return ds
+}
+
 // readLines reads one string a line. The text is taken as the bytes it is, so it must be
 // in the encoding the strings are looked for in: a UTF-8 byte order mark at the start is
 // not part of the first string, and UTF-16 text, or any line holding a NUL, is refused.
-func readLines(r io.Reader) ([]string, error) {
+//
+// White space at the ends of a line is not part of the string, and a line with nothing
+// else is none. A line that starts with # is a comment where comments is set, which is in
+// the built-in lists: in a file or on standard input it is a string like any other
+// (#!/bin/sh, #include), as it is with -s.
+func readLines(r io.Reader, comments bool) ([]string, lineCounts, error) {
 	var out []string
+	var c lineCounts
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<16), 1<<24)
 	for n := 1; sc.Scan(); n++ {
 		text := sc.Text()
 		if n == 1 {
 			if strings.HasPrefix(text, "\xff\xfe") || strings.HasPrefix(text, "\xfe\xff") {
-				return nil, fmt.Errorf("the input is UTF-16 text (it starts with a UTF-16 byte order mark): save it as UTF-8, or give the bytes of a string with --hex")
+				return nil, c, fmt.Errorf("the input is UTF-16 text (it starts with a UTF-16 byte order mark): save it as UTF-8, or give the bytes of a string with --hex")
 			}
 			text = strings.TrimPrefix(text, "\xef\xbb\xbf")
 		}
 		if strings.IndexByte(text, 0) >= 0 {
-			return nil, fmt.Errorf("line %d of the input holds a NUL byte: it is not one string a line (UTF-16 text reads like this; save it as UTF-8), and bytes go in with --hex", n)
+			return nil, c, fmt.Errorf("line %d of the input holds a NUL byte: it is not one string a line (UTF-16 text reads like this; save it as UTF-8), and bytes go in with --hex", n)
 		}
+		text = strings.TrimSuffix(text, "\r") // the end of a line of a file from Windows
 		line := strings.TrimSpace(text)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			out = append(out, line)
+		switch {
+		case line == "":
+			continue
+		case strings.HasPrefix(line, "#"):
+			if comments {
+				continue
+			}
+			if c.hash++; c.hash == 1 {
+				c.firstHash = text
+			}
 		}
+		if line != text {
+			if c.trimmed++; c.trimmed == 1 {
+				c.firstTrimmed = text
+			}
+		}
+		out = append(out, line)
 	}
-	return out, sc.Err()
+	return out, c, sc.Err()
 }
 
-func openList(name string) (io.ReadCloser, error) {
+// openList opens a wordlist by name: a file of that name, or one of the built-in lists,
+// and says which.
+func openList(name string) (r io.ReadCloser, builtIn bool, err error) {
 	for _, p := range []string{name, name + ".txt"} {
 		if f, err := os.Open(p); err == nil {
-			return f, nil
+			return f, false, nil
 		}
 	}
 	for _, p := range []string{name, name + ".txt"} {
 		if f, err := lists.FS.Open(p); err == nil {
-			return f, nil
+			return f, true, nil
 		}
 	}
-	return nil, fmt.Errorf("no wordlist %q: not a file, and not one of the built-in lists (see `cerebro list`)", name)
+	return nil, false, fmt.Errorf("no wordlist %q: not a file, and not one of the built-in lists (see `cerebro list`)", name)
 }
 
 func listNames() []string {
@@ -254,6 +300,8 @@ type genFlags struct {
 	noBudget                                      bool   // --set all with no --max-patterns given
 	noBudgetSet                                   string // the set that lifted it, for the estimate's verdict
 	o                                             gen.Options
+	// notes is what reading the input said, before anything was generated.
+	notes []diag.Diagnostic
 }
 
 func (e env) parseGen(args []string) (*genFlags, error) {
@@ -401,26 +449,33 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		} else {
 			stdinUsed = true
 		}
-		lines, err := readLines(r)
+		lines, counts, err := readLines(r, false)
 		if err != nil {
 			return g, err
 		}
 		for _, l := range lines {
 			add(l)
 		}
+		if f == "-" {
+			f = "standard input"
+		}
+		g.notes = append(g.notes, counts.notes(f)...)
 	}
 	for _, name := range g.lists {
-		r, err := openList(name)
+		r, builtIn, err := openList(name)
 		if err != nil {
 			return g, err
 		}
-		lines, err := readLines(r)
+		lines, counts, err := readLines(r, builtIn)
 		_ = r.Close() // read, not written
 		if err != nil {
 			return g, err
 		}
 		for _, l := range lines {
 			add(l)
+		}
+		if !builtIn {
+			g.notes = append(g.notes, counts.notes(name)...)
 		}
 	}
 	for _, h := range g.hexes {
@@ -435,13 +490,14 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		g.o.Inputs = append(g.o.Inputs, gen.Input{Value: b, Name: "hex_" + name, Hex: true})
 	}
 	if len(g.o.Inputs) == 0 && !stdinUsed && !isTerminal(e.stdin) {
-		lines, err := readLines(e.stdin)
+		lines, counts, err := readLines(e.stdin, false)
 		if err != nil {
 			return g, err
 		}
 		for _, l := range lines {
 			add(l)
 		}
+		g.notes = append(g.notes, counts.notes("standard input")...)
 	}
 	if len(g.o.Inputs) == 0 {
 		return g, fmt.Errorf("no input: give strings with -s, -f, --list or --hex, or pipe one per line on standard input")
