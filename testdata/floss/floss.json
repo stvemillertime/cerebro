@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "file_path": "example.exe",
+    "version": "3.1.1",
+    "imagebase": 4194304,
+    "min_length": 4,
+    "runtime": {"start_date": "2026-01-01T00:00:00Z", "total": 1.0, "vivisect": 0.5, "find_features": 0.1, "static_strings": 0.1, "stack_strings": 0.1, "decoded_strings": 0.1, "tight_strings": 0.1},
+    "language": "",
+    "language_version": "",
+    "language_selected": ""
+  },
+  "analysis": {
+    "enable_static_strings": true,
+    "enable_stack_strings": true,
+    "enable_tight_strings": true,
+    "enable_decoded_strings": true,
+    "enable_language_strings": true,
+    "enable_layout": false,
+    "enable_tags": false,
+    "functions": {"discovered": 3, "library": 0, "analyzed_stack_strings": 3, "analyzed_tight_strings": 1, "analyzed_decoded_strings": 1, "decoding_function_scores": {"4198400": {"score": 0.9, "xrefs_to": 2}}}
+  },
+  "strings": {
+    "stack_strings": [
+      {"function": 4198400, "string": "VirtualAlloc", "encoding": "ASCII", "program_counter": 4198434, "stack_pointer": 1245000, "original_stack_pointer": 1245056, "offset": 40, "frame_offset": 16},
+      {"function": 4198400, "string": "kernel32.dll", "encoding": "ASCII", "program_counter": 4198480, "stack_pointer": 1245000, "original_stack_pointer": 1245056, "offset": 24, "frame_offset": 32},
+      {"function": 4198600, "string": "VirtualAlloc", "encoding": "ASCII", "program_counter": 4198650, "stack_pointer": 1245000, "original_stack_pointer": 1245056, "offset": 40, "frame_offset": 16}
+    ],
+    "tight_strings": [
+      {"function": 4198800, "string": "cmd.exe /c", "encoding": "UTF-16LE", "program_counter": 4198850, "stack_pointer": 1245000, "original_stack_pointer": 1245056, "offset": 8, "frame_offset": 48}
+    ],
+    "decoded_strings": [
+      {"address": 1245100, "address_type": "STACK", "string": "http://example.test/gate", "encoding": "ASCII", "decoded_at": 4199000, "decoding_routine": 4198400}
+    ],
+    "static_strings": [
+      {"string": "!This program cannot be run in DOS mode.", "offset": 77, "encoding": "ASCII"},
+      {"string": "kernel32.dll", "offset": 9000, "encoding": "ASCII"}
+    ],
+    "language_strings": [],
+    "language_strings_missed": []
+  }
+}
