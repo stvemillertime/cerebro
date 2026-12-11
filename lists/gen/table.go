@@ -146,6 +146,19 @@ var windowsLists = []list{
 	{name: "windows_kernel_driver_functions", libraries: []string{"ntoskrnl", "hal"},
 		not: "eAuditTransactionStateChange"},
 
+	// Strings that are not names of functions. The privilege names are the SE_…_NAME
+	// constants of winnt.h and ntsecapi.h. The registry keys are the REGSTR_PATH_
+	// constants of regstr.h that are a path under a root key, with the keys and the
+	// value names of its file of sources. The rest are selections, each string with its
+	// page in lists/sources.
+	{name: "windows_privilege_names", constName: "SE_*_NAME"},
+	{name: "windows_registry_keys", sourced: true, constName: "REGSTR_PATH_*",
+		constValue: `(?i)^(Software|System|Hardware)\\.`},
+	{name: "windows_com_progids", sourced: true},
+	{name: "windows_shell_commands", sourced: true},
+	{name: "windows_system_paths", sourced: true},
+	{name: "windows_wmi_classes", sourced: true},
+
 	// Across the areas: the functions the rules of capa look for.
 	{name: "windows_capability_functions", capa: true},
 }

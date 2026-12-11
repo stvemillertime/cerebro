@@ -296,8 +296,21 @@ hooks, the screen (`windows_gdi_functions`), the shell, COM, the event log, the 
 (`PsSetCreateProcessNotifyRoutine`, `ObRegisterCallbacks`).
 `windows_capability_functions` cuts across them: the 1,228 exports that the rules of
 [capa](https://github.com/mandiant/capa-rules) name as what shows that a program can do
-something. Mind the budget: patterns multiply by the number of inputs, and a list of
-several hundred names is for a pipeline or two (`-t`), not for a whole set.
+something. Six lists hold the strings of Windows that are not names of functions:
+`windows_privilege_names` (the 46 privileges and logon rights, `SeDebugPrivilege`),
+`windows_registry_keys` (197 keys and value names: the Run keys, the services, Winlogon,
+`Image File Execution Options`, `AppInit_DLLs`), `windows_system_paths` (86 device names,
+folders and environment variables: `\\.\pipe\`, `\\.\PhysicalDrive0`, `%APPDATA%`),
+`windows_shell_commands` (219 fragments of the command lines that run, download, keep,
+hide, look around and destroy: `schtasks /create`, `certutil -urlcache -split -f`,
+`vssadmin delete shadows`, `wevtutil cl`), `windows_wmi_classes` (357 classes and
+namespaces: `Win32_Process`, `Win32_ShadowCopy`, `root\cimv2`) and `windows_com_progids`
+(33 names that a script creates an object by: `WScript.Shell`, `Schedule.Service`). Each
+string is one a Windows header defines or a page of Microsoft's documentation holds
+(`lists/sources/` names the page). Windows reads these strings in either case and a list
+holds one spelling of each; a pipeline that ends in `nocase` matches the others. Mind the
+budget: patterns multiply by the number of inputs, and a list of several hundred names is
+for a pipeline or two (`-t`), not for a whole set.
 
 **Presets.** `--preset edge` stands for `--elf --min-quality good`. The Linux lists hold
 short strings that clean files hold too, and under the default set most of their patterns

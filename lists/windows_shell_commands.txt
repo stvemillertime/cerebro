@@ -1,0 +1,219 @@
+-ExecutionPolicy Bypass
+-ExecutionPolicy Unrestricted
+/rl highest
+/ru system
+/sc minute
+/sc onidle
+/sc onlogon
+/sc onstart
+/t REG_BINARY
+/t REG_DWORD
+/t REG_EXPAND_SZ
+/t REG_SZ
+@echo off
+arp -a
+auditpol /clear
+auditpol /set
+bcdedit /deletevalue
+bcdedit /set
+bcdedit /set {default} bootmenupolicy legacy
+bcdedit /set {default} recoveryenabled no
+binpath=
+bitsadmin /addfile
+bitsadmin /create
+bitsadmin /resume
+bitsadmin /setnotifycmdline
+bitsadmin /transfer
+bootstatuspolicy ignoreallfailures
+certutil -addstore
+certutil -decode
+certutil -decodehex
+certutil -encode
+certutil -urlcache -split -f
+certutil -verifyctl
+certutil.exe
+choice /c y /n /d y /t
+cipher /w
+cmd /c
+cmd /k
+cmd.exe /c
+cmd.exe /k
+cmd.exe /q /c
+cmdkey /add
+cmdkey /list
+cmstp /s
+cscript.exe
+del /f /q
+del /f /s /q
+dir /s /b
+dism /online /disable-feature
+driverquery /v
+expand -f:
+expand -r
+findstr /s /i
+forfiles /p /m /c
+format /q
+fsutil behavior set
+fsutil usn deletejournal
+ftp -n -s:
+ftp -s:
+getmac /v
+gpresult /r
+gpresult /z
+icacls /deny
+icacls /grant
+icacls /reset
+installutil /u
+installutil.exe
+ipconfig /all
+ipconfig /displaydns
+klist purge
+klist tickets
+logman delete
+logman stop
+manage-bde -lock
+manage-bde -off
+manage-bde -on
+manage-bde -protectors -add
+manage-bde -protectors -delete
+mklink /d
+mklink /h
+mklink /j
+mofcomp.exe
+mshta.exe
+msiexec /i
+msiexec /q /i
+msiexec /quiet
+msiexec /x
+mstsc /restrictedadmin
+mstsc /v:
+net group
+net localgroup
+net localgroup administrators /add
+net start
+net stop
+net user
+netdom query
+netdom trust
+netsh advfirewall firewall add rule
+netsh advfirewall firewall delete rule
+netsh advfirewall firewall set rule
+netsh advfirewall set allprofiles state off
+netsh firewall add allowedprogram
+netsh firewall set opmode
+netsh interface portproxy add v4tov4
+netsh wlan export profile
+netsh wlan show profiles
+netsh.exe
+netstat -an
+netstat -ano
+nltest /dclist:
+nltest /domain_trusts
+nltest /dsgetdc:
+nointegritychecks on
+odbcconf /a {regsvr
+odbcconf /s /a
+odbcconf.exe
+pcalua.exe
+powercfg /h off
+powercfg /hibernate off
+powershell -Command
+powershell -EncodedCommand
+powershell -ExecutionPolicy Bypass
+powershell -File
+powershell -NoLogo
+powershell -NoProfile
+powershell -NonInteractive
+powershell -WindowStyle Hidden
+powershell -noni
+powershell -nop
+powershell -w hidden
+powershell.exe -ExecutionPolicy Bypass
+query session
+query user
+rd /s /q
+reagentc /disable
+reg add
+reg delete
+reg export
+reg import
+reg load
+reg query
+reg save
+regasm /u
+regasm.exe
+regsvcs.exe
+regsvr32 /i
+regsvr32 /s
+regsvr32 /s /n /u /i:
+regsvr32 /u
+rmdir /s /q
+robocopy /mir
+route print
+rundll32.exe
+sc config
+sc create
+sc delete
+sc query
+sc start
+sc stop
+schtasks /change
+schtasks /create
+schtasks /delete
+schtasks /query
+schtasks /run
+secedit /export
+setlocal enabledelayedexpansion
+setspn -q
+setspn -t
+setx /m
+shutdown /r /f
+shutdown /r /t 0
+shutdown /s /f /t 0
+start /b
+start /min
+start= auto
+start= demand
+start= disabled
+takeown /f
+taskkill /f /im
+taskkill /f /pid
+taskkill /im
+tasklist /fi
+tasklist /svc
+tasklist /v
+testsigning on
+tftp -i
+timeout /t
+tscon /dest:
+tscon.exe
+type= kernel
+type= own
+type= share
+vssadmin delete shadows
+vssadmin delete shadows /all /quiet
+vssadmin list shadows
+vssadmin resize shadowstorage
+wbadmin delete catalog
+wbadmin delete catalog -quiet
+wbadmin delete systemstatebackup
+wbadmin disable backup
+wevtutil cl
+wevtutil clear-log
+wevtutil el
+wevtutil sl
+whoami /all
+whoami /groups
+whoami /priv
+winrm quickconfig
+winrm set winrm/config
+winrs /r:
+wmic /node
+wmic /output:
+wmic os get
+wmic process call create
+wmic process get
+wmic process where
+wmic service where
+wscript.exe
+xcopy /s /e /h

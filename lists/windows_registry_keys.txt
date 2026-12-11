@@ -1,0 +1,197 @@
+AlwaysInstallElevated
+AppInit_DLLs
+AutoAdminLogon
+AutoConfigURL
+ConsentPromptBehaviorAdmin
+Control\Lsa\Security Packages
+DefaultPassword
+DefaultUserName
+DisableAntiSpyware
+DisableBehaviorMonitoring
+DisableCurrentUserRun
+DisableLocalMachineRun
+DllSurrogate
+EnableFirewall
+EnableLUA
+EnableScriptBlockLogging
+FilterAdministratorToken
+GlobalFlag
+HARDWARE\DESCRIPTION\System\FloatingPointProcessor
+HARDWARE\DESCRIPTION\System\FloatingPointProcessor\0
+HKEY_CLASSES_ROOT
+HKEY_CURRENT_CONFIG
+HKEY_CURRENT_USER
+HKEY_LOCAL_MACHINE
+HKEY_USERS
+HKLM\
+Hardware\DirectDrawDrivers
+ImagePath
+InprocHandler32
+InprocServer32
+LmCompatibilityLevel
+LoadAppInit_DLLs
+LocalAccountTokenFilterPolicy
+LocalServer32
+NoDriveTypeAutoRun
+NoLMHash
+Notification Packages
+PendingFileRenameOperations
+ProcessCreationIncludeCmdLine_Enabled
+PromptOnSecureDesktop
+ProxyEnable
+ProxyOverride
+ProxyServer
+RequireSignedAppInit_DLLs
+RestrictAnonymousSAM
+RunAsPPL
+SOFTWARE\Classes\AppID
+SOFTWARE\Classes\CLSID
+SOFTWARE\Microsoft\AMSI\Providers
+SOFTWARE\Microsoft\Active Setup\Installed Components
+SOFTWARE\Microsoft\Windows Defender
+SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options
+SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\Notify
+SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit
+SOFTWARE\Microsoft\Windows\CurrentVersion\Reinstall
+SOFTWARE\Policies\Microsoft\Windows Defender
+SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection
+SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services
+SOFTWARE\Policies\Microsoft\WindowsFirewall
+SOFTWARE\Policies\Microsoft\Windows\EventLog
+SOFTWARE\Policies\Microsoft\Windows\Installer
+SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging
+SOFTWARE\Policies\Microsoft\Windows\WinRM
+SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Run
+SYSTEM\CurrentControlSet\Control\Lsa
+SYSTEM\CurrentControlSet\Control\SecurePipeServers\Winreg
+SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest
+SYSTEM\CurrentControlSet\Control\Session Manager
+SYSTEM\CurrentControlSet\Control\Terminal Server
+SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp
+SafeDllSearchMode
+Security Packages
+Software\Classes
+Software\Classes\Directory\ShellEx\ContextMenuHandlers
+Software\Classes\Directory\Shellex\CopyHookHandlers
+Software\Microsoft\DirectMusic\SoftwareSynths
+Software\Microsoft\Driver Signing
+Software\Microsoft\Internet Explorer\Extensions
+Software\Microsoft\Multimedia\Audio
+Software\Microsoft\Non-Driver Signing
+Software\Microsoft\Windows NT\CurrentVersion
+Software\Microsoft\Windows NT\CurrentVersion\AeDebug
+Software\Microsoft\Windows NT\CurrentVersion\Drivers32
+Software\Microsoft\Windows NT\CurrentVersion\PerHwIdStorage
+Software\Microsoft\Windows NT\CurrentVersion\Winlogon
+Software\Microsoft\Windows\CurrentVersion
+Software\Microsoft\Windows\CurrentVersion\App Paths
+Software\Microsoft\Windows\CurrentVersion\Applets
+Software\Microsoft\Windows\CurrentVersion\Applets\Check Drive
+Software\Microsoft\Windows\CurrentVersion\Applets\Check Drive\LastCheck
+Software\Microsoft\Windows\CurrentVersion\Applets\Check Drive\LastSurfaceAnalysis
+Software\Microsoft\Windows\CurrentVersion\Applets\SysTray
+Software\Microsoft\Windows\CurrentVersion\Controls Folder
+Software\Microsoft\Windows\CurrentVersion\DIFX
+Software\Microsoft\Windows\CurrentVersion\Detect
+Software\Microsoft\Windows\CurrentVersion\Device Installer
+Software\Microsoft\Windows\CurrentVersion\Explorer
+Software\Microsoft\Windows\CurrentVersion\Explorer\Browser Helper Objects
+Software\Microsoft\Windows\CurrentVersion\Explorer\LastBackup
+Software\Microsoft\Windows\CurrentVersion\Explorer\LastCheck
+Software\Microsoft\Windows\CurrentVersion\Explorer\LastOptimize
+Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers
+Software\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches
+Software\Microsoft\Windows\CurrentVersion\Fault
+Software\Microsoft\Windows\CurrentVersion\Group Policy\Scripts\Shutdown
+Software\Microsoft\Windows\CurrentVersion\Group Policy\Scripts\Startup
+Software\Microsoft\Windows\CurrentVersion\GrpConv
+Software\Microsoft\Windows\CurrentVersion\Internet Settings
+Software\Microsoft\Windows\CurrentVersion\MS-DOSOptions
+Software\Microsoft\Windows\CurrentVersion\MS-DOSSpecialConfig
+Software\Microsoft\Windows\CurrentVersion\Network
+Software\Microsoft\Windows\CurrentVersion\Network\Equivalent
+Software\Microsoft\Windows\CurrentVersion\Network\Real Mode Net
+Software\Microsoft\Windows\CurrentVersion\NoMSDOSWarn
+Software\Microsoft\Windows\CurrentVersion\PIFConvert
+Software\Microsoft\Windows\CurrentVersion\Policies
+Software\Microsoft\Windows\CurrentVersion\Policies\Explorer
+Software\Microsoft\Windows\CurrentVersion\PropertySystem
+Software\Microsoft\Windows\CurrentVersion\Reliability
+Software\Microsoft\Windows\CurrentVersion\Run
+Software\Microsoft\Windows\CurrentVersion\RunOnce
+Software\Microsoft\Windows\CurrentVersion\RunOnceEx
+Software\Microsoft\Windows\CurrentVersion\RunServices
+Software\Microsoft\Windows\CurrentVersion\RunServicesOnce
+Software\Microsoft\Windows\CurrentVersion\Uninstall
+Software\Microsoft\Windows\CurrentVersion\Winlogon
+Software\Policies\Microsoft\Internet Explorer\Control Panel
+Software\Policies\Microsoft\Windows NT\Driver Signing
+Software\Policies\Microsoft\Windows NT\Non-Driver Signing
+Software\Policies\Microsoft\Windows NT\Reliability
+Software\Wow6432Node
+System\CurrentControlSet
+System\CurrentControlSet\Control
+System\CurrentControlSet\Control\BiosInfo
+System\CurrentControlSet\Control\Class
+System\CurrentControlSet\Control\CoDeviceInstallers
+System\CurrentControlSet\Control\ComputerName\ComputerName
+System\CurrentControlSet\Control\CriticalDeviceDatabase
+System\CurrentControlSet\Control\DeviceClasses
+System\CurrentControlSet\Control\FileSystem
+System\CurrentControlSet\Control\FileSystem\CDFS
+System\CurrentControlSet\Control\FileSystem\NoVolTrack
+System\CurrentControlSet\Control\IDConfigDB
+System\CurrentControlSet\Control\InstalledFiles
+System\CurrentControlSet\Control\Nls\Codepage
+System\CurrentControlSet\Control\PnP\BusInformation
+System\CurrentControlSet\Control\Pnp\PciIrqRouting
+System\CurrentControlSet\Control\Print
+System\CurrentControlSet\Control\Print\Environments
+System\CurrentControlSet\Control\Print\Monitors
+System\CurrentControlSet\Control\Print\Printers
+System\CurrentControlSet\Control\Print\Providers
+System\CurrentControlSet\Control\PwdProvider
+System\CurrentControlSet\Control\Session Manager\Environment
+System\CurrentControlSet\Control\Session Manager\KnownDlls
+System\CurrentControlSet\Control\SessionManager\AppPatches
+System\CurrentControlSet\Control\SessionManager\CheckBadApps
+System\CurrentControlSet\Control\SessionManager\CheckBadApps400
+System\CurrentControlSet\Control\SessionManager\CheckVerDLLs
+System\CurrentControlSet\Control\SessionManager\HackIniFiles
+System\CurrentControlSet\Control\SessionManager\Known16DLLs
+System\CurrentControlSet\Control\SessionManager\KnownDLLs
+System\CurrentControlSet\Control\SessionManager\KnownVxDs
+System\CurrentControlSet\Control\SessionManager\WarnVerDLLs
+System\CurrentControlSet\Control\Shutdown
+System\CurrentControlSet\Control\TimeZoneInformation
+System\CurrentControlSet\Control\Update
+System\CurrentControlSet\Control\VMM32Files
+System\CurrentControlSet\Control\WinBoot
+System\CurrentControlSet\Control\Wmi\Security
+System\CurrentControlSet\Enum
+System\CurrentControlSet\Hardware Profiles
+System\CurrentControlSet\Hardware Profiles\Current
+System\CurrentControlSet\Services
+System\CurrentControlSet\Services\Arbitrators\AddrArb
+System\CurrentControlSet\Services\Arbitrators\DMAArb
+System\CurrentControlSet\Services\Arbitrators\IOArb
+System\CurrentControlSet\Services\Arbitrators\IRQArb
+System\CurrentControlSet\Services\Class
+System\CurrentControlSet\Services\LanManServer\Parameters
+System\CurrentControlSet\Services\NcpServer\Parameters
+System\CurrentControlSet\Services\VxD
+System\CurrentControlSet\Services\VxD\IOS
+System\CurrentControlSet\Services\VxD\NWREDIR
+System\CurrentControlSet\Services\VxD\VCOMM
+System\CurrentControlSet\Services\VxD\VMM
+System\CurrentControlSet\Services\VxD\VNETSUP
+System\CurrentControlSet\Services\VxD\VPOWERD
+System\CurrentControlSet\Services\WinSock2\Parameters
+System\LastKnownGoodRecovery\LastGood
+System\LastKnownGoodRecovery\LastGood.Tmp
+TreatAs
+UseLogonCredential
+Userinit
+fDenyTSConnections
+shell\Open\Command

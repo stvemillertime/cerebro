@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -54,7 +57,13 @@ func testSources(t *testing.T) sources {
 		}
 	}
 	// The first file starts with a byte order mark, as a file written on Windows may.
-	write("win32json/api/System.Pipes.json", "\xef\xbb\xbf"+`{"Constants":[],"Types":[{"Name":"NAMED_PIPE_MODE"}],
+	write("win32json/api/System.Pipes.json", "\xef\xbb\xbf"+`{"Constants":[{"Name":"PIPE_WAIT","ValueType":"UInt32","Value":0},
+		{"Name":"SE_DEBUG_NAME","ValueType":"String","Value":"SeDebugPrivilege"},{"Name":"SE_NONE_NAME","ValueType":"String","Value":null},
+		{"Name":"SE_TCB_NAME","ValueType":"String","Value":"SeTcbPrivilege"},{"Name":"SE_GROUP_NAMES","ValueType":"String","Value":"Groups"},
+		{"Name":"REGSTR_PATH_RUN","ValueType":"String","Value":"Software\\Microsoft\\Windows\\CurrentVersion\\Run"},
+		{"Name":"REGSTR_KEY_RUN","ValueType":"String","Value":"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"},
+		{"Name":"REGSTR_VAL_LOAD","ValueType":"String","Value":"Load"},{"Name":"EMPTY","ValueType":"String","Value":""}],
+		"Types":[{"Name":"NAMED_PIPE_MODE"}],
 		"Functions":[{"Name":"CreatePipe","DllImport":"KERNEL32.dll"},{"Name":"WaitNamedPipeW","DllImport":"KERNEL32.dll"},
 		{"Name":"WaitNamedPipeA","DllImport":"KERNEL32.dll"}],"UnicodeAliases":["WaitNamedPipe"]}`)
 	write("win32json/api/Networking.WinSock.json", `{"Functions":[{"Name":"WSAStartup"},{"Name":"send"},{"Name":"WSAPoll"},{"Name":"ntohl"}]}`)
@@ -78,6 +87,9 @@ func testSources(t *testing.T) sources {
 	if s.capa, err = readCapa(filepath.Join(dir, "capa")); err != nil {
 		t.Fatal(err)
 	}
+	s.sourced["keys"] = []string{`Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options`, "AppInit_DLLs"}
+	s.sourced["commands"] = []string{"vssadmin delete shadows", "reg add"}
+	s.sourced["twice"] = []string{`software\microsoft\windows\currentversion\run`}
 	return s
 }
 
@@ -102,8 +114,24 @@ func TestBuild(t *testing.T) {
 		{list{name: "native", libraries: []string{"ntdll"}, without: "Zw"}, "NtClose RtlGetSuiteMask"},
 		{list{name: "zw", libraries: []string{"ntdll", "ntoskrnl"}, prefix: "Zw"}, "ZwClose ZwOpenProcess"},
 		{list{name: "kernel", libraries: []string{"ntoskrnl"}, not: "eAudit"}, "IoCreateDevice KdDebuggerEnabled KeTickCount ZwClose ZwOpenProcess"},
+		// The values of string constants, by the name of the constant: not a number, not
+		// a constant without a value, not SE_GROUP_NAMES.
+		{list{name: "privileges", constName: "SE_*_NAME"}, "SeDebugPrivilege|SeTcbPrivilege"},
+		// By the name and the value both (not REGSTR_VAL_LOAD, which is no path), with
+		// the strings of a file of sources. Of two constants that differ in case only,
+		// one is kept.
+		{list{name: "keys", constName: "REGSTR_*", constValue: `(?i)^software\\.`, sourced: true},
+			`AppInit_DLLs|SOFTWARE\Microsoft\Windows\CurrentVersion\Run|Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options`},
+		{list{name: "by value", constValue: `Privilege$`}, "SeDebugPrivilege|SeTcbPrivilege"},
+		{list{name: "commands", sourced: true}, "reg add|vssadmin delete shadows"},
 	} {
 		got, err := s.build(c.l)
+		if strings.Contains(c.want, "|") {
+			if err != nil || strings.Join(got, "|") != c.want {
+				t.Errorf("%s: got %q, %v; want %q", c.l.name, got, err, c.want)
+			}
+			continue
+		}
 		if err != nil || strings.Join(got, " ") != c.want {
 			t.Errorf("%s: got %q, %v; want %q", c.l.name, got, err, c.want)
 		}
@@ -116,6 +144,10 @@ func TestBuild(t *testing.T) {
 		{name: "unknown", also: "NtClose NoSuchFunction"},
 		{name: "namespace", namespaces: []string{"System.Pipe"}},
 		{name: "empty", namespaces: []string{"System.Pipes"}, prefix: "Zz"},
+		{name: "no constant", constName: "SE_*_PRIVILEGE"},
+		{name: "pattern", constValue: "("},
+		{name: "no file", sourced: true},
+		{name: "twice", constName: "REGSTR_PATH_*", sourced: true}, // a string of the file in another case
 	} {
 		if got, err := s.build(l); err == nil {
 			t.Errorf("%s: no error, %q", l.name, got)
@@ -159,8 +191,9 @@ func TestCapaName(t *testing.T) {
 func TestTableAgainstLists(t *testing.T) {
 	seen := map[string]bool{}
 	for _, l := range windowsLists {
-		if seen[l.name] || !strings.HasPrefix(l.name, "windows_") || !strings.HasSuffix(l.name, "_functions") {
-			t.Errorf("%s: named twice, or not windows_…_functions", l.name)
+		functions := l.constName == "" && l.constValue == "" && !l.sourced
+		if seen[l.name] || !strings.HasPrefix(l.name, "windows_") || strings.HasSuffix(l.name, "_functions") != functions {
+			t.Errorf("%s: named twice, not windows_…, or _functions and not a list of functions", l.name)
 		}
 		seen[l.name] = true
 		raw, err := os.ReadFile(filepath.Join("..", l.name+".txt"))
@@ -187,10 +220,132 @@ func TestTableAgainstLists(t *testing.T) {
 				t.Errorf("%s holds %s, which its entry leaves out", l.name, n)
 			}
 		}
+		if l.sourced {
+			rows, err := readSourced(filepath.Join("..", "sources", l.name+".tsv"))
+			if err != nil {
+				t.Error(err)
+			}
+			for _, r := range rows {
+				if !have[r.text] {
+					t.Errorf("%s does not hold %q, which its file of sources gives", l.name, r.text)
+				}
+			}
+			if l.constValue == "" && len(rows) != len(names) {
+				t.Errorf("%s holds %d strings and its file of sources %d", l.name, len(names), len(rows))
+			}
+		}
 		for _, n := range strings.Fields(l.also) {
 			if !have[n] {
 				t.Errorf("%s does not hold %s, which its entry adds", l.name, n)
 			}
 		}
+	}
+}
+
+// A file of sources is lines of a string, a tab and where the string is from.
+func TestReadSourced(t *testing.T) {
+	dir := t.TempDir()
+	write := func(text string) string {
+		t.Helper()
+		file := filepath.Join(dir, "list.tsv")
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	rows, err := readSourced(write("reg add\thttps://example.com/reg\n# a line that starts with # is a string too\tman 1 sh\n"))
+	want := []sourced{{"reg add", "https://example.com/reg"}, {"# a line that starts with # is a string too", "man 1 sh"}}
+	if err != nil || !reflect.DeepEqual(rows, want) {
+		t.Errorf("got %q, %v", rows, err)
+	}
+	for name, text := range map[string]string{
+		"no tab":       "reg add\n",
+		"no source":    "reg add\t\n",
+		"no string":    "\thttps://example.com\n",
+		"three fields": "reg add\thttps://example.com\tmore\n",
+		"space":        "reg add \thttps://example.com\n",
+		"empty line":   "reg add\thttps://example.com\n\n",
+		"twice":        "reg add\thttps://example.com/a\nreg add\thttps://example.com/b\n",
+	} {
+		if rows, err := readSourced(write(text)); err == nil {
+			t.Errorf("%s: no error, %q", name, rows)
+		}
+	}
+	if _, err := readSourced(filepath.Join(dir, "none.tsv")); err == nil {
+		t.Error("a file that is not there: no error")
+	}
+}
+
+// The text of a page is what a reader sees: no tags, scripts or comments, character
+// references read, white space of any kind one space, in lower case.
+func TestPageText(t *testing.T) {
+	page := `<html><head><style>p { color: red }</style><script>var hidden = "Win32_Hidden";</script></head>
+<body><!-- Win32_Comment --><p>The <code>HKEY_LOCAL_MACHINE&#92;Software&bsol;Run</code> key &amp;
+<b>vssadmin</b>&nbsp;delete
+	shadows</p><ul><li>REG_SZ</li><li>REG_<i>DWORD</i></li></ul></body></html>`
+	want := ` the hkey_local_machine\software\run key & vssadmin delete shadows reg_sz reg_dword `
+	if got := pageText(page); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// -verify fetches each page once and names the strings their pages do not hold.
+func TestVerify(t *testing.T) {
+	fetched := map[string]int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fetched[r.URL.Path]++
+		switch r.URL.Path {
+		case "/reg":
+			_, _ = w.Write([]byte(`<p>Syntax: <code>reg add &lt;keyname&gt; [/v valuename] [/f]</code></p><p>HKLM&#92;Software</p>`))
+		case "/wmi":
+			_, _ = w.Write([]byte("<td>Win32_Process</td><td>Win32_ShadowCopy</td>"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	write := func(dir, name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.ReplaceAll(text, "URL", server.URL)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	good := t.TempDir()
+	// A string its page holds; one in another case; a command whose words the page
+	// holds apart; a source that is no address.
+	write(good, "a.tsv", "reg add\tURL/reg\nhklm\\software\tURL/reg\nreg add /v /f\tURL/reg\nlaunchctl load\tmacOS 15, man 1 launchctl\n")
+	write(good, "b.tsv", "Win32_Process\tURL/wmi\n")
+	var out bytes.Buffer
+	if err := verify(good, server.Client(), &out); err != nil {
+		t.Errorf("good: %v\n%s", err, out.String())
+	}
+	if want := "4 strings checked on 2 pages, 0 not there; 1 with a source that is not an address\n"; out.String() != want {
+		t.Errorf("good: got %q, want %q", out.String(), want)
+	}
+	if fetched["/reg"] != 1 || fetched["/wmi"] != 1 {
+		t.Errorf("pages fetched: %v", fetched)
+	}
+
+	bad := t.TempDir()
+	// A string that is on no page, and commands of which a word is missing or is there
+	// only as the start of a longer word (value in valuename).
+	write(bad, "a.tsv", "Win32_Service\tURL/wmi\nWin32_Process\tURL/wmi\nreg add /s\tURL/reg\nreg add value\tURL/reg\n")
+	out.Reset()
+	err := verify(bad, server.Client(), &out)
+	if err == nil || !strings.Contains(out.String(), `a.tsv: "Win32_Service" is not on `+server.URL+"/wmi\n") ||
+		!strings.Contains(out.String(), `a.tsv: "reg add /s" is not on `) || strings.Contains(out.String(), `"Win32_Process"`) ||
+		!strings.Contains(out.String(), `a.tsv: "reg add value" is not on `) ||
+		!strings.Contains(out.String(), "4 strings checked on 2 pages, 3 not there") {
+		t.Errorf("bad: %v\n%s", err, out.String())
+	}
+
+	gone := t.TempDir()
+	write(gone, "a.tsv", "Win32_Process\tURL/moved\n")
+	if err := verify(gone, server.Client(), &out); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Errorf("a page that is not there: %v", err)
+	}
+	if err := verify(t.TempDir(), server.Client(), &out); err == nil {
+		t.Error("no files: no error")
 	}
 }

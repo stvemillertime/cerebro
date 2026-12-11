@@ -124,6 +124,22 @@ go run ./lists/gen -win32json DIR -mingw DIR -capa DIR
 A name goes in as its library exports it (`CreateServiceA`, not `CreateService`), and
 only if one of the two sources holds it. Name the versions you ran it on in `CREDITS.md`.
 
+The same command writes the lists of Windows strings that are not functions. Two come from
+the string constants of the metadata (`windows_privilege_names`, and the `REGSTR_PATH_`
+part of `windows_registry_keys`). The others are selections, and each has a file in
+`lists/sources/`: a string, a tab, and the address of a page of Microsoft's documentation
+that holds the string. To add a string, add its line there, and then
+
+```sh
+go run ./lists/gen -verify
+```
+
+fetches every page and names the strings their pages do not hold. A page holds a string
+when its text has it, in either case; a command of several words (`taskkill /f /im`) also
+when the page has each word on its own. A string that no page holds stays out, however
+well known it is: write in the pull request which ones you looked for. One spelling of a
+string is enough, since Windows reads these in either case.
+
 ## Pull requests
 
 - One change per pull request, with the tests that show it works.
