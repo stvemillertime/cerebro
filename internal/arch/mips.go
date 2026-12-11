@@ -17,15 +17,22 @@ func mips(id, label string, be, is64 bool) *Arch {
 	if is64 { // the same code as MIPS32 in the same byte order
 		twin = strings.Replace(id, "mips64", "mips", 1)
 	}
-	return &Arch{ID: id, Label: label, Twin: twin, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1},
-		Notes: "Models li (addiu/ori from $zero) and lui+ori, then sb/sh/sw through sp or fp. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.",
+	return &Arch{ID: id, Label: label, Twin: twin, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1}, SharedHead: true,
+		Notes: "Models li (addiu/ori from $zero) and lui with ori or addiu, then sb/sh/sw through sp or fp. GCC keeps one lui for words with the same upper half: the parts form finds it with either low half near it. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.",
 		Load: map[int]Seq{
 			// A byte with its top bit set is loaded zero-extended by clang (addiu $1,$zero,233)
 			// and sign-extended by GCC (li $2,-23, addiu with 0xffe9); sb stores the low byte
 			// of either.
 			1: {{Alts: []Alt{{Bits: li, NonZero: 't'}, {Bits: "001001 00000 ttttt 11111111" + rep("a", 8), Min: 0x80, NonZero: 't'}}}},
 			2: {{Alts: []Alt{{Bits: li, NonZero: 't'}}}},
-			4: {{Alts: []Alt{{Bits: "001111 00000 ttttt" + rep("a", 16), NonZero: 't'}}, Shift: 16, ZeroSkip: true}, {Alts: []Alt{{Bits: "001101 sssss ttttt" + rep("a", 16)}, {Bits: "001001 00000 ttttt" + rep("a", 16), Max: 0x7fff, NonZero: 't'}}, ZeroSkip: true}}, // lui; ori, or addiu from $zero alone for a value it does not sign-extend
+			// lui, then the low half put in with ori (clang) or added with addiu (GCC when it optimises,
+			// which also adds it into another register and so keeps one lui for words with
+			// the same upper half: SharedHead). addiu sign-extends, so it follows a lui only
+			// for a low half under 0x8000, which every pair of ASCII characters is: its field
+			// here is the 15 bits below a zero. A value with no upper half is ori alone, or
+			// addiu from $zero where that does not sign-extend it.
+			4: {{Alts: []Alt{{Bits: "001111 00000 ttttt" + rep("a", 16), NonZero: 't'}}, Shift: 16, ZeroSkip: true},
+				{Alts: []Alt{{Bits: "001101 sssss ttttt" + rep("a", 16)}, {Bits: "001001 sssss ttttt 0" + rep("a", 15), Min: 0x10000}, {Bits: "001001 00000 ttttt" + rep("a", 16), Max: 0x7fff, NonZero: 't'}}, Width: 16, ZeroSkip: true, Shared: true}},
 		},
 		Save: map[int]Seq{1: store("101000"), 2: store("101001"), 4: store("101011")}, // sb, sh, sw
 		// bal over the data: the branch field counts words from the delay slot.

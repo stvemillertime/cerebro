@@ -1,0 +1,31 @@
+
+obj/mips64el-gcc/chars.O2.o:     file format elf64-tradlittlemips
+
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+   0:	3c020c8c 	lui	v0,0xc8c
+   4:	67bdffe0 	daddiu	sp,sp,-32
+   8:	3442db19 	ori	v0,v0,0xdb19
+   c:	00021478 	dsll	v0,v0,0x11
+  10:	ffbc0010 	sd	gp,16(sp)
+  14:	3c1c0000 	lui	gp,0x0
+  18:	0399e02d 	daddu	gp,gp,t9
+  1c:	3442b739 	ori	v0,v0,0xb739
+  20:	679c0000 	daddiu	gp,gp,0
+  24:	00021478 	dsll	v0,v0,0x11
+  28:	df990000 	ld	t9,0(gp)
+  2c:	6442656b 	daddiu	v0,v0,25963
+  30:	ffa20000 	sd	v0,0(sp)
+  34:	03a02025 	move	a0,sp
+  38:	3c026c6c 	lui	v0,0x6c6c
+  3c:	ffbf0018 	sd	ra,24(sp)
+  40:	2442642e 	addiu	v0,v0,25646
+  44:	afa20008 	sw	v0,8(sp)
+  48:	0320f809 	jalr	t9
+  4c:	a3a0000c 	sb	zero,12(sp)
+  50:	dfbf0018 	ld	ra,24(sp)
+  54:	dfbc0010 	ld	gp,16(sp)
+  58:	03e00008 	jr	ra
+  5c:	67bd0020 	daddiu	sp,sp,32

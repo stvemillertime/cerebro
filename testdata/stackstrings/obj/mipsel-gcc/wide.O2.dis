@@ -1,0 +1,30 @@
+
+obj/mipsel-gcc/wide.O2.o:     file format elf32-tradlittlemips
+
+
+Disassembly of section .text:
+
+00000000 <wide>:
+   0:	3c02006d 	lui	v0,0x6d
+   4:	27bdffd0 	addiu	sp,sp,-48
+   8:	24420063 	addiu	v0,v0,99
+   c:	3c1c0000 	lui	gp,0x0
+  10:	afa20018 	sw	v0,24(sp)
+  14:	3c02002e 	lui	v0,0x2e
+  18:	279c0000 	addiu	gp,gp,0
+  1c:	afbf002c 	sw	ra,44(sp)
+  20:	24420064 	addiu	v0,v0,100
+  24:	27a40018 	addiu	a0,sp,24
+  28:	afbc0010 	sw	gp,16(sp)
+  2c:	afa2001c 	sw	v0,28(sp)
+  30:	3c020078 	lui	v0,0x78
+  34:	8f990000 	lw	t9,0(gp)
+  38:	24420065 	addiu	v0,v0,101
+  3c:	afa20020 	sw	v0,32(sp)
+  40:	24020065 	li	v0,101
+  44:	0320f809 	jalr	t9
+  48:	afa20024 	sw	v0,36(sp)
+  4c:	8fbf002c 	lw	ra,44(sp)
+  50:	03e00008 	jr	ra
+  54:	27bd0030 	addiu	sp,sp,48
+	...

@@ -40,7 +40,7 @@ func fixtureInput(a *Arch, object string) string {
 }
 
 // gccDirs are fixture directories that hold a second compiler's output for an architecture.
-var gccDirs = map[string]string{"x86-gcc": "x86", "x64-gcc": "x64"}
+var gccDirs = map[string]string{"x86-gcc": "x86", "x64-gcc": "x64", "mips-gcc": "mips", "mipsel-gcc": "mipsel", "mips64-gcc": "mips64", "mips64el-gcc": "mips64el"}
 
 // fixtureArch returns the architecture a fixture directory belongs to.
 func fixtureArch(t *testing.T, dir string) *Arch {

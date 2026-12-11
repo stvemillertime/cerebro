@@ -1,4 +1,4 @@
-# sha256 4d720df30d02ff9f17b6a8dd981d2abbc8896d5b93c99283c3aa6d2d5524f185
+# sha256 3408c0d3fd989a2bc2df5ec5f19be138b54e6a1b8bba1df657a6ee277f12200a
 	.text
 	addiu	$1, $zero, 107
 	sb	$1, 8($fp)
@@ -46,8 +46,20 @@
 	ori	$1, $1, 27749
 	sw	$1, 12($fp)
 	lui	$1, 28274
+	addiu	$1, $1, 25963
+	sw	$1, 8($fp)
+	lui	$1, 12851
+	addiu	$1, $1, 27749
+	sw	$1, 12($fp)
+	lui	$1, 28274
 	ori	$1, $1, 25963
 	sw	$1, 8($fp)
 	lui	$1, 12851
 	ori	$1, $1, 27749
+	sw	$1, 12($fp)
+	lui	$1, 28274
+	addiu	$1, $1, 25963
+	sw	$1, 8($fp)
+	lui	$1, 12851
+	addiu	$1, $1, 27749
 	sw	$1, 12($fp)

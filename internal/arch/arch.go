@@ -26,6 +26,11 @@ type Arch struct {
 	Push  *PushSpec
 	Call  *CallSpec
 	Bases bool // the tables distinguish frame-pointer and stack-pointer addressing
+	// SharedHead says the first instruction of a two-instruction load may serve several
+	// values: GCC for MIPS loads an upper half once (lui) and adds each low half to it into
+	// a register of its own. The parts form then looks for the first instruction with any
+	// one of those low halves near it, since only one of them has to be.
+	SharedHead bool
 
 	// Lead is code that sits between one chunk's store and the next chunk's load whatever
 	// the compiler: on a bytecode machine, the pushes of the array and the index. Mid is

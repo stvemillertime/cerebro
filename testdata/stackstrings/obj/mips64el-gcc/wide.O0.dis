@@ -1,0 +1,43 @@
+
+obj/mips64el-gcc/wide.O0.o:     file format elf64-tradlittlemips
+
+
+Disassembly of section .text:
+
+0000000000000000 <wide>:
+   0:	67bdffd0 	daddiu	sp,sp,-48
+   4:	ffbf0028 	sd	ra,40(sp)
+   8:	ffbe0020 	sd	s8,32(sp)
+   c:	ffbc0018 	sd	gp,24(sp)
+  10:	03a0f025 	move	s8,sp
+  14:	3c1c0000 	lui	gp,0x0
+  18:	0399e02d 	daddu	gp,gp,t9
+  1c:	679c0000 	daddiu	gp,gp,0
+  20:	24020063 	li	v0,99
+  24:	a7c20000 	sh	v0,0(s8)
+  28:	2402006d 	li	v0,109
+  2c:	a7c20002 	sh	v0,2(s8)
+  30:	24020064 	li	v0,100
+  34:	a7c20004 	sh	v0,4(s8)
+  38:	2402002e 	li	v0,46
+  3c:	a7c20006 	sh	v0,6(s8)
+  40:	24020065 	li	v0,101
+  44:	a7c20008 	sh	v0,8(s8)
+  48:	24020078 	li	v0,120
+  4c:	a7c2000a 	sh	v0,10(s8)
+  50:	24020065 	li	v0,101
+  54:	a7c2000c 	sh	v0,12(s8)
+  58:	a7c0000e 	sh	zero,14(s8)
+  5c:	03c02025 	move	a0,s8
+  60:	df820000 	ld	v0,0(gp)
+  64:	0040c825 	move	t9,v0
+  68:	0320f809 	jalr	t9
+  6c:	00000000 	nop
+  70:	00000000 	nop
+  74:	03c0e825 	move	sp,s8
+  78:	dfbf0028 	ld	ra,40(sp)
+  7c:	dfbe0020 	ld	s8,32(sp)
+  80:	dfbc0018 	ld	gp,24(sp)
+  84:	67bd0030 	daddiu	sp,sp,48
+  88:	03e00008 	jr	ra
+  8c:	00000000 	nop

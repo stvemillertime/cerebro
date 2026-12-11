@@ -8,18 +8,44 @@
 # Unlike ../build.sh this uses the clang on PATH, whatever its version: the scheduling
 # differs between versions, and VERSION records the one the committed objects came from.
 # Run it only when the sources or the target list change.
+#
+# The GCC fixtures for MIPS ("/bin/busybox", whose first two words have the same upper
+# half big-endian) need the Debian cross compilers, so they are built where those are on
+# PATH:
+#
+#   docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work debian:bookworm-slim sh -c \
+#       'apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc-mips-linux-gnu gcc-mipsel-linux-gnu >/dev/null && ./build.sh'
+#
+# A compiler that is not there leaves its fixtures as they are.
 set -eu
 cd "$(dirname "$0")"
 CLANG=${CLANG:-clang}
 OBJDUMP=${OBJDUMP:-objdump}
-"$CLANG" --version | head -1 > VERSION
-for target in arm64:aarch64-linux-gnu x64:x86_64-linux-gnu; do
-    name=${target%%:*}
-    mkdir -p "$name"
-    for src in plain volatile; do
-        for O in O1 O2 Os; do
-            "$CLANG" --target="${target#*:}" -$O -c "src/$src.c" -o "$name/$src.$O.o"
-            "$OBJDUMP" -d "$name/$src.$O.o" > "$name/$src.$O.dis"
+if command -v "$CLANG" >/dev/null 2>&1; then
+    "$CLANG" --version | head -1 > VERSION
+    for target in arm64:aarch64-linux-gnu x64:x86_64-linux-gnu; do
+        name=${target%%:*}
+        mkdir -p "$name"
+        for src in plain volatile; do
+            for O in O1 O2 Os; do
+                "$CLANG" --target="${target#*:}" -$O -c "src/$src.c" -o "$name/$src.$O.o"
+                "$OBJDUMP" -d "$name/$src.$O.o" > "$name/$src.$O.dis"
+            done
         done
+    done
+else
+    echo "skipped arm64 and x64 (no $CLANG)"
+fi
+for name in mips mipsel; do
+    gcc=$name-linux-gnu-gcc
+    if ! command -v "$gcc" >/dev/null 2>&1; then
+        echo "skipped $name-gcc (no $gcc)"
+        continue
+    fi
+    mkdir -p "$name-gcc"
+    "$gcc" --version | head -1 > "$name-gcc/VERSION"
+    for O in O1 O2 Os; do
+        "$gcc" -$O -ffreestanding -fno-stack-protector -c src/shared.c -o "$name-gcc/shared.$O.o"
+        "$name-linux-gnu-objdump" -d "$name-gcc/shared.$O.o" > "$name-gcc/shared.$O.dis"
     done
 done

@@ -1,0 +1,43 @@
+
+obj/mipsel-gcc/init.O0.o:     file format elf32-tradlittlemips
+
+
+Disassembly of section .text:
+
+00000000 <init>:
+   0:	27bdffd0 	addiu	sp,sp,-48
+   4:	afbf002c 	sw	ra,44(sp)
+   8:	afbe0028 	sw	s8,40(sp)
+   c:	03a0f025 	move	s8,sp
+  10:	3c1c0000 	lui	gp,0x0
+  14:	279c0000 	addiu	gp,gp,0
+  18:	afbc0010 	sw	gp,16(sp)
+  1c:	3c020000 	lui	v0,0x0
+  20:	8c450000 	lw	a1,0(v0)
+  24:	24430000 	addiu	v1,v0,0
+  28:	8c640004 	lw	a0,4(v1)
+  2c:	24430000 	addiu	v1,v0,0
+  30:	8c630008 	lw	v1,8(v1)
+  34:	afc50018 	sw	a1,24(s8)
+  38:	afc4001c 	sw	a0,28(s8)
+  3c:	afc30020 	sw	v1,32(s8)
+  40:	24420000 	addiu	v0,v0,0
+  44:	9443000c 	lhu	v1,12(v0)
+  48:	a7c30024 	sh	v1,36(s8)
+  4c:	9042000e 	lbu	v0,14(v0)
+  50:	a3c20026 	sb	v0,38(s8)
+  54:	27c20018 	addiu	v0,s8,24
+  58:	00402025 	move	a0,v0
+  5c:	8f820000 	lw	v0,0(gp)
+  60:	0040c825 	move	t9,v0
+  64:	0320f809 	jalr	t9
+  68:	00000000 	nop
+  6c:	8fdc0010 	lw	gp,16(s8)
+  70:	00000000 	nop
+  74:	03c0e825 	move	sp,s8
+  78:	8fbf002c 	lw	ra,44(sp)
+  7c:	8fbe0028 	lw	s8,40(sp)
+  80:	27bd0030 	addiu	sp,sp,48
+  84:	03e00008 	jr	ra
+  88:	00000000 	nop
+  8c:	00000000 	nop

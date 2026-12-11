@@ -1,0 +1,29 @@
+
+mips-gcc/shared.O2.o:     file format elf32-tradbigmips
+
+
+Disassembly of section .text:
+
+00000000 <build>:
+   0:	3c1c0000 	lui	gp,0x0
+   4:	279c0000 	addiu	gp,gp,0
+   8:	0399e021 	addu	gp,gp,t9
+   c:	3c022f62 	lui	v0,0x2f62
+  10:	8f990000 	lw	t9,0(gp)
+  14:	27bdffd0 	addiu	sp,sp,-48
+  18:	2443696e 	addiu	v1,v0,26990
+  1c:	24427573 	addiu	v0,v0,30067
+  20:	27a40018 	addiu	a0,sp,24
+  24:	afbf002c 	sw	ra,44(sp)
+  28:	afa2001c 	sw	v0,28(sp)
+  2c:	3c027962 	lui	v0,0x7962
+  30:	afbc0010 	sw	gp,16(sp)
+  34:	24426f78 	addiu	v0,v0,28536
+  38:	afa30018 	sw	v1,24(sp)
+  3c:	a3a00024 	sb	zero,36(sp)
+  40:	0320f809 	jalr	t9
+  44:	afa20020 	sw	v0,32(sp)
+  48:	8fbf002c 	lw	ra,44(sp)
+  4c:	03e00008 	jr	ra
+  50:	27bd0030 	addiu	sp,sp,48
+	...

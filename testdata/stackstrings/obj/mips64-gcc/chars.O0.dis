@@ -1,0 +1,54 @@
+
+obj/mips64-gcc/chars.O0.o:     file format elf64-tradbigmips
+
+
+Disassembly of section .text:
+
+0000000000000000 <chars>:
+   0:	67bdffd0 	daddiu	sp,sp,-48
+   4:	ffbf0028 	sd	ra,40(sp)
+   8:	ffbe0020 	sd	s8,32(sp)
+   c:	ffbc0018 	sd	gp,24(sp)
+  10:	03a0f025 	move	s8,sp
+  14:	3c1c0000 	lui	gp,0x0
+  18:	0399e02d 	daddu	gp,gp,t9
+  1c:	679c0000 	daddiu	gp,gp,0
+  20:	2402006b 	li	v0,107
+  24:	a3c20000 	sb	v0,0(s8)
+  28:	24020065 	li	v0,101
+  2c:	a3c20001 	sb	v0,1(s8)
+  30:	24020072 	li	v0,114
+  34:	a3c20002 	sb	v0,2(s8)
+  38:	2402006e 	li	v0,110
+  3c:	a3c20003 	sb	v0,3(s8)
+  40:	24020065 	li	v0,101
+  44:	a3c20004 	sb	v0,4(s8)
+  48:	2402006c 	li	v0,108
+  4c:	a3c20005 	sb	v0,5(s8)
+  50:	24020033 	li	v0,51
+  54:	a3c20006 	sb	v0,6(s8)
+  58:	24020032 	li	v0,50
+  5c:	a3c20007 	sb	v0,7(s8)
+  60:	2402002e 	li	v0,46
+  64:	a3c20008 	sb	v0,8(s8)
+  68:	24020064 	li	v0,100
+  6c:	a3c20009 	sb	v0,9(s8)
+  70:	2402006c 	li	v0,108
+  74:	a3c2000a 	sb	v0,10(s8)
+  78:	2402006c 	li	v0,108
+  7c:	a3c2000b 	sb	v0,11(s8)
+  80:	a3c0000c 	sb	zero,12(s8)
+  84:	03c02025 	move	a0,s8
+  88:	df820000 	ld	v0,0(gp)
+  8c:	0040c825 	move	t9,v0
+  90:	0320f809 	jalr	t9
+  94:	00000000 	nop
+  98:	00000000 	nop
+  9c:	03c0e825 	move	sp,s8
+  a0:	dfbf0028 	ld	ra,40(sp)
+  a4:	dfbe0020 	ld	s8,32(sp)
+  a8:	dfbc0018 	ld	gp,24(sp)
+  ac:	67bd0030 	daddiu	sp,sp,48
+  b0:	03e00008 	jr	ra
+  b4:	00000000 	nop
+	...

@@ -1,0 +1,33 @@
+
+obj/mips64el-gcc/wide.O2.o:     file format elf64-tradlittlemips
+
+
+Disassembly of section .text:
+
+0000000000000000 <wide>:
+   0:	3c02000b 	lui	v0,0xb
+   4:	67bdffe0 	daddiu	sp,sp,-32
+   8:	34428019 	ori	v0,v0,0x8019
+   c:	000214b8 	dsll	v0,v0,0x12
+  10:	ffbc0010 	sd	gp,16(sp)
+  14:	3c1c0000 	lui	gp,0x0
+  18:	0399e02d 	daddu	gp,gp,t9
+  1c:	6442006d 	daddiu	v0,v0,109
+  20:	679c0000 	daddiu	gp,gp,0
+  24:	3c03000c 	lui	v1,0xc
+  28:	00021438 	dsll	v0,v0,0x10
+  2c:	df990000 	ld	t9,0(gp)
+  30:	3463a00f 	ori	v1,v1,0xa00f
+  34:	64420063 	daddiu	v0,v0,99
+  38:	ffa20000 	sd	v0,0(sp)
+  3c:	03a02025 	move	a0,sp
+  40:	000314f8 	dsll	v0,v1,0x13
+  44:	ffbf0018 	sd	ra,24(sp)
+  48:	64420065 	daddiu	v0,v0,101
+  4c:	0320f809 	jalr	t9
+  50:	ffa20008 	sd	v0,8(sp)
+  54:	dfbf0018 	ld	ra,24(sp)
+  58:	dfbc0010 	ld	gp,16(sp)
+  5c:	03e00008 	jr	ra
+  60:	67bd0020 	daddiu	sp,sp,32
+	...

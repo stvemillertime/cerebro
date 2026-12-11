@@ -515,13 +515,13 @@ func TestStackRulesAgainstCompiledFixtures(t *testing.T) {
 		}
 	}
 	for _, arch := range []string{"x86", "x64", "arm64", "arm64be", "arm", "armeb", "thumb", "thumbeb", "mips", "mipsel", "mips64", "mips64el",
-		"ppc", "ppcle", "ppc64", "ppc64le", "riscv32", "riscv64", "sparc", "sparc64", "m68k", "sh4", "sh4eb", "wasm", "x86-gcc", "x64-gcc"} {
+		"ppc", "ppcle", "ppc64", "ppc64le", "riscv32", "riscv64", "sparc", "sparc64", "m68k", "sh4", "sh4eb", "wasm", "x86-gcc", "x64-gcc", "mips-gcc", "mipsel-gcc", "mips64-gcc", "mips64el-gcc"} {
 		if !hit[arch+"/chars.O0.o"] {
 			t.Errorf("the %s rule misses %s/chars.O0.o", arch, arch)
 		}
 	}
 	for _, o := range []string{"x86/chars.O2.o", "x86/init.O2.o", "x64/chars.O2.o", "x64/init.O2.o", "arm/chars.O2.o", "thumb/chars.O2.o", "thumbeb/init.O2.o",
-		"ppc/chars.O2.o", "ppcle/init.O2.o", "riscv32/init.O2.o", "riscv64/chars.O2.o", "m68k/chars.O2.o", "m68k/init.O2.o", "wasm/chars.O2.o", "x86-gcc/chars.O2.o", "x86-gcc/init.O0.o",
+		"mips-gcc/chars.O2.o", "mipsel-gcc/chars.O2.o", "ppc/chars.O2.o", "ppcle/init.O2.o", "riscv32/init.O2.o", "riscv64/chars.O2.o", "m68k/chars.O2.o", "m68k/init.O2.o", "wasm/chars.O2.o", "x86-gcc/chars.O2.o", "x86-gcc/init.O0.o",
 		"jvm/Chars.class", "dalvik/classes.dex", "dotnet/Chars.exe"} { // the bytecode gates are the class, dex and managed-PE headers
 		if !hit[o] {
 			t.Errorf("no rule of its architecture matches %s", o)

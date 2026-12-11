@@ -207,16 +207,19 @@ var legitMisses = func() map[string]string {
 	add("copied from data, a byte or a word at a time",
 		"arm/init.O0", "armeb/init.O0", "arm64/init.O0", "arm64be/init.O0", "mips/init.O0", "mipsel/init.O0", "mips64/init.O0", "mips64el/init.O0",
 		"ppc64/init.O0", "ppc64le/init.O0", "riscv64/init.O0", "sh4/init.O0", "sh4eb/init.O0", "sparc/init.O0", "sparc64/init.O0", "wasm/init.O0", "x64/init.O0", "x86/init.O0",
-		"mips/init.O2", "mipsel/init.O2", "mips64/init.O2", "mips64el/init.O2", "sparc/init.O2", "sparc64/init.O2", "wasm/init.O2", "riscv64/init.O2", "x64-gcc/chars.O2")
+		"mips/init.O2", "mipsel/init.O2", "mips64/init.O2", "mips64el/init.O2", "sparc/init.O2", "sparc64/init.O2", "wasm/init.O2", "riscv64/init.O2", "x64-gcc/chars.O2",
+		"mips-gcc/init.O0", "mipsel-gcc/init.O0", "mips64-gcc/init.O0", "mips64el-gcc/init.O0", "mips-gcc/init.O2", "mipsel-gcc/init.O2", "mips64-gcc/init.O2", "mips64el-gcc/init.O2")
 	add("loaded from a literal pool",
 		"arm64/chars.O2", "arm64/init.O2", "arm64/wide.O2", "arm64be/chars.O2", "arm64be/init.O2", "arm64be/wide.O2",
 		"sh4/chars.O2", "sh4/init.O2", "sh4/wide.O2", "sh4eb/chars.O2", "sh4eb/init.O2", "sh4eb/wide.O2")
 	add("loaded from data into a vector register", "x64/wide.O2", "x64-gcc/wide.O2")
 	add("64-bit values built with shifts, which hide the string's bytes",
-		"mips64/chars.O2", "mips64el/chars.O2", "mips64/wide.O2", "mips64el/wide.O2", "ppc64/chars.O2", "ppc64le/chars.O2", "ppc64/init.O2", "ppc64le/init.O2", "ppc64/wide.O2", "ppc64le/wide.O2")
+		"mips64/chars.O2", "mips64el/chars.O2", "mips64/wide.O2", "mips64el/wide.O2", "mips64-gcc/chars.O2", "mips64el-gcc/chars.O2", "mips64-gcc/wide.O2", "mips64el-gcc/wide.O2", "ppc64/chars.O2", "ppc64le/chars.O2", "ppc64/init.O2", "ppc64le/init.O2", "ppc64/wide.O2", "ppc64le/wide.O2")
 	// lis 3; lis 4; ori 3; stw 3; lis 3; ori 4: three instructions between the halves of a
 	// load. `utf16be | stack_ppc(parts,size=4,gap=0-12)` finds it; the set's parts allow two.
-	add("split loads woven three instructions apart", "ppc/wide.O2")
+	// GCC for big-endian MIPS: lui v0,0x65; lui v1,0x64; sw; sw; addiu v0,v0,120: each low
+	// half three or four instructions from its lui.
+	add("split loads woven three instructions apart", "ppc/wide.O2", "mips-gcc/wide.O2")
 	return m
 }()
 
