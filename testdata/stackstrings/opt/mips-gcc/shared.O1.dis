@@ -1,0 +1,43 @@
+
+mips-gcc/shared.O1.o:     file format elf32-tradbigmips
+
+
+Disassembly of section .text:
+
+00000000 <build>:
+   0:	3c1c0000 	lui	gp,0x0
+   4:	279c0000 	addiu	gp,gp,0
+   8:	0399e021 	addu	gp,gp,t9
+   c:	27bdffd0 	addiu	sp,sp,-48
+  10:	afbf002c 	sw	ra,44(sp)
+  14:	afbc0010 	sw	gp,16(sp)
+  18:	2403002f 	li	v1,47
+  1c:	a3a30018 	sb	v1,24(sp)
+  20:	24020062 	li	v0,98
+  24:	a3a20019 	sb	v0,25(sp)
+  28:	24040069 	li	a0,105
+  2c:	a3a4001a 	sb	a0,26(sp)
+  30:	2404006e 	li	a0,110
+  34:	a3a4001b 	sb	a0,27(sp)
+  38:	a3a3001c 	sb	v1,28(sp)
+  3c:	a3a2001d 	sb	v0,29(sp)
+  40:	24030075 	li	v1,117
+  44:	a3a3001e 	sb	v1,30(sp)
+  48:	24030073 	li	v1,115
+  4c:	a3a3001f 	sb	v1,31(sp)
+  50:	24030079 	li	v1,121
+  54:	a3a30020 	sb	v1,32(sp)
+  58:	a3a20021 	sb	v0,33(sp)
+  5c:	2402006f 	li	v0,111
+  60:	a3a20022 	sb	v0,34(sp)
+  64:	24020078 	li	v0,120
+  68:	a3a20023 	sb	v0,35(sp)
+  6c:	a3a00024 	sb	zero,36(sp)
+  70:	27a40018 	addiu	a0,sp,24
+  74:	8f990000 	lw	t9,0(gp)
+  78:	0320f809 	jalr	t9
+  7c:	00000000 	nop
+  80:	8fbc0010 	lw	gp,16(sp)
+  84:	8fbf002c 	lw	ra,44(sp)
+  88:	03e00008 	jr	ra
+  8c:	27bd0030 	addiu	sp,sp,48

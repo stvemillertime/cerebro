@@ -64,6 +64,11 @@ type Part struct {
 	// ZeroSkip marks an instruction that only adds bits to a value another instruction
 	// started (movk, movt, lui/ori): compilers leave it out when its bits are all zero.
 	ZeroSkip bool
+	// Shared writes what the alternatives have in common once, outside the alternation:
+	// lui's partner as (3? | 2?) ?? 72 6e, not as two instructions spelled out, which
+	// YARA-X takes about half as long to compile. A part without it keeps the spelling
+	// its rules have always had.
+	Shared bool
 	// Enc marks an instruction that loads the whole value by itself, in an immediate field
 	// that is not the value's bits but an encoding of it: AArch64's orr from the zero
 	// register with a bitmask immediate. Enc gives the field, or false for a value the
@@ -417,7 +422,11 @@ func (a *Arch) seqParts(s Seq, val, known uint64, base string, off uint64, nonZe
 		if options == nil {
 			return all, fmt.Errorf("%s: an instruction needs more than %d alternatives", a.ID, maxOptions)
 		}
-		out.add(piece{tokens: alternation(options), asm: [2][]byte{encs[0].v, encs[len(encs)-1].v}})
+		tokens := alternation(options)
+		if part.Shared {
+			tokens = factor(options)
+		}
+		out.add(piece{tokens: tokens, asm: [2][]byte{encs[0].v, encs[len(encs)-1].v}})
 		all = append(all, out)
 	}
 	return all, nil

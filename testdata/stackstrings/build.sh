@@ -6,6 +6,7 @@
 #   ./build.sh            use the tools on PATH (targets whose tools are missing are skipped)
 #   ./build.sh --docker   run inside Debian containers that have every tool
 #   ./build.sh --dotnet   only the .NET fixture
+#   ONLY="mips-gcc mipsel-gcc" ./build.sh   only the named targets, and no bytecode
 #
 # CLANG, OBJDUMP and MC override the LLVM tools; D8_JAR names an R8 jar for the Dalvik
 # fixture (otherwise a pinned release is downloaded and its checksum verified).
@@ -19,6 +20,7 @@ if [ "${1:-}" = "--docker" ]; then
     # emulation, so it runs in a second container of the host's own architecture.
     docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work debian:bookworm-slim sh -c \
         'apt-get update -qq && apt-get install -y -qq --no-install-recommends clang llvm gcc gcc-m68k-linux-gnu gcc-sh4-linux-gnu \
+            gcc-mips-linux-gnu gcc-mipsel-linux-gnu gcc-mips64-linux-gnuabi64 gcc-mips64el-linux-gnuabi64 \
             default-jdk-headless dexdump xxd curl ca-certificates >/dev/null && ./build.sh'
     exec docker run --rm -v "$PWD":/work -w /work debian:bookworm-slim sh -c \
         'apt-get update -qq && apt-get install -y -qq --no-install-recommends mono-mcs mono-utils >/dev/null && ./build.sh --dotnet'
@@ -58,6 +60,10 @@ sh4eb|sh4-linux-gnu-gcc|-mb|-m sh4 -EB
 wasm|clang|--target=wasm32-unknown-unknown|
 x86-gcc|x86_64-linux-gnu-gcc|-m32 -fcf-protection=none|
 x64-gcc|x86_64-linux-gnu-gcc|-fcf-protection=none|
+mips-gcc|mips-linux-gnu-gcc||
+mipsel-gcc|mipsel-linux-gnu-gcc||
+mips64-gcc|mips64-linux-gnuabi64-gcc||
+mips64el-gcc|mips64el-linux-gnuabi64-gcc||
 '
 
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }
@@ -68,6 +74,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 echo "$TARGETS" | while IFS='|' read -r name cc flags dis; do
     [ -n "$name" ] || continue
+    case " ${ONLY:-$name} " in *" $name "*) ;; *) continue ;; esac
     if [ "$cc" = clang ]; then
         cc=$CLANG objdump=$OBJDUMP
     else
@@ -134,7 +141,10 @@ echo "$TARGETS" | while IFS='|' read -r name cc flags dis; do
 done
 
 # Bytecode platforms. The Java source serves the JVM and, through d8, Dalvik.
-if [ "${1:-}" = "--dotnet" ]; then
+if [ -n "${ONLY:-}" ]; then
+    echo "done: only $ONLY"
+    exit 0
+elif [ "${1:-}" = "--dotnet" ]; then
     :
 elif have javac; then
     mkdir -p obj/jvm

@@ -1,0 +1,29 @@
+
+obj/mips-gcc/chars.O2.o:     file format elf32-tradbigmips
+
+
+Disassembly of section .text:
+
+00000000 <chars>:
+   0:	3c026b65 	lui	v0,0x6b65
+   4:	27bdffd0 	addiu	sp,sp,-48
+   8:	2442726e 	addiu	v0,v0,29294
+   c:	3c1c0000 	lui	gp,0x0
+  10:	afa20018 	sw	v0,24(sp)
+  14:	3c02656c 	lui	v0,0x656c
+  18:	279c0000 	addiu	gp,gp,0
+  1c:	afbf002c 	sw	ra,44(sp)
+  20:	24423332 	addiu	v0,v0,13106
+  24:	a3a00024 	sb	zero,36(sp)
+  28:	27a40018 	addiu	a0,sp,24
+  2c:	afbc0010 	sw	gp,16(sp)
+  30:	afa2001c 	sw	v0,28(sp)
+  34:	3c022e64 	lui	v0,0x2e64
+  38:	8f990000 	lw	t9,0(gp)
+  3c:	24426c6c 	addiu	v0,v0,27756
+  40:	0320f809 	jalr	t9
+  44:	afa20020 	sw	v0,32(sp)
+  48:	8fbf002c 	lw	ra,44(sp)
+  4c:	03e00008 	jr	ra
+  50:	27bd0030 	addiu	sp,sp,48
+	...

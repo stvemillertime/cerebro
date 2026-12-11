@@ -809,6 +809,55 @@ func (a *Arch) partSizes() []int {
 	return out
 }
 
+// joinAny is join for a first instruction that several values share: head, a gap, and
+// any one of tails. The alternatives of a tail are written out one by one, so that the
+// alternation holds no other; the samples are the first and the last tail.
+func (a *Arch) joinAny(head piece, tails []piece, o Options) piece {
+	out := piece{tokens: append([]ir.HexToken(nil), head.tokens...)}
+	j, _, fill := a.jump(o, nil)
+	pre := 0
+	alt := ir.HexToken{T: ir.TAlt}
+	for _, t := range tails {
+		pre = max(pre, t.pre)
+		alt.Options = append(alt.Options, spellOut(t.tokens)...)
+	}
+	if j.Max += pre; j.Max > 0 {
+		out.tokens = append(out.tokens, j)
+	}
+	out.tokens = append(out.tokens, alt)
+	first, last := tails[0], tails[len(tails)-1]
+	out.asm[0] = append(append(append([]byte(nil), head.asm[0]...), append(fill[0], make([]byte, o.GapMin)...)...), first.asm[0]...)
+	out.asm[1] = append(append(append([]byte(nil), head.asm[1]...), append(fill[1], make([]byte, o.GapMax)...)...), last.asm[1]...)
+	return out
+}
+
+// spellOut writes a token sequence that holds alternations as the sequences it stands
+// for, each with none. Past 16 of them it is left as it is.
+func spellOut(tokens []ir.HexToken) [][]ir.HexToken {
+	out := [][]ir.HexToken{nil}
+	for _, t := range tokens {
+		if t.T != ir.TAlt {
+			for i := range out {
+				out[i] = append(out[i], t)
+			}
+			continue
+		}
+		var next [][]ir.HexToken
+		for _, seq := range out {
+			for _, o := range t.Options {
+				for _, tail := range spellOut(o) {
+					next = append(next, append(append([]ir.HexToken(nil), seq...), tail...))
+				}
+			}
+		}
+		if len(next) > 16 {
+			return [][]ir.HexToken{tokens}
+		}
+		out = next
+	}
+	return out
+}
+
 // Parts builds the parts form for one input: see Group. The string is cut into chunks of
 // o.Size, and what is left over at the end into smaller ones.
 func (a *Arch) Parts(in []byte, o Options) (*Group, error) {
@@ -833,6 +882,13 @@ func (a *Arch) Parts(in []byte, o Options) (*Group, error) {
 	g := &Group{}
 	seen := map[string]bool{}
 	carried, at := 0, 0
+	// With SharedHead: the part that each first instruction belongs to, and for a part
+	// that several values share, its first instruction and the second of each value.
+	type shared struct {
+		head  piece
+		tails []piece
+	}
+	headOf, sharing := map[string]int{}, map[int]*shared{}
 	for at < len(in) {
 		n := 0
 		for i := len(sizes) - 1; i >= 0; i-- {
@@ -861,6 +917,14 @@ func (a *Arch) Parts(in []byte, o Options) (*Group, error) {
 			continue // loaded once, or stored from a zero register
 		}
 		seen[string(c)] = true
+		if a.SharedHead && len(ps) == 2 {
+			key := fmt.Sprint(ps[0].tokens)
+			if i, ok := headOf[key]; ok {
+				sharing[i].tails = append(sharing[i].tails, ps[1])
+				continue // its first instruction is that part's: one pattern for both
+			}
+			headOf[key], sharing[len(g.Parts)] = len(g.Parts), &shared{head: ps[0], tails: []piece{ps[1]}}
+		}
 		r, err := result(load)
 		if err != nil {
 			return nil, err
@@ -870,6 +934,16 @@ func (a *Arch) Parts(in []byte, o Options) (*Group, error) {
 		}
 		carried += n
 		g.Parts = append(g.Parts, r)
+	}
+	for i, s := range sharing {
+		if len(s.tails) < 2 {
+			continue
+		}
+		r, err := result(a.joinAny(s.head, s.tails, inner))
+		if err != nil {
+			return nil, err
+		}
+		g.Parts[i] = r
 	}
 	g.Left = len(in) - at
 	if carried < minCarried {

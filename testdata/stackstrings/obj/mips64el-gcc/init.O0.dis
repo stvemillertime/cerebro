@@ -1,0 +1,39 @@
+
+obj/mips64el-gcc/init.O0.o:     file format elf64-tradlittlemips
+
+
+Disassembly of section .text:
+
+0000000000000000 <init>:
+   0:	67bdffd0 	daddiu	sp,sp,-48
+   4:	ffbf0028 	sd	ra,40(sp)
+   8:	ffbe0020 	sd	s8,32(sp)
+   c:	ffbc0018 	sd	gp,24(sp)
+  10:	03a0f025 	move	s8,sp
+  14:	3c1c0000 	lui	gp,0x0
+  18:	0399e02d 	daddu	gp,gp,t9
+  1c:	679c0000 	daddiu	gp,gp,0
+  20:	df820000 	ld	v0,0(gp)
+  24:	dc430000 	ld	v1,0(v0)
+  28:	ffc30000 	sd	v1,0(s8)
+  2c:	64420000 	daddiu	v0,v0,0
+  30:	8c430008 	lw	v1,8(v0)
+  34:	afc30008 	sw	v1,8(s8)
+  38:	9443000c 	lhu	v1,12(v0)
+  3c:	a7c3000c 	sh	v1,12(s8)
+  40:	9042000e 	lbu	v0,14(v0)
+  44:	a3c2000e 	sb	v0,14(s8)
+  48:	03c02025 	move	a0,s8
+  4c:	df820000 	ld	v0,0(gp)
+  50:	0040c825 	move	t9,v0
+  54:	0320f809 	jalr	t9
+  58:	00000000 	nop
+  5c:	00000000 	nop
+  60:	03c0e825 	move	sp,s8
+  64:	dfbf0028 	ld	ra,40(sp)
+  68:	dfbe0020 	ld	s8,32(sp)
+  6c:	dfbc0018 	ld	gp,24(sp)
+  70:	67bd0030 	daddiu	sp,sp,48
+  74:	03e00008 	jr	ra
+  78:	00000000 	nop
+  7c:	00000000 	nop

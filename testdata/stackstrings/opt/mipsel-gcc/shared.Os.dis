@@ -1,0 +1,30 @@
+
+mipsel-gcc/shared.Os.o:     file format elf32-tradlittlemips
+
+
+Disassembly of section .text:
+
+00000000 <build>:
+   0:	3c1c0000 	lui	gp,0x0
+   4:	279c0000 	addiu	gp,gp,0
+   8:	0399e021 	addu	gp,gp,t9
+   c:	3c026e69 	lui	v0,0x6e69
+  10:	8f990000 	lw	t9,0(gp)
+  14:	27bdffd0 	addiu	sp,sp,-48
+  18:	2442622f 	addiu	v0,v0,25135
+  1c:	27a40018 	addiu	a0,sp,24
+  20:	afa20018 	sw	v0,24(sp)
+  24:	3c027375 	lui	v0,0x7375
+  28:	afbf002c 	sw	ra,44(sp)
+  2c:	2442622f 	addiu	v0,v0,25135
+  30:	afbc0010 	sw	gp,16(sp)
+  34:	a3a00024 	sb	zero,36(sp)
+  38:	afa2001c 	sw	v0,28(sp)
+  3c:	3c02786f 	lui	v0,0x786f
+  40:	24426279 	addiu	v0,v0,25209
+  44:	0320f809 	jalr	t9
+  48:	afa20020 	sw	v0,32(sp)
+  4c:	8fbf002c 	lw	ra,44(sp)
+  50:	03e00008 	jr	ra
+  54:	27bd0030 	addiu	sp,sp,48
+	...
