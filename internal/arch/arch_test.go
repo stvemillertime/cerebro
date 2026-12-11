@@ -436,7 +436,7 @@ func TestSplitImmediates(t *testing.T) {
 func TestFormsFollowTheTables(t *testing.T) {
 	for id, want := range map[string]string{
 		"sh4": "load rebase callover", "jvm": "load", "dotnet": "load", "dalvik": "load",
-		"m68k": "store push mixed windowed callover", "wasm": "load mixed windowed", "riscv64": "load mixed windowed callover parts", "arm64": "load mixed windowed callover parts", "x64": "store load push mixed windowed callover",
+		"m68k": "store push mixed windowed callover", "wasm": "load mixed windowed", "riscv64": "load mixed windowed callover parts", "arm64": "load mixed windowed merged callover parts", "arm64be": "load mixed windowed callover parts", "x64": "store load push mixed windowed merged callover", "x86": "store load push mixed windowed callover",
 	} {
 		if got := strings.Join(must(t, id).Forms(), " "); got != want {
 			t.Errorf("%s forms: %s, want %s", id, got, want)

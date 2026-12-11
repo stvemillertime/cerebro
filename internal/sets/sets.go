@@ -343,6 +343,9 @@ func stackForms(a *arch.Arch) []string {
 			if a.Bases {
 				add("(mixed,nul=1,base=reg,%s)", stackGap)
 			}
+		case "merged":
+			add("(merged)")
+			add("(merged,nul=1)")
 		case "windowed":
 			add("(windowed)")
 		case "callover":

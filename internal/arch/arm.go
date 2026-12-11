@@ -77,6 +77,13 @@ func arm64(id, label string, dataBE bool) *Arch {
 	// A value that is a run of one bits ('x', 'p', '0', a space) Go loads with orr from the
 	// zero register, where GCC and clang keep to movz for a value of 16 bits or fewer.
 	orrX := Alt{Bits: "1011 0010 0" + rep("a", 13) + "11111 ttttt", Narrow: true, Enc: func(v uint64) (uint64, bool) { return bitmaskImm(v, 64) }}
+	// The Go compiler stores two 8-byte chunks with one stp, through sp, or through x27
+	// when the offset is not a multiple of eight: it then forms the address first, with
+	// add x27, sp, #offset. It has no big-endian AArch64 port.
+	var merged *Merged
+	if !dataBE {
+		merged = &Merged{Pair: Seq{one("1010 1001 00 ooooooo uuuuu 11!11 ttttt")}, Before: &Filler{Max: 4, Sample: [2]string{"", "fb670091"}}}
+	}
 	return &Arch{ID: id, Label: label, Unit: 4, DataBE: dataBE, Sample: map[byte]uint64{'t': 8},
 		Notes: "Models mov (movz) with movk for wider values, and mov of a bitmask immediate (orr) for a value such as \"pppp\" that is one, then strb/strh/str through sp or x29. A chunk of up to four bytes is taken in the 32-bit register, as GCC and clang load it, and in the 64-bit one, as the Go compiler does. Optimising compilers usually load strings of eight bytes or more from a literal pool instead; those bytes sit together in the file and the plain-text pattern finds them.",
 		Load: map[int]Seq{
@@ -86,7 +93,8 @@ func arm64(id, label string, dataBE bool) *Arch {
 			8: {arm64Orr("1", 64), one(movzX), {Alts: []Alt{{Bits: movk("1", "01")}}, Shift: 16, ZeroSkip: true},
 				{Alts: []Alt{{Bits: movk("1", "10")}}, Shift: 32, ZeroSkip: true}, {Alts: []Alt{{Bits: movk("1", "11")}}, Shift: 48, ZeroSkip: true}},
 		},
-		Save: map[int]Seq{1: arm64Store("00"), 2: arm64Store("01"), 4: arm64Store("10"), 8: arm64Store("11")},
+		Save:   map[int]Seq{1: arm64Store("00"), 2: arm64Store("01"), 4: arm64Store("10"), 8: arm64Store("11")},
+		Merged: merged,
 		// bl over the data: the branch field counts 4-byte words from the bl itself.
 		Call: &CallSpec{Op: Seq{one("100101" + rep("a", 26))}, Imm: func(n int) uint64 { return uint64(1 + (n+3)/4) }, Align: 4},
 		gate: leOnly(gate{elf: 183, elfBE: dataBE, pe: []int{0xaa64}, macho: 0x0100000c, macho64: true}),

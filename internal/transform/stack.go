@@ -19,6 +19,7 @@ var formHelp = map[string]string{
 	"rebase":   "rebase: before each chunk the base register is copied to a scratch register, and the chunk is loaded and stored through the copy, as GCC emits without optimisation",
 	"push":     "push: chunks pushed last first, so the string reads forwards in memory",
 	"mixed":    "mixed: the largest chunks first, then smaller ones for the tail",
+	"merged":   "merged: the odd bytes first, in chunks of 1, 2 and 4, then 8-byte chunks, each at the offset where the one before ends: what the Go compiler makes of bytes stored one by one. A string of 1, 2, 4 or 8 bytes is one chunk and is skipped",
 	"windowed": "windowed: any 4-byte window of the string moved to the stack, directly followed by another window of it, of 1, 2 or 4 bytes; with nul the windows run over the terminator too, but the store of the terminator alone is not one",
 	"callover": "callover: a call or branch-and-link over the string, which sits inline in the code",
 	"parts": "parts: one pattern for each different chunk, the instructions that load it into a register, which count only when all of them are found near each other, in any order; " +
