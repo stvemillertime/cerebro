@@ -33,6 +33,9 @@ type SelfTest struct {
 	Samples  int    `json:"samples"`
 	Passed   int    `json:"passed"`
 	Failed   []Miss `json:"failed"`
+	// Conditions is how many rules had their condition scanned as written, each on one
+	// more sample: the rules of a run with --condition all or a number.
+	Conditions int `json:"conditions,omitempty"`
 }
 
 // Miss is a planted sample its own pattern did not match.
@@ -320,6 +323,106 @@ func (e *Engine) selfTest(ctx context.Context, rulesPath, samples string, ps []p
 		return nil, err
 	}
 	return judge(ps, hits), nil
+}
+
+// Counting is one rule whose condition counts its patterns: Need of Units must be found.
+// The patterns of a unit are one pattern written as several, and one of them is enough
+// for the unit.
+type Counting struct {
+	Rule  string
+	Need  int
+	Units [][]string
+}
+
+// ConditionTest is the result of scanning, for each rule whose condition counts its
+// patterns, one file that holds a sample of as many of them as the condition needs.
+type ConditionTest struct {
+	Tested   int      // rules whose file was scanned
+	Missed   []Miss   // rules their own file did not set off; Pattern is empty, Form is "condition"
+	Untested []string // rules with too few patterns the test can plant side by side
+}
+
+// separator stands between the samples in one file: zero bytes, which end a word for a
+// fullword pattern on either side.
+var separator = make([]byte, 8)
+
+// ConditionTest scans the conditions that count patterns as they are written. The
+// self-test of patterns scans with `any of them`, which says that each pattern is found
+// and nothing of whether the rule can fire: a condition that asks for more than one file
+// can hold passes it. Here each rule gets one file with a sample of Need of its units, one
+// pattern from each, and must fire on it.
+//
+// src is the rules with the count of each condition and nothing else in it (what a
+// condition asks of the file itself, a planted sample does not meet). A rule that needs
+// more units than it has was warned of when it was made, and is left out. A pattern under
+// both xor and fullword is not planted beside others: its sample depends on what stands
+// before it in the file.
+func (e *Engine) ConditionTest(src string, targets []Target, rules []Counting) (ConditionTest, error) {
+	var ct ConditionTest
+	first := map[string]planted{}
+	for _, pl := range plant(targets) {
+		alone := pl.t.Pattern.Has(ir.Xor) && pl.t.Pattern.Has(ir.Fullword)
+		if k := pl.t.Rule + "\x00" + pl.t.ID; first[k].data == nil && !alone {
+			first[k] = pl
+		}
+	}
+	var files []planted
+	var names []string
+	for _, r := range rules {
+		if r.Need > len(r.Units) {
+			continue
+		}
+		var data []byte
+		got := 0
+		for _, u := range r.Units {
+			if got == r.Need {
+				break
+			}
+			for _, id := range u {
+				if pl, ok := first[r.Rule+"\x00"+id]; ok {
+					data = append(append(data, separator...), pl.data...)
+					got++
+					break
+				}
+			}
+		}
+		if got < r.Need {
+			ct.Untested = append(ct.Untested, r.Rule)
+			continue
+		}
+		files = append(files, planted{form: "condition", data: append(data, separator...)})
+		names = append(names, r.Rule)
+	}
+	if len(files) == 0 {
+		return ct, nil
+	}
+	dir, err := tempDir("cerebro-condition-")
+	if err != nil {
+		return ct, err
+	}
+	defer cleanup(dir, len(files))
+	rulesPath, samples := filepath.Join(dir, "rules.yar"), filepath.Join(dir, "samples")
+	if err := os.WriteFile(rulesPath, []byte(src), 0o600); err != nil {
+		return ct, err
+	}
+	if err := writeSamples(samples, files); err != nil {
+		return ct, err
+	}
+	fired, err := e.fired(context.Background(), rulesPath, samples)
+	if err != nil {
+		return ct, err
+	}
+	ct.Tested = len(files)
+	for i, name := range names {
+		if !fired[sampleName(i)][name] {
+			d := files[i].data
+			if len(d) > 96 {
+				d = d[:96]
+			}
+			ct.Missed = append(ct.Missed, Miss{Rule: name, Form: "condition", SampleHex: hex.EncodeToString(d)})
+		}
+	}
+	return ct, nil
 }
 
 // Outcome is what compiling one rules file and scanning its planted samples gave.

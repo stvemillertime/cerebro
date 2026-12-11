@@ -355,7 +355,7 @@ the binary, with every diagnostic code and its meaning.
   `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,
   `pipeline/unchanged`, `pipeline/variants-skipped`, `pipeline/wide-fullword`,
   `pipeline/xor-case`, `rule/none`, `rule/parts`, `rule/split`, `rule/split-count`,
-  `selftest/miss`,
+  `selftest/condition`, `selftest/miss`,
   `selftest/untested`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`,
   `stack/parts-incomplete`, `usage/invalid`, `validate/failed` and `validate/skipped`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
@@ -385,13 +385,21 @@ the binary, with every diagnostic code and its meaning.
   scans them with `yr scan`, and reports any pattern that did not find its own sample as
   `selftest/miss`. The summary line gives both counts, `self-test 6/6 samples of 4
   pattern(s)`, and so does `validation.selfTest` in the JSON report.
+- **Conditions that count.** With `--condition all` or a number, each rule is also scanned
+  with its count as written, on one more file that holds a sample of as many of its
+  patterns as the count needs. A rule that does not fire on it is `selftest/condition`.
+  `validation.selfTest.conditions` is how many rules were scanned so. An `xor` range
+  that leaves out key 0x20 (`--no-xor-case`) is two patterns, `xor(1-31)` and `xor(33-255)`, and a string is
+  under one key: a count takes the two as one, written `2 of (($a_k01_1f or $a_k21_ff),
+  $b)`. A count the rule's patterns cannot reach is the warning `condition/unreachable`.
 - **What the self-test proves, and what it does not.** It is a render and compile check:
   the pattern as written, with its modifiers, compiles and is found by YARA-X. Because
   the sample comes from the pattern, it cannot tell a wrong mutation from a right one,
   and a string that was read wrongly (a stray byte in a wordlist, say) passes with the
   rest. It scans with the condition `any of them` and with no pattern `private`, so that
-  each pattern is seen alone: the rule's own condition (`--pe`, `--condition`, the
-  architecture gates) is compiled and never scanned. There are no samples that must not
+  each pattern is seen alone: what the rule's own condition asks of the file (`--pe`, a
+  size, the architecture gates) is compiled and never scanned, and of `--condition` only
+  the count is. There are no samples that must not
   match, so a pattern that matches too much also passes; the quality rating and the
   warnings are what speak to that. That the mutations are right is the work of the test
   suite, which holds each transform to known answers from its references, the

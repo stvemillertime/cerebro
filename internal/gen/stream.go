@@ -264,6 +264,9 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 					p := &Pattern{ID: b.ids.allocate(id), Rule: b.rule.Name, Input: in.Name, Pipeline: pl.Text, Family: pl.Family, Variant: out.Variant,
 						Kind: kind, Arch: pl.Arch, Align: align(pl), Limit: limitOf(out), Rendered: rendered, Noise: noise, Atoms: out.Pattern.Atoms(), Sources: []Source{{in.Name, pl.Text}},
 						IR: out.Pattern, Samples: out.Samples, Gloss: gloss(out.Pattern, in.Value), chance: chanceHash(pl, out.Pattern)}
+					if out.Either != "" {
+						p.either = fmt.Sprintf("%d\x00%s\x00%s", ii, pl.Text, out.Either)
+					}
 					if PatternHook != nil {
 						PatternHook(p)
 					}
@@ -658,12 +661,13 @@ func (s *streamer) place(r *Rule) {
 	if clause == "" {
 		clause = groupClause(r.Patterns)
 	}
-	cond, d := condition(s.o, len(r.Patterns), gate, clause)
+	us, divided := counted(r.Patterns)
+	cond, count, d := condition(s.o, us, divided, gate, clause)
 	if d != nil {
 		d.Rule = r.Name
 		f.Diagnostics = append(f.Diagnostics, *d)
 	}
-	r.Condition, r.Meta = cond, m
+	r.Condition, r.Counted, r.Meta = cond, count, m
 }
 
 // flush hands the file being filled over, unless the run was told to stop.

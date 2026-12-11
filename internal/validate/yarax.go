@@ -191,6 +191,45 @@ func (e *Engine) CheckSource(src string) ([]diag.Diagnostic, error) {
 	return e.Check(path)
 }
 
+// fired runs the rules over every file in dir and returns, per file name, the rules that
+// matched it.
+func (e *Engine) fired(ctx context.Context, rulesPath, dir string) (map[string]map[string]bool, error) {
+	var stdout, stderr bytes.Buffer
+	err := e.run(ctx, func(ctx context.Context) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, e.Path, "scan", "-o", "ndjson", "--disable-console-logs", rulesPath, dir)
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		return cmd
+	})
+	if errors.Is(err, errStopped) || errors.As(err, new(timedOut)) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("YARA-X scan failed: %v: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	out := map[string]map[string]bool{}
+	sc := bufio.NewScanner(&stdout)
+	sc.Buffer(make([]byte, 1<<20), 1<<28)
+	for sc.Scan() {
+		var rec struct {
+			Path  string `json:"path"`
+			Rules []struct {
+				Identifier string `json:"identifier"`
+			} `json:"rules"`
+		}
+		if json.Unmarshal(sc.Bytes(), &rec) != nil || rec.Path == "" {
+			continue
+		}
+		name := filepath.Base(rec.Path)
+		if out[name] == nil {
+			out[name] = map[string]bool{}
+		}
+		for _, r := range rec.Rules {
+			out[name][r.Identifier] = true
+		}
+	}
+	return out, sc.Err()
+}
+
 // scan runs the rules over every file in dir and returns, per file name, the set of
 // "rule\x00$pattern" pairs that matched, and what the compiler wrote about the rules: a
 // scan compiles them as a check does, and prints the same warnings.

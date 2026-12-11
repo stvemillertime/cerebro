@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"fmt"
 	"hash/fnv"
-	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -96,6 +95,10 @@ type Pattern struct {
 	// chance marks a bare hash value of 4 bytes, which turns up by chance about once in
 	// every 4 GB: it is written only in a rule that needs two patterns or more.
 	chance bool
+	// either is the same for the patterns that are one pattern written as several (see
+	// pipeline.Output.Either), and empty for any other. A condition that counts patterns
+	// counts them as one.
+	either string
 }
 
 // Rule is one generated rule.
@@ -107,6 +110,16 @@ type Rule struct {
 	Atoms     int         `json:"atoms"` // estimate of the atoms YARA-X extracts; see ir.Pattern.Atoms
 	Patterns  []*Pattern  `json:"-"`
 	IDs       []string    `json:"patterns"`
+	// Counted is set for a rule whose condition counts its patterns (--condition all or
+	// a number), for the self-test of the condition.
+	Counted *Counted `json:"-"`
+}
+
+// Counted is the count in a rule's condition.
+type Counted struct {
+	Body  string     // the count alone, without what the condition asks of the file: "all of them", "2 of (...)"
+	Need  int        // how many of Units it needs
+	Units [][]string // the rule's patterns as the count counts them: the patterns that are one pattern written as several are one unit
 }
 
 // File is a group of rules that YARA-X can compile together.
@@ -413,12 +426,45 @@ func archGate(o Options, r *Rule, folded map[string][]string) (gate string, skip
 
 // ConditionOK reports whether c is a condition Options takes: any, all or a positive number.
 func ConditionOK(c string) bool {
-	_, d := condition(Options{Condition: c}, math.MaxInt, "", "")
+	_, _, d := condition(Options{Condition: c}, nil, false, "", "")
 	return d == nil
 }
 
-func condition(o Options, n int, archGate string, group string) (string, *diag.Diagnostic) {
-	var d *diag.Diagnostic
+// counted gives the patterns of a rule as a condition that counts them does: each on its
+// own, and the patterns that are one pattern written as several together, since a string
+// is found under one of them and never under all. divided says whether any are.
+func counted(patterns []*Pattern) (us [][]string, divided bool) {
+	at := map[string]int{}
+	for _, p := range patterns {
+		if i, ok := at[p.either]; ok && p.either != "" {
+			us[i] = append(us[i], p.ID)
+			divided = true
+			continue
+		}
+		at[p.either] = len(us)
+		us = append(us, []string{p.ID})
+	}
+	return us, divided
+}
+
+// countOf writes "q of" what counted gave: of them, when each pattern counts on its own,
+// and otherwise of a list in which the patterns that count as one are joined by or.
+func countOf(q string, us [][]string, divided bool) string {
+	if !divided {
+		return q + " of them"
+	}
+	terms := make([]string, len(us))
+	for i, u := range us {
+		if terms[i] = u[0]; len(u) > 1 {
+			terms[i] = "(" + strings.Join(u, " or ") + ")"
+		}
+	}
+	return q + " of (" + strings.Join(terms, ", ") + ")"
+}
+
+// condition writes a rule's condition. us is its patterns as counted gives them; nil when
+// only the form of --condition is being checked.
+func condition(o Options, us [][]string, divided bool, archGate string, group string) (cond string, count *Counted, d *diag.Diagnostic) {
 	body := "any of them"
 	switch c := strings.TrimSpace(o.Condition); c {
 	case "", "any":
@@ -426,18 +472,24 @@ func condition(o Options, n int, archGate string, group string) (string, *diag.D
 			body = group
 		}
 	case "all":
-		body = "all of them"
+		body = countOf("all", us, divided)
+		count = &Counted{Body: body, Need: len(us), Units: us}
 	default:
 		var k int
 		if _, err := fmt.Sscanf(c, "%d", &k); err != nil || k < 1 || fmt.Sprint(k) != c {
 			w := diag.New(diag.Error, "condition/invalid", "condition must be any, all or a positive number, got %q", c)
-			return body, &w
+			return body, nil, &w
 		}
-		if k > n {
-			w := diag.New(diag.Warning, "condition/unreachable", "condition needs %d patterns but the rule has only %d", k, n)
+		if us != nil && k > len(us) {
+			one := ""
+			if divided {
+				one = " (the key ranges an xor pattern is written in count as one, as a string is under one key)"
+			}
+			w := diag.New(diag.Warning, "condition/unreachable", "condition needs %d patterns but the rule has only %d, so it can never match%s", k, len(us), one)
 			d = &w
 		}
-		body = fmt.Sprintf("%d of them", k)
+		body = countOf(fmt.Sprint(k), us, divided)
+		count = &Counted{Body: body, Need: k, Units: us}
 	}
 	var gates []string
 	var magics []string // read big-endian, so that the number reads as the bytes in the file
@@ -462,9 +514,9 @@ func condition(o Options, n int, archGate string, group string) (string, *diag.D
 		gates = append(gates, "filesize < "+o.MaxFilesize)
 	}
 	if len(gates) == 0 {
-		return body, d
+		return body, count, d
 	}
-	return strings.Join(gates, " and ") + " and " + body, d
+	return strings.Join(gates, " and ") + " and " + body, count, d
 }
 
 func quoteList(items []string) string {
