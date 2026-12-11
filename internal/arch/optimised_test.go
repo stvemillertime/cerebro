@@ -263,3 +263,64 @@ func TestNoOneBytePartsOfTwoByteLoads(t *testing.T) {
 		}
 	}
 }
+
+// goObject reads an object the Go compiler wrote: see testdata/stackstrings/go.
+func goObject(t *testing.T, id, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(fixtures, "go", id, name+".o"))
+	if err != nil {
+		t.Fatalf("%v (run testdata/stackstrings/go/build.sh)", err)
+	}
+	return b
+}
+
+// partsWithin reports whether every part of the group is in data, all within the span.
+func partsWithin(g *Group, data []byte) bool {
+	lo, hi := len(data), -1
+	for _, p := range g.Parts {
+		at := ir.FindHex(p.Tokens, data)
+		if at < 0 {
+			return false
+		}
+		lo, hi = min(lo, at), max(hi, at)
+	}
+	return hi-lo <= g.Span
+}
+
+// The Go compiler on MIPS64 loads every immediate with daddiu, which MIPS32 does not have,
+// and keeps a character that is used again in its register. MIPS64 has a table of its own
+// for it; MIPS32's, which it used to share, does not find the string.
+func TestMIPS64FindsGoCode(t *testing.T) {
+	for id, id32 := range map[string]string{"mips64": "mips", "mips64el": "mipsel"} {
+		dir := map[string]string{"mips64": "mips64", "mips64el": "mips64le"}[id] // Go's name for it
+		a := must(t, id)
+		if a.Twin != "" {
+			t.Errorf("%s is a twin of %s", id, a.Twin)
+		}
+		g, err := a.Parts([]byte("kernel32.dll"), Options{Form: "parts", Size: 1})
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		g32, err := must(t, id32).Parts([]byte("kernel32.dll"), Options{Form: "parts", Size: 1})
+		if err != nil {
+			t.Fatalf("%s: %v", id32, err)
+		}
+		for _, opt := range []string{"opt", "O0"} {
+			data := goObject(t, dir, "chars."+opt)
+			if !partsWithin(g, data) {
+				t.Errorf("%s: the parts do not find the string in go/%s/chars.%s.o; see chars.%s.s", id, dir, opt, opt)
+			}
+			if partsWithin(g32, data) {
+				t.Errorf("%s: the parts of %s find the string in go/%s/chars.%s.o: the fixture no longer shows what daddiu is for", id, id32, dir, opt)
+			}
+		}
+		// What GCC and clang write for MIPS64 is still found: addiu and ori are in the table.
+		for _, p := range g.Parts {
+			for _, s := range p.Samples {
+				if ir.FindHex(p.Tokens, s) < 0 {
+					t.Errorf("%s: a part does not match its own sample", id)
+				}
+			}
+		}
+	}
+}

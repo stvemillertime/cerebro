@@ -13,12 +13,12 @@ func mips(id, label string, be, is64 bool) *Arch {
 	store := func(op string) Seq {            // base register 24-31, which holds sp (29) and fp (30)
 		return Seq{one(op + " 11!!? ttttt ???????? oooooooo")}
 	}
-	twin := ""
-	if is64 { // the same code as MIPS32 in the same byte order
-		twin = strings.Replace(id, "mips64", "mips", 1)
+	notes := "Models li (addiu/ori from $zero) and lui with ori or addiu, then sb/sh/sw through sp or fp. GCC keeps one lui for words with the same upper half: the parts form finds it with either low half near it. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form."
+	if is64 {
+		notes = strings.Replace(notes, "addiu/ori from $zero", "addiu/ori/daddiu from $zero", 1) + " The Go compiler loads every immediate with daddiu, which MIPS32 does not have."
 	}
-	return &Arch{ID: id, Label: label, Twin: twin, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1}, SharedHead: true,
-		Notes: "Models li (addiu/ori from $zero) and lui with ori or addiu, then sb/sh/sw through sp or fp. GCC keeps one lui for words with the same upper half: the parts form finds it with either low half near it. Eight-byte values are built with shifts and adds that hide the string's bytes, so there is no 8-byte form.",
+	a := &Arch{ID: id, Label: label, Unit: 4, CodeBE: be, DataBE: be, Sample: map[byte]uint64{'t': 1, 's': 1}, SharedHead: true,
+		Notes: notes,
 		Load: map[int]Seq{
 			// A byte with its top bit set is loaded zero-extended by clang (addiu $1,$zero,233)
 			// and sign-extended by GCC (li $2,-23, addiu with 0xffe9); sb stores the low byte
@@ -39,6 +39,18 @@ func mips(id, label string, be, is64 bool) *Arch {
 		Call: &CallSpec{Op: Seq{one("0000 0100 0001 0001" + rep("a", 16))}, Imm: func(n int) uint64 { return uint64(1+(n+3)/4) & 0xffff }, Slot: 4, Align: 4},
 		gate: gate{elf: 8, elfBE: be, elfClass: map[bool]int{false: 1, true: 2}[is64]},
 	}
+	if is64 {
+		// MIPS64 has the 64-bit add as well, and the Go compiler loads every immediate with
+		// it: daddiu r, $zero, imm16 (GCC and clang keep to addiu and ori). So this is a
+		// table of its own and not MIPS32's under another header.
+		daddiu := "011001 00000 ttttt"
+		a.Load[1][0].Alts = append(a.Load[1][0].Alts,
+			Alt{Bits: daddiu + rep("a", 16), NonZero: 't'},
+			Alt{Bits: daddiu + " 11111111" + rep("a", 8), Min: 0x80, NonZero: 't'})
+		a.Load[2][0].Alts = append(a.Load[2][0].Alts, Alt{Bits: daddiu + rep("a", 16), NonZero: 't'})
+		a.Load[4][1].Alts = append(a.Load[4][1].Alts, Alt{Bits: daddiu + rep("a", 16), Max: 0x7fff, NonZero: 't'})
+	}
+	return a
 }
 
 func mipsArchs() {

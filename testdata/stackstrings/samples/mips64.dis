@@ -1,5 +1,4 @@
-# sha256 fb5f80e4745cdcdb33286f185ab69895dc4b0ee849c04d3e0091c8f1348a248f
-	.text
+# sha256 6762303f4134aab04d33c1573eaa465d47f545eccf0b931ade0caefe4ec8ab7c
 	addiu	$1, $zero, 107
 	sb	$1, 8($fp)
 	addiu	$1, $zero, 101
@@ -16,20 +15,20 @@
 	sb	$1, 14($fp)
 	addiu	$1, $zero, 50
 	sb	$1, 15($fp)
-	addiu	$1, $zero, 107
+	daddiu	$1, $zero, 107
 	sb	$1, 8($fp)
-	addiu	$1, $zero, 101
+	daddiu	$1, $zero, 101
 	sb	$1, 9($fp)
-	addiu	$1, $zero, 114
+	daddiu	$1, $zero, 114
 	sb	$1, 10($fp)
-	addiu	$1, $zero, 110
+	daddiu	$1, $zero, 110
 	sb	$1, 11($fp)
 	sb	$1, 12($fp)
-	addiu	$1, $zero, 108
+	daddiu	$1, $zero, 108
 	sb	$1, 13($fp)
-	addiu	$1, $zero, 51
+	daddiu	$1, $zero, 51
 	sb	$1, 14($fp)
-	addiu	$1, $zero, 50
+	daddiu	$1, $zero, 50
 	sb	$1, 15($fp)
 	addiu	$1, $zero, 27493
 	sh	$1, 8($fp)
@@ -38,6 +37,14 @@
 	addiu	$1, $zero, 25964
 	sh	$1, 12($fp)
 	addiu	$1, $zero, 13106
+	sh	$1, 14($fp)
+	daddiu	$1, $zero, 27493
+	sh	$1, 8($fp)
+	daddiu	$1, $zero, 29294
+	sh	$1, 10($fp)
+	daddiu	$1, $zero, 25964
+	sh	$1, 12($fp)
+	daddiu	$1, $zero, 13106
 	sh	$1, 14($fp)
 	lui	$1, 27493
 	ori	$1, $1, 29294

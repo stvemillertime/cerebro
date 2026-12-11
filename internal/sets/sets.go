@@ -472,7 +472,7 @@ func init() {
 		}
 	}
 	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in hash set and tight strings included. " +
-		"About 35,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
+		"About 38,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 

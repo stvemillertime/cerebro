@@ -553,7 +553,7 @@ func TestTwinRuleFindsBothArchitectures(t *testing.T) {
 	}
 	// Named in --arch, every one has its rule: this run is what the folded one is checked against.
 	src, err := os.ReadFile(rules)
-	if err != nil || !regexp.MustCompile(`(?m)^rule cerebro_set_[0-9a-f]{8}_stack_mips64 `).Match(src) {
+	if err != nil || !regexp.MustCompile(`(?m)^rule cerebro_set_[0-9a-f]{8}_stack_ppc64 `).Match(src) {
 		t.Fatalf("an architecture named in --arch has no rule (%v)", err)
 	}
 	if code, _, e := run("", "gen", "-s", "kernel32.dll", "-s", "VirtualAllocEx", "--set", "stack", "-o", rules, "-q", "--max-patterns", "0", "--validate", "none"); code != 0 {
@@ -569,7 +569,7 @@ func TestTwinRuleFindsBothArchitectures(t *testing.T) {
 			hit[stackRule(f[0])+" "+filepath.Base(filepath.Dir(f[1]))+"/"+filepath.Base(f[1])] = true
 		}
 	}
-	for twin, rule := range map[string]string{"mips64": "mips", "mips64el": "mipsel", "ppc64": "ppc", "ppc64le": "ppcle", "sparc64": "sparc"} {
+	for twin, rule := range map[string]string{"ppc64": "ppc", "ppc64le": "ppcle", "sparc64": "sparc"} {
 		if strings.Contains(string(out), "_stack_"+twin+" ") {
 			t.Errorf("stack_%s has a rule of its own", twin)
 		}
