@@ -368,13 +368,15 @@ func (p *produced) commit() error {
 	return nil
 }
 
-// writeReport writes the JSON report where -o says, or to standard output.
+// writeReport writes the JSON report where -o says, or to standard output. The report of
+// a failed run goes to standard output whatever -o says: a failed run writes nothing to
+// -o and leaves what an earlier run put there, and the report is what says why it failed.
 func (e env) writeReport(g *genFlags, rep render.Report) error {
 	write := rep.JSON
 	if g.format == "jsonl" {
 		write = rep.JSONL
 	}
-	if g.out == "" {
+	if g.out == "" || !rep.Written {
 		return write(e.stdout)
 	}
 	return writeFile(g.out, write)

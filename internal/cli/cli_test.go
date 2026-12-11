@@ -41,6 +41,11 @@ type report struct {
 		Atoms int
 		Rules []string
 	}
+	Written  bool
+	Rejected []struct {
+		Rules []string
+		Yar   string
+	}
 }
 
 func parse(t *testing.T, out string) report {

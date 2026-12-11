@@ -25,10 +25,13 @@ func TestNoRulesNoFile(t *testing.T) {
 	if b, _ := os.ReadFile(path); !strings.HasPrefix(string(b), "rule earlier") {
 		t.Errorf("a run over the budget overwrote the earlier rules with %q", b)
 	}
-	// A JSON report is something to write, errors included.
-	if run("", append(over, "-o", path, "--format", "json")...); true {
-		if b, _ := os.ReadFile(path); !strings.Contains(string(b), "budget/exceeded") {
-			t.Error("the JSON report of a failed run was not written to -o")
-		}
+	// The JSON report of a failed run is the same: it is not what -o was to hold, so it
+	// goes to standard output, where it says why, and the file stays.
+	code, out, _ := run("", append(over, "-o", path, "--format", "json")...)
+	if b, _ := os.ReadFile(path); !strings.HasPrefix(string(b), "rule earlier") {
+		t.Errorf("the JSON report of a failed run overwrote the earlier rules with %q", b)
+	}
+	if rep := parse(t, out); code != ExitInvalid || rep.Written || rep.Yar != "" || !strings.Contains(out, "budget/exceeded") {
+		t.Errorf("exit %d, standard output of the failed run:\n%s", code, out)
 	}
 }
