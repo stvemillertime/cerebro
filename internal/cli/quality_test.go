@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,8 +18,9 @@ type ratedPattern struct {
 	ID, Pipeline, Rendered string
 	Atoms                  int
 	Noise                  struct {
-		Quality string
-		Reasons []string
+		Quality  string
+		Evidence int
+		Reasons  []string
 	}
 }
 
@@ -73,6 +75,41 @@ func TestShortPatternsAreRatedWeak(t *testing.T) {
 	}
 	if len(kept.Patterns) == 0 {
 		t.Error("--min-quality ok kept nothing")
+	}
+}
+
+// A run of hex digits is in a great many files, and so is a run of digits: the hex of
+// 12345 was rated good and hit 92 of 1,087 benign programs. --min-quality good keeps no
+// pattern that is nothing but hex digits for a short input, and still keeps the long
+// forms; the hex of a longer string stays good.
+func TestHexDigitTextIsNotRatedGood(t *testing.T) {
+	hexOnly := regexp.MustCompile(`^"[0-9a-fA-F]+"( |$)`)
+	code, kept := rated(t, "gen", "-s", "12345", "--set", "default", "--min-quality", "good")
+	if code != ExitOK || len(kept.Patterns) == 0 {
+		t.Fatalf("exit %d, %d patterns", code, len(kept.Patterns))
+	}
+	for _, p := range kept.Patterns {
+		if hexOnly.MatchString(p.Rendered) {
+			t.Errorf("--min-quality good kept %s = %s (%d bits)", p.ID, p.Rendered, p.Noise.Evidence)
+		}
+	}
+	_, all := rated(t, "gen", "-s", "12345", "--set", "default")
+	if p := all.byID(t, "$12345_hex_nocase"); p.Noise.Quality != "ok" || p.Noise.Evidence != 40 {
+		t.Errorf("%s is rated %s on %d bits, want ok on 40", p.Rendered, p.Noise.Quality, p.Noise.Evidence)
+	}
+	if p := all.byID(t, "$12345_hex_0xs_nocase"); p.Noise.Quality != "good" {
+		t.Errorf("%s is rated %s", p.Rendered, p.Noise.Quality)
+	}
+	_, long := rated(t, "gen", "-s", "/bin/busybox", "-t", "hex | nocase")
+	if p := long.Patterns[0]; p.Noise.Quality != "good" || p.Noise.Evidence != 96 {
+		t.Errorf("%s is rated %s on %d bits, want good on 96", p.Rendered, p.Noise.Quality, p.Noise.Evidence)
+	}
+	// A repeated unit is counted once, under a modifier too.
+	_, rep := rated(t, "gen", "-s", "xyzxyzxyzxyz", "-t", "xor(1-255)")
+	for _, p := range rep.Patterns {
+		if p.Noise.Quality != "weak" || !strings.Contains(strings.Join(p.Noise.Reasons, " "), "repeated") {
+			t.Errorf("%s is rated %s %v, want weak for the repetition", p.Rendered, p.Noise.Quality, p.Noise.Reasons)
+		}
 	}
 }
 
