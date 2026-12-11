@@ -83,7 +83,7 @@ cerebro: 2 rule(s), 4 pattern(s) · YARA-X 1.25.0: compiled · self-test 4/4 sam
 The rules go to standard output and the summary line to standard error. More:
 
 ```sh
-cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 142 patterns
+cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 148 patterns
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen --list linux_system_paths -t 'xor,base64' --preset edge -o paths.yar
@@ -166,11 +166,11 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 
 | Set | What it covers | Patterns per input |
 |---|---|---|
-| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm; with `--arch`, for the architectures it names (`--set default --arch mipsel` holds the main MIPS forms, about 25 more patterns) | about 140 |
+| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm; with `--arch`, for the architectures it names (`--set default --arch mipsel` holds the main MIPS forms, about 25 more patterns) | about 150 |
 | `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
 | `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed. The chunk forms are one pattern for each place the string can start in a chunk | 13 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
-| `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
+| `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, `chr()` joined as PHP, Perl and Python do, carets, backticks, split strings, a shell word split by empty quotes (`bus''ybox`) | 15 |
 | `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 130 |
 | `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
 | `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, an encoding inside an encoding | about 1,000 |

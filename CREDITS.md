@@ -68,6 +68,9 @@ command-line tool (`yr`).
 | `linux_shell_commands` list | The selection is ours: the fragments of command lines that download, unpack, run, hide and keep a program on a Linux device. Each is a command with options that its manual page in Debian 12 or the help of BusyBox 1.35 documents (wget, curl, tftp, chmod, iptables, crontab, nc, telnetd and the rest), or a shell builtin and variable of bash(1) (`cd`, `unset HISTFILE`, `history -c`, `ulimit -n`); the arguments are directories of hier(7), octal modes, signal 9 of signal(7) and URL schemes | `lists/linux_shell_commands.txt` |
 | Pipeline language, transform ids, naming, de-duplication, noise scoring and the JSON report shape | The TypeScript version of Cerebro ("Cerebro 2"), ported; its output is the parity reference in `testdata/parity/` | `internal/pipeline`, `internal/gen`, `internal/render`; `archive/typescript/` |
 | Script-language forms (`String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings) and the URL, HTML-entity and escape encodings | Ordinary obfuscation forms, carried over from the TypeScript version and `cerebro.html`; no single source | the `script` and `encoding` families |
+| `chr()` concatenation | PHP manual, `chr` — https://www.php.net/manual/en/function.chr.php; perlfunc, `chr` — https://perldoc.perl.org/functions/chr; Python built-in functions, `chr` — https://docs.python.org/3/library/functions.html#chr | `chr` |
+| Empty quotes inside a shell word | POSIX.1-2017, Shell Command Language, 2.2 Quoting and 2.6.7 Quote Removal — https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html | `shquote` |
+| Percent-encoding of everything but the unreserved characters, and `encodeURIComponent` | RFC 3986, 2.3 — https://www.rfc-editor.org/rfc/rfc3986#section-2.3; ECMA-262, encodeURIComponent — https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent | `url(mode=reserved)`, `url(mode=component)` |
 
 ## YARA-X licence
 

@@ -71,7 +71,7 @@ var encodings = []string{
 	"hex | nocase", "hex(style=space) | nocase", "hex(style=xesc) | nocase", "hex(style=0x) | nocase", "hex(style=0xs) | nocase",
 	"reverse | hex | nocase",
 	"decimal", "decimal(sep=comma)", "decimal(sep=commaspace)", "octal", "octal(style=space)", "binary", "binary(sep=none)",
-	"url | nocase", "percentu | nocase", "percentu(unit=pair) | nocase", "uesc | nocase", "htmlent", "htmlent(radix=hex) | nocase",
+	"url | nocase", "url(mode=reserved) | nocase", "percentu | nocase", "percentu(unit=pair) | nocase", "uesc | nocase", "htmlent", "htmlent(radix=hex) | nocase",
 	"base32", "ascii85", "base58", "reverse | base64", "base64x | reverse",
 	// Layered, at a pattern or three each: encoded text under any single-byte XOR key.
 	"base64x | xor(1-255)", "hex | xor(1-255)", "hex(case=upper) | xor(1-255)", "reverse | rot13",
@@ -81,7 +81,7 @@ var encodings = []string{
 var moreEncodings = cat([]string{
 	"base32(alphabet=hex)", "base32(alphabet=zbase32)", "base32(alphabet=crockford)",
 	"z85", "base85", "base58(alphabet=ripple)", "base58(alphabet=flickr)", "base62", "base36 | nocase", "base45", "base91",
-	"uuencode", "uuencode(zero=space)", "qp(mode=all) | nocase",
+	"uuencode", "uuencode(zero=space)", "qp(mode=all) | nocase", "url(mode=component) | nocase",
 	"utf7", "utf32le", "utf32be", "ebcdic", "ebcdic(cp=500)",
 	"bcd", "nibbles", "nibbles(order=lo)", "nibbles(base=97) | nocase", "nibbles(base=97,order=lo) | nocase",
 	"binary(bits=lsb)", "binary(sep=none,bits=lsb)", "nibswap | hex | nocase",
@@ -209,9 +209,14 @@ func ciphers() []string {
 	return out
 }
 
+// script is the script set, all of it in the default set too. PHP reads a function's name
+// in any case, so its chr() form is nocase; Python does not. shquote(at=every), a pattern
+// for each place a shell word can be split by empty quotes, is left to -t: it is one
+// pattern a character.
 var script = []string{
 	"fromcharcode", "fromcharcode(sep=commaspace)", "vbachr | nocase", "vbachr(spaces=false) | nocase", "pschar | nocase",
-	"split", "split(quote=sq)", "caret", "backtick",
+	"chr | nocase", "chr(spaces=true) | nocase", "chr(op=plus)", "chr(op=plus,spaces=true)",
+	"split", "split(quote=sq)", "shquote", "shquote(quote=dq)", "caret", "backtick",
 }
 
 // stackMain is the short list of stack-string forms in the default set: the forms
@@ -447,7 +452,7 @@ var all = []Set{
 	{"hash", "Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, " +
 		"each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) | imm_x86' asks for the instruction itself. " +
 		"Narrow by nature: a pattern is 4 or 8 bytes, and a 4-byte value alone turns up by chance about once in every 4 GB, so a rule that one of them would set off is not written. Give several names: their hash rule then counts a 4-byte value only with another name's under the same algorithm, and each name gives about 66 (51 for one in a single case, whose lower- or upper-case form is the name as it is). A name alone gives only its 8-byte values, 5 to 7 patterns per input, unless --condition is 2 or more. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB.", apiHashes()},
-	{"script", "Script-language obfuscation: character-code calls, concatenation, escape characters.", script},
+	{"script", "Script-language obfuscation: character-code calls (JavaScript, VBA, PowerShell, PHP, Perl, Python), concatenation, escape characters, and a shell word split by empty quotes.", script},
 	{"stack", "Stack strings for every architecture (narrow with --arch): each form at each chunk size, first chunk first and last chunk first, with a gap of up to 8 bytes between instructions for the chunk sizes optimised code uses, the same over UTF-16, " +
 		"and the parts form for code whose loads are scheduled out of order. The string is built on the stack by code, so these are hex patterns over instructions. Other gaps, a fixed base register and terminators beyond these go in -t: see `cerebro describe stack_x64`. " +
 		"Not found by any of it: a string copied from data or loaded from a literal pool (the plain-text pattern finds that), and a 64-bit value built with shifts (MIPS64, PowerPC64).", perArch(stackForms)},

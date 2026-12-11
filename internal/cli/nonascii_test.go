@@ -39,6 +39,11 @@ func TestNonASCIICharacterSteps(t *testing.T) {
 		{"café", "fromcharcode", "_fromcharcode", `"String.fromCharCode(99,97,102,233"`},
 		{"café", "pschar", "_pschar", `"[char]99+[char]97+[char]102+[char]233"`},
 		{"café", "vbachr", "_vbachr", `"Chr(99) & Chr(97) & Chr(102) & Chr(233)"`},
+		// PHP's chr() takes a byte and Python's a character: perl -e 'print join(".", map { "chr(".ord($_).")" } split //, "caf\xc3\xa9")'
+		// and python3 -c "print('+'.join('chr(%d)' % ord(c) for c in 'café'))".
+		{"café", "chr", "_chr", `"chr(99).chr(97).chr(102).chr(195).chr(169)"`},
+		{"café", "chr(op=plus)", "_plus", `"chr(99)+chr(97)+chr(102)+chr(233)"`},
+		{"aéb", "shquote", "_shquote", "{ 61 27 27 c3 a9 62 }"},
 		{"café", "utf7", "_utf7", `"+AGMAYQBmAO"`},
 		{"café", "utf7(mode=std)", "_std", `"caf+AOk"`},
 		{"café", "ebcdic", "_ebcdic", "{ 83 81 86 51 }"},

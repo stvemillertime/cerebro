@@ -91,12 +91,16 @@ func init() {
 				}
 				return one(each(in, sep, func(b byte) string { return "0x" + hx(int(b), upper(p), 2) }))
 			}}),
-		enc(&Transform{ID: "url", Label: "URL percent-encoding", Desc: "Percent-encoded bytes. mode all encodes every byte; reserved leaves letters, digits and -._~ alone.",
-			Params:   []ParamSpec{enum("mode", "all or reserved", "all", "all", "reserved"), caseUpper},
-			Examples: []Example{{"url", "a b/", "%61%20%62%2F"}, {"url(mode=reserved,case=lower)", "a b/", "a%20b%2f"}},
+		enc(&Transform{ID: "url", Label: "URL percent-encoding",
+			Desc: "Percent-encoded bytes. mode all encodes every byte. reserved encodes what a URL must have encoded and leaves the unreserved characters of RFC 3986 (letters, digits and -._~) alone, " +
+				"as curl --data-urlencode, PHP rawurlencode() and Python quote(s, safe='') write a value: /bin/sh is %2Fbin%2Fsh. component is JavaScript's encodeURIComponent(), which also leaves !*'() alone.",
+			Refs:     []string{"https://www.rfc-editor.org/rfc/rfc3986#section-2.3", "https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent"},
+			Params:   []ParamSpec{enum("mode", "all, reserved or component", "all", "all", "reserved", "component"), caseUpper},
+			Examples: []Example{{"url", "a b/", "%61%20%62%2F"}, {"url(mode=reserved,case=lower)", "a b/", "a%20b%2f"}, {"url(mode=reserved)", "/bin/sh -c 'id'", "%2Fbin%2Fsh%20-c%20%27id%27"}, {"url(mode=component)", "/bin/sh -c 'id'", "%2Fbin%2Fsh%20-c%20'id'"}},
 			Apply: func(in []byte, p Params) ([]Variant, error) {
+				kept := map[string]string{"reserved": "-._~", "component": "-._~!*'()"}[p.Str("mode")]
 				return one(each(in, "", func(b byte) string {
-					if p.Str("mode") == "reserved" && (b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || strings.IndexByte("-._~", b) >= 0) {
+					if kept != "" && (b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || strings.IndexByte(kept, b) >= 0) {
 						return string(b)
 					}
 					return "%" + hx(int(b), upper(p), 2)
@@ -200,6 +204,42 @@ func init() {
 					sep = " + "
 				}
 				return one(eachUnit(c, sep, func(v int) string { return "[char]" + decOf(v) }))
+			}}),
+		script(&Transform{ID: "chr", Label: "chr() concatenation (PHP, Perl, Python)",
+			Desc: "chr(47).chr(98) …, as PHP and Perl join characters, or with op=plus chr(47)+chr(98) …, as Python does. PHP's chr() takes a byte and its names are read in any case (add nocase): " +
+				"op=dot writes each byte of the string. Python's takes a character: op=plus writes text outside ASCII by its characters (é is chr(233)).",
+			Refs:     []string{"https://www.php.net/manual/en/function.chr.php", "https://perldoc.perl.org/functions/chr", "https://docs.python.org/3/library/functions.html#chr"},
+			Params:   []ParamSpec{enum("op", "The operator that joins: dot (`.`, PHP and Perl) or plus (`+`, Python)", "dot", "dot", "plus"), spaces},
+			Examples: []Example{{"chr", "Hi", "chr(72).chr(105)"}, {"chr(spaces=true)", "Hi", "chr(72) . chr(105)"}, {"chr(op=plus)", "Hi", "chr(72)+chr(105)"}, {"chr(op=plus,spaces=true)", "Hi", "chr(72) + chr(105)"}},
+			CharsIf:  func(p Params) bool { return p.Str("op") == "plus" },
+			Chars: func(c Chars, p Params) ([]Variant, error) {
+				sep := map[string]string{"dot": ".", "plus": "+"}[p.Str("op")]
+				if p.Bool("spaces") {
+					sep = " " + sep + " "
+				}
+				call := func(v int) string { return "chr(" + decOf(v) + ")" }
+				if p.Str("op") == "plus" {
+					return one(eachOf(c.Points(), sep, call))
+				}
+				return one(each(c.Bytes(), sep, func(b byte) string { return call(int(b)) }))
+			}}),
+		script(&Transform{ID: "shquote", Label: "shell empty-quote split", MinLen: 2, CaseSensitive: true,
+			Desc: "The string with an empty pair of quotes inside it, which a POSIX shell removes before it runs the word: bus''ybox runs busybox. at=half puts the quotes in the middle, " +
+				"where the split of a word is found only when it was cut there. at=every writes one pattern for each place between two characters, and finds the split wherever it is.",
+			Refs:     []string{"https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02"},
+			Params:   []ParamSpec{enum("quote", "sq ('') or dq (\"\")", "sq", "sq", "dq"), enum("at", "Where the quotes go: half (the middle) or every (a pattern for each place)", "half", "half", "every")},
+			Examples: []Example{{"shquote", "busybox", "bus''ybox"}, {"shquote(quote=dq)", "busybox", `bus""ybox`}, {"shquote(at=every)", "wget", "w''get"}},
+			Chars: func(c Chars, p Params) ([]Variant, error) {
+				q := map[string]string{"sq": "''", "dq": `""`}[p.Str("quote")]
+				cut := func(i int) []byte { return append(append(c.Raw(0, i), q...), c.Raw(i, c.Len())...) }
+				if p.Str("at") != "every" {
+					return one(cut(c.Len() / 2))
+				}
+				out := make([]Variant, 0, c.Len()-1)
+				for i := 1; i < c.Len(); i++ {
+					out = append(out, Variant{Bytes: cut(i), Name: fmt.Sprintf("p%d", i)})
+				}
+				return out, nil
 			}}),
 		script(&Transform{ID: "split", Label: "split and concatenated", MinLen: 2, CaseSensitive: false,
 			Desc:     `The string cut in half and joined with a quote-plus-quote, as in "Virtua"+"lAlloc".`,

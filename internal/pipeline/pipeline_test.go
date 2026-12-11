@@ -24,10 +24,12 @@ import (
 var variantAnswers = map[string]map[string]string{
 	// Chunk swaps, one output for each place the string can start in a chunk: from Python,
 	// the whole chunks sliced out and reversed.
-	"flipflop on kernel32.dll":                   {"o0": "eknrle23d.ll", "o1": "reen3l.2ld"},
-	"swap4 on kernel32.dll":                      {"o0": "nrek23lelld.", "o1": "3lenld.2", "o2": "lenrd.23", "o3": "enre.23l"},
-	"swap8 on VirtualAllocExNuma":                {"o0": "AlautriVuNxEcoll", "o1": "NxEcollA", "o2": "xEcollAl", "o3": "EcollAla", "o4": "collAlau", "o5": "ollAlaut", "o6": "llAlautramuNxEco", "o7": "lAlautrimuNxEcol"},
-	"percentu(unit=pair) on Hi!!!":               {"o0": "%u6948%u2121", "o1": "%u2169%u2121"},
+	"flipflop on kernel32.dll":     {"o0": "eknrle23d.ll", "o1": "reen3l.2ld"},
+	"swap4 on kernel32.dll":        {"o0": "nrek23lelld.", "o1": "3lenld.2", "o2": "lenrd.23", "o3": "enre.23l"},
+	"swap8 on VirtualAllocExNuma":  {"o0": "AlautriVuNxEcoll", "o1": "NxEcollA", "o2": "xEcollAl", "o3": "EcollAla", "o4": "collAlau", "o5": "ollAlaut", "o6": "llAlautramuNxEco", "o7": "lAlautrimuNxEcol"},
+	"percentu(unit=pair) on Hi!!!": {"o0": "%u6948%u2121", "o1": "%u2169%u2121"},
+	// Each prints wget from sh -c "printf %s w''get".
+	"shquote(at=every) on wget":                  {"p1": "w''get", "p2": "wg''et", "p3": "wge''t"},
 	"base64x on VirtualAlloc":                    {"o0": "VmlydHVhbEFsbG9j", "o1": "ZpcnR1YWxBbGxvY", "o2": "WaXJ0dWFsQWxsb2"},
 	"base64x(alphabet=binhex) on VirtualAlloc":   {"o0": "9QPbG(9KE%&XE'pM", "o1": "CTFR4eB@a\"E'a[B", "o2": "@DA*dG@&X3@aXEf"},
 	"base32 on VirtualAlloc":                     {"o0": "KZUXE5DVMFWEC3DMN5R", "o1": "LGS4TUOVQWYQLMNRXW", "o2": "M2LSOR2WC3CBNRWG6Y", "o3": "VTJOJ2HKYLMIFWGY33D", "o4": "WNFZHI5LBNRAWY3DPM"},
