@@ -222,11 +222,13 @@ var script = []string{
 // stackMain is the short list of stack-string forms in the default set: the forms
 // compilers emit most, for the four most common architectures. On arm64 that includes
 // the parts form: optimised code there schedules the loads out of the string's order.
+// The merged form is the Go compiler's layout on x64 and arm64, one pattern for a string,
+// with and without a terminator.
 // Each is spelled as stackForms spells it, so that the set all holds it once (TestAllSet).
 var stackMain = []string{
 	"stack_x86(store,size=1)", "stack_x86(store,size=4)", "stack_x86(push)", "stack_x86(mixed)",
-	"stack_x64(store,size=1)", "stack_x64(mixed)", "stack_x64(load,size=8)",
-	"stack_arm64(load,size=1)", "stack_arm64(load,size=4)", "stack_arm64(parts,size=1)", "stack_arm64(parts,size=8)",
+	"stack_x64(store,size=1)", "stack_x64(mixed)", "stack_x64(load,size=8)", "stack_x64(merged)", "stack_x64(merged,nul=1)",
+	"stack_arm64(load,size=1)", "stack_arm64(load,size=4)", "stack_arm64(parts,size=1)", "stack_arm64(parts,size=8)", "stack_arm64(merged)", "stack_arm64(merged,nul=1)",
 	"stack_arm(load,size=1)", "stack_arm(load,size=4)", "stack_arm(load,size=4,order=rev)",
 }
 
@@ -343,6 +345,9 @@ func stackForms(a *arch.Arch) []string {
 			if a.Bases {
 				add("(mixed,nul=1,base=reg,%s)", stackGap)
 			}
+		case "merged":
+			add("(merged)")
+			add("(merged,nul=1)")
 		case "windowed":
 			add("(windowed)")
 		case "callover":

@@ -541,6 +541,31 @@ func stackRule(name string) string {
 	return regexp.MustCompile(`_parts(_\d+)?$`).ReplaceAllString(name, "") // a parts form has a rule of its own
 }
 
+// The default set finds a string that the Go compiler builds on the stack, on x64 and
+// arm64, with a terminator ("kernel32.dll", 13 bytes) and without (31 bytes): the merged
+// form is in it. The objects are compiler output, built by testdata/stackstrings/go/build.sh.
+func TestDefaultSetFindsGoCode(t *testing.T) {
+	t.Parallel()
+	needEngine(t)
+	eng, _ := validate.Find("")
+	rules := filepath.Join(t.TempDir(), "default.yar")
+	if code, _, e := run("", "gen", "-s", "kernel32.dll", "-s", "/usr/local/share/example/config", "-o", rules, "-q", "--validate", "none"); code != 0 {
+		t.Fatalf("gen: exit %d %s", code, e)
+	}
+	for _, c := range []struct{ object, rule string }{
+		{"amd64/chars.opt.o", "stack_x64"}, {"amd64/long.opt.o", "stack_x64"},
+		{"arm64/chars.opt.o", "stack_arm64"}, {"arm64/long.opt.o", "stack_arm64"},
+	} {
+		out, err := exec.Command(eng.Path, "scan", "--disable-console-logs", rules, filepath.Join("..", "..", "testdata", "stackstrings", "go", filepath.FromSlash(c.object))).Output()
+		if err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		if !strings.Contains(string(out), "_"+c.rule+" ") {
+			t.Errorf("the default set does not find the string in go/%s with %s:\n%s", c.object, c.rule, out)
+		}
+	}
+}
+
 // Without a header gate an architecture that gives its twin's patterns has no rule of its
 // own: the twin's rule finds its objects.
 func TestTwinRuleFindsBothArchitectures(t *testing.T) {

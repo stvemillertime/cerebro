@@ -503,6 +503,8 @@ func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 			return nil, SkipError(fmt.Sprintf("needs at least %d bytes, skipped", sizes[len(sizes)-1]))
 		}
 		return a.chunked("", chunks, o)
+	case "merged":
+		return a.merged(data, o)
 	case "push":
 		return a.push(in, o)
 	case "windowed":
@@ -513,6 +515,83 @@ func (a *Arch) emit(in []byte, o Options) (*Result, error) {
 		return nil, fmt.Errorf("form parts gives several patterns: see Parts")
 	}
 	return nil, fmt.Errorf("unknown form %q", o.Form)
+}
+
+// mergedPlan is how a compiler that merges adjacent byte stores divides n bytes: a chunk
+// for each set bit of what n leaves over a multiple of the largest size, the smallest
+// first, then chunks of the largest size. sizes come largest first. See Merged.
+func mergedPlan(n int, sizes []int) []int {
+	if len(sizes) == 0 {
+		return nil
+	}
+	top := sizes[0]
+	var plan []int
+	for i := len(sizes) - 1; i > 0; i-- {
+		if s := sizes[i]; n%top&s != 0 {
+			plan = append(plan, s)
+		}
+	}
+	for i := 0; i < n/top; i++ {
+		plan = append(plan, top)
+	}
+	return plan
+}
+
+// merged builds the merged form: the chunks of mergedPlan in the string's order, each
+// stored as the architecture stores a chunk of its size. Two chunks of the largest size in
+// a row are stored as a pair where the architecture has such a store.
+func (a *Arch) merged(data []byte, o Options) (*Result, error) {
+	sizes := a.generalSizes()
+	plan := mergedPlan(len(data), sizes)
+	if len(plan) < 2 {
+		// One chunk is the store or load form of that size, which has it already.
+		return nil, SkipError(fmt.Sprintf("a string of %d bytes is one chunk, which the store and load forms cover, skipped", len(data)))
+	}
+	var pieces []piece
+	seen := map[string]bool{}
+	for i, at := 0, 0; i < len(plan); i++ {
+		n := plan[i]
+		c := data[at : at+n]
+		off := uint64(sampleFrame + at)
+		if m := a.Merged; m.Pair != nil && n == sizes[0] && i+1 < len(plan) {
+			p, err := a.pair(c, data[at+n:at+2*n], o, off)
+			if err != nil {
+				return nil, err
+			}
+			pieces = append(pieces, p)
+			seen[string(c)], seen[string(data[at+n:at+2*n])] = true, true
+			at += 2 * n
+			i++
+			continue
+		}
+		p, err := a.op("", c, o, off, seen[string(c)] || zero(c), false)
+		if err != nil {
+			return nil, err
+		}
+		seen[string(c)] = true
+		pieces = append(pieces, p)
+		at += n
+	}
+	return result(a.join(pieces, o, a.Lead))
+}
+
+// pair encodes two chunks loaded into two registers and stored by one instruction.
+func (a *Arch) pair(c1, c2 []byte, o Options, off uint64) (piece, error) {
+	var loads []piece
+	for _, c := range [][]byte{c1, c2} {
+		val, known := a.value(c, len(c))
+		l, err := a.seq(a.load(len(c), o), val, known, o.Base, off)
+		if err != nil {
+			return piece{}, err
+		}
+		loads = append(loads, l)
+	}
+	store, err := a.seq(a.Merged.Pair, 0, 0, o.Base, off)
+	if err != nil {
+		return piece{}, err
+	}
+	both := a.join(loads, o, a.Mid)
+	return a.join([]piece{both, store}, o, a.Merged.Before), nil
 }
 
 func (a *Arch) chunked(kind string, chunks []chunk, o Options) (*Result, error) {

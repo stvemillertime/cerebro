@@ -53,9 +53,27 @@ type Arch struct {
 	// Rebase adds the rebase form: see Rebase.
 	Rebase *Rebase
 
+	// Merged adds the merged form: see Merged.
+	Merged *Merged
+
 	gate gate
 
 	ascii bool // set on the copy Emit makes for a second try: see LooseToken
+}
+
+// Merged describes how a compiler that merges adjacent byte stores lays a string out. The
+// Go compiler does (cmd/compile/internal/ssa/memcombine.go): bytes stored one by one in
+// the source, first byte first, come out as one store for each set bit of the length, the
+// smallest first, and then 8-byte stores, each at the offset where the one before ends.
+// A 13-byte string is one byte at 0, four at 1 and eight at 5. The form is offered where
+// this was measured (testdata/stackstrings/go).
+type Merged struct {
+	// Pair, when set, is the store of two registers by one instruction (AArch64's stp):
+	// two chunks of the largest size that follow each other are loaded one after the
+	// other and stored by it. Before is code that may stand in front of it: the
+	// instruction that forms the address when the offset is not one stp can encode.
+	Pair   Seq
+	Before *Filler
 }
 
 // Filler is a stretch of code the patterns skip: its length range, and real code of the
@@ -181,6 +199,9 @@ func (a *Arch) Forms() []string {
 		if a.General(4) && (a.General(1) || a.General(2)) {
 			out = append(out, "windowed")
 		}
+	}
+	if a.Merged != nil {
+		out = append(out, "merged")
 	}
 	if a.Call != nil {
 		out = append(out, "callover")

@@ -2,6 +2,7 @@ package arch
 
 import (
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -377,5 +378,78 @@ func TestARM64FindsGoCode(t *testing.T) {
 	r, err := a.Emit([]byte("/bin"), Options{Form: "load", Size: 4})
 	if err != nil || ir.FindHex(r.Tokens, code) != 0 {
 		t.Errorf("load of /bin by movz x and movk x is not matched (%v)", err)
+	}
+}
+
+// The Go compiler merges byte stores that follow each other into wider ones, the odd bytes
+// first: 13 bytes ("kernel32.dll" and its terminator) are stores of 1, 4 and 8 bytes, and
+// 31 bytes are stores of 1, 2, 4, 8, 8 and 8, of which arm64 writes the first two of eight
+// as one stp through x27. The merged form follows that plan; the mixed form, which puts
+// the largest chunks first, does not find this code.
+func TestMergedFindsGoCode(t *testing.T) {
+	for _, c := range []struct {
+		arch, dir, object, text string
+		nul                     int
+	}{
+		{"x64", "amd64", "chars.opt", "kernel32.dll", 1},
+		{"arm64", "arm64", "chars.opt", "kernel32.dll", 1},
+		{"x64", "amd64", "long.opt", "/usr/local/share/example/config", 0},
+		{"arm64", "arm64", "long.opt", "/usr/local/share/example/config", 0},
+	} {
+		a, data := must(t, c.arch), goObject(t, c.dir, c.object)
+		r, err := a.Emit([]byte(c.text), Options{Form: "merged", Nul: c.nul})
+		if err != nil {
+			t.Errorf("%s %s: %v", c.arch, c.object, err)
+			continue
+		}
+		if ir.FindHex(r.Tokens, data) < 0 {
+			t.Errorf("%s: merged does not find %q in go/%s/%s.o; see %s.s", c.arch, c.text, c.dir, c.object, c.object)
+		}
+		if m, err := a.Emit([]byte(c.text), Options{Form: "mixed", Nul: c.nul}); err != nil || ir.FindHex(m.Tokens, data) >= 0 {
+			t.Errorf("%s: mixed finds %q in go/%s/%s.o, or failed (%v): the fixture does not tell the two forms apart", c.arch, c.text, c.dir, c.object, err)
+		}
+		// A gap between the instructions does not undo it. (x86 has several addressing
+		// forms, so a gap with a wide range is refused there: see safe.)
+		gaps := [][2]int{{0, 8}}
+		if c.arch == "arm64" {
+			gaps = append(gaps, [2]int{0, 40})
+		}
+		for _, gap := range gaps {
+			g, err := a.Emit([]byte(c.text), Options{Form: "merged", Nul: c.nul, GapMin: gap[0], GapMax: gap[1]})
+			if err != nil || ir.FindHex(g.Tokens, data) < 0 {
+				t.Errorf("%s: merged with gap %d-%d does not find %q in go/%s/%s.o (%v)", c.arch, gap[0], gap[1], c.text, c.dir, c.object, err)
+			}
+		}
+	}
+	// Without optimisation nothing is merged: that code is the load or store form's.
+	a := must(t, "x64")
+	if r, err := a.Emit([]byte("kernel32.dll"), Options{Form: "merged", Nul: 1}); err != nil || ir.FindHex(r.Tokens, goObject(t, "amd64", "chars.O0")) >= 0 {
+		t.Errorf("merged finds the unoptimised object, or failed (%v)", err)
+	}
+	// The form is offered only where this was measured.
+	for _, a := range All() {
+		if has := slices.Contains(a.Forms(), "merged"); has != (a.ID == "x64" || a.ID == "arm64") {
+			t.Errorf("%s: merged form offered = %v", a.ID, has)
+		}
+	}
+}
+
+// The plan, against what the Go compiler (1.27) writes for byte-wise stores of each
+// length on amd64: read from its disassembly, not from the code under test.
+func TestMergedPlan(t *testing.T) {
+	for n, want := range map[int][]int{
+		1: {1}, 2: {2}, 3: {1, 2}, 4: {4}, 5: {1, 4}, 6: {2, 4}, 7: {1, 2, 4}, 8: {8}, 9: {1, 8}, 10: {2, 8},
+		11: {1, 2, 8}, 12: {4, 8}, 13: {1, 4, 8}, 14: {2, 4, 8}, 15: {1, 2, 4, 8}, 16: {8, 8}, 17: {1, 8, 8},
+		23: {1, 2, 4, 8, 8}, 24: {8, 8, 8}, 31: {1, 2, 4, 8, 8, 8}, 32: {8, 8, 8, 8}, 39: {1, 2, 4, 8, 8, 8, 8},
+	} {
+		if got := mergedPlan(n, []int{8, 4, 2, 1}); !slices.Equal(got, want) {
+			t.Errorf("%d bytes: %v, want %v", n, got, want)
+		}
+	}
+	// A string that is one chunk is the store or load form's, and is skipped.
+	for _, s := range []string{"wget", "abcdefgh"} {
+		if _, err := must(t, "x64").Emit([]byte(s), Options{Form: "merged"}); !errors.As(err, new(SkipError)) {
+			t.Errorf("%q: %v, want a skip", s, err)
+		}
 	}
 }

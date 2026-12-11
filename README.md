@@ -83,7 +83,7 @@ cerebro: 2 rule(s), 4 pattern(s) · YARA-X 1.25.0: compiled · self-test 4/4 sam
 The rules go to standard output and the summary line to standard error. More:
 
 ```sh
-cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 148 patterns
+cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 152 patterns
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen --list linux_system_paths -t 'xor,base64' --preset edge -o paths.yar
@@ -178,7 +178,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
-| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 41 for x64 |
+| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 43 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 32,400 for all 27, so use `--arch` |
 | `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 38,400 for all 27 architectures, most of them stack and tight strings |
 
@@ -578,6 +578,13 @@ mutation's limit, and rule comments repeat it per pattern.
   since clang -O2 writes a string of 9 to 15 bytes on x64 as two overlapping 8-byte stores
   that only the first chunk finds, and says so in one note for the run
   (`stack/partial-set`); the same pipeline asked for with `-t` warns.
+- **The Go compiler lays a string out its own way.** It merges bytes stored one by one
+  into wider stores, the odd bytes first: a 13-byte string is a store of 1 byte, then 4,
+  then 8, each where the one before ends. `form=merged` follows that plan on x64 and arm64
+  (where arm64 stores two 8-byte chunks with one `stp`). The `default` and `stack` sets
+  hold it, with and without a terminator: one pattern each.
+  Go code built without optimisation (`-gcflags '-N -l'`) stores each byte on its own, and
+  the byte-wise forms find it.
 - **Optimised code needs the `parts` form on load-then-store processors.** On arm64, ARM,
   MIPS, PowerPC, RISC-V and SPARC a compiler at `-O1` and above schedules the loads of a
   stack string as it likes: the next character is loaded before the last is stored, a

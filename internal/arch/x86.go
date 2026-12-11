@@ -83,6 +83,7 @@ func x86(id, label, notes string, x64 bool) *Arch {
 		Call: &CallSpec{Op: Seq{one("11101000" + imm(4))}, Imm: func(n int) uint64 { return uint64(n) }, Align: 1},
 	}
 	if x64 {
+		a.Merged = &Merged{}                    // the Go compiler, on amd64
 		movabs := "0100100? " + movR32 + imm(8) // movabs r64, imm64
 		a.Load[8] = Seq{one(movabs)}
 		a.Save[8] = Seq{one("01001?0? 10001001"), {Alts: x86addr("rrr")}}                                // mov [..], r64
