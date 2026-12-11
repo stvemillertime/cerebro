@@ -3,7 +3,7 @@ package main
 // windowsLists is every list this command writes. A list is the functions of its
 // namespaces of the Win32 metadata; also holds the names its documentation groups with
 // them that the metadata files under another namespace, or leaves out and a .def file
-// has.
+// has. The lists of the native API and of the kernel are the exports of libraries.
 var windowsLists = []list{
 	{name: "windows_console_functions", namespaces: []string{"System.Console"}},
 	{name: "windows_dll_functions", namespaces: []string{"System.LibraryLoader"},
@@ -136,6 +136,15 @@ var windowsLists = []list{
 			GetProcessMemoryInfo GetWsChanges GetWsChangesEx InitializeProcessForWsWatch
 			QueryWorkingSet QueryWorkingSetEx`},
 	{name: "windows_window_message_functions", namespaces: []string{"System.StationsAndDesktops", "UI.WindowsAndMessaging"}},
+
+	// The native API: what ntdll exports. A system call is there twice, as Nt and as Zw,
+	// and the Zw names have a list of their own, with those the kernel exports to drivers.
+	{name: "windows_ntapi_undoc_functions", libraries: []string{"ntdll"}, without: "Zw"},
+	{name: "windows_zw_functions", libraries: []string{"ntdll", "ntoskrnl"}, prefix: "Zw"},
+	// What a driver imports: the exports of the kernel and of the hardware abstraction layer.
+	// The 64-bit .def file of ntoskrnl has SeAuditTransactionStateChange without its S.
+	{name: "windows_kernel_driver_functions", libraries: []string{"ntoskrnl", "hal"},
+		not: "eAuditTransactionStateChange"},
 
 	// Across the areas: the functions the rules of capa look for.
 	{name: "windows_capability_functions", capa: true},

@@ -11,7 +11,9 @@
 //     functions the metadata leaves out included (those of ntdll, say).
 //
 // A list is every function of its namespaces, and the names its entry in the table adds,
-// each of which has to be in one of the sources. One list is made another way: the
+// each of which has to be in one of the sources. The lists of the native API and of the
+// kernel, which the metadata does not cover, are the exports of their libraries (ntdll,
+// ntoskrnl) as the .def files have them. One list is made another way: the
 // functions that the rules of capa, https://github.com/mandiant/capa-rules , name as what
 // shows that a program can do something. CREDITS.md names the versions the lists in the
 // repository were made from.
@@ -40,8 +42,11 @@ const minName = 4
 type list struct {
 	name       string   // the file is name + ".txt"
 	namespaces []string // every function of these namespaces of the metadata
+	libraries  []string // every export of these libraries (ntdll), the names of the C runtime apart
 	prefix     string   // of those, only the names that start with this
+	without    string   // and none that starts with this
 	also       string   // further names, separated by white space
+	not        string   // names left out: misprints of a source
 	capa       bool     // the functions of Windows that the rules of capa name
 }
 
@@ -50,6 +55,7 @@ type sources struct {
 	namespaces map[string][]string // namespace -> its functions
 	metadata   map[string]bool     // every function of the metadata
 	exports    map[string]bool     // every name a .def file exports, the C runtime's apart
+	libraries  map[string][]string // library (ntdll) -> the names its .def files export
 	runtime    map[string]bool     // every name a .def file of the C runtime exports
 	capa       []string            // the names of the api features of the rules of capa
 }
@@ -71,7 +77,8 @@ func main() {
 }
 
 func newSources() sources {
-	return sources{namespaces: map[string][]string{}, metadata: map[string]bool{}, exports: map[string]bool{}, runtime: map[string]bool{}}
+	return sources{namespaces: map[string][]string{}, metadata: map[string]bool{}, exports: map[string]bool{},
+		libraries: map[string][]string{}, runtime: map[string]bool{}}
 }
 
 func run(win32json, mingw, capa, out string) error {
@@ -102,13 +109,29 @@ func run(win32json, mingw, capa, out string) error {
 // build returns the names of one list, each once, in byte order.
 func (s sources) build(l list) ([]string, error) {
 	set := map[string]bool{}
+	wanted := func(n string) bool {
+		return strings.HasPrefix(n, l.prefix) && (l.without == "" || !strings.HasPrefix(n, l.without))
+	}
 	for _, ns := range l.namespaces {
 		fns, ok := s.namespaces[ns]
 		if !ok {
 			return nil, fmt.Errorf("%s: the metadata has no namespace %s", l.name, ns)
 		}
 		for _, n := range fns {
-			if strings.HasPrefix(n, l.prefix) {
+			if wanted(n) {
+				set[n] = true
+			}
+		}
+	}
+	for _, lib := range l.libraries {
+		names, ok := s.libraries[lib]
+		if !ok {
+			return nil, fmt.Errorf("%s: no .def file of %s", l.name, lib)
+		}
+		// ntoskrnl exports memcpy and sprintf too: a name the C runtime has is no
+		// name of the kernel.
+		for _, n := range names {
+			if wanted(n) && !s.runtime[n] {
 				set[n] = true
 			}
 		}
@@ -133,6 +156,12 @@ func (s sources) build(l list) ([]string, error) {
 				}
 			}
 		}
+	}
+	for _, n := range strings.Fields(l.not) {
+		if !set[n] {
+			return nil, fmt.Errorf("%s: %s, which it leaves out, is not there", l.name, n)
+		}
+		delete(set, n)
 	}
 	var names []string
 	for n := range set {
@@ -200,6 +229,9 @@ func (s sources) readExports(dir string) error {
 				into := s.exports
 				if isRuntime(filepath.Base(f)) {
 					into = s.runtime
+				} else {
+					lib, _, _ := strings.Cut(strings.ToLower(filepath.Base(f)), ".")
+					s.libraries[lib] = append(s.libraries[lib], names...)
 				}
 				for _, name := range names {
 					into[name] = true

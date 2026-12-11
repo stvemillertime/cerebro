@@ -290,6 +290,10 @@ system: files, the registry, services, processes and threads, memory, tokens
 cryptography, debugging, process listing (`windows_toolhelp_psapi_functions`), AMSI and
 event tracing (`windows_amsi_etw_functions`), the keyboard, the clipboard, windows and
 hooks, the screen (`windows_gdi_functions`), the shell, COM, the event log, the network.
+`windows_ntapi_undoc_functions` is the native API, what ntdll exports (`NtCreateThreadEx`,
+`RtlAdjustPrivilege`, `LdrLoadDll`), with the `Zw` forms in `windows_zw_functions`, and
+`windows_kernel_driver_functions` is what the kernel exports to drivers
+(`PsSetCreateProcessNotifyRoutine`, `ObRegisterCallbacks`).
 `windows_capability_functions` cuts across them: the 1,228 exports that the rules of
 [capa](https://github.com/mandiant/capa-rules) name as what shows that a program can do
 something. Mind the budget: patterns multiply by the number of inputs, and a list of
