@@ -76,6 +76,14 @@ func testSources(t *testing.T) sources {
 	write("capa/nursery/a.yml", "rule:\n  features:\n    - or:\n      - api: kernel32.WaitNamedPipe\n      - api: NtClose = close a handle\n"+
 		"      - api: fopen\n      - api: System.IO.File::Delete\n      - api: fork  # Linux\n      - string: \"- api: CreatePipe\"\n")
 	write("capa/README.md", "- api: WSAStartup\n")
+	// The table of syscalls(2) as the manual writes it: a heading, rows of a name and
+	// the kernel it came with, and a note that names another call.
+	write("manpages/man/man2/syscalls.2", ".TH syscalls 2\n.SH DESCRIPTION\n\\fBSystem call\\fP\tKernel\tNotes\n_\n"+
+		"\\fB_exit\\fP(2)\t1.0\n\\fBaccept\\fP(2)\t2.0\tT{\nSee notes on \\fBsocketcall\\fP(2)\nT}\n"+
+		"\\fBmemfd_create\\fP(2)\t3.17\n\\fBbpf\\fP(2)\t3.18\n\\fBfork\\fP(2)\t1.0\n.SH SEE ALSO\n.BR fork (2)\n")
+	for _, page := range []string{"man2/fork.2", "man2/memfd_create.2", "man2/accept.2", "man3/dlsym.3", "man3/fopen.3", "man3/intro.3", "man7/socket.7"} {
+		write("manpages/man/"+page, ".TH\n")
+	}
 	s := newSources()
 	if err := s.readMetadata(filepath.Join(dir, "win32json", "api")); err != nil {
 		t.Fatal(err)
@@ -85,6 +93,9 @@ func testSources(t *testing.T) sources {
 	}
 	var err error
 	if s.capa, err = readCapa(filepath.Join(dir, "capa")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.readManual(filepath.Join(dir, "manpages")); err != nil {
 		t.Fatal(err)
 	}
 	s.sourced["keys"] = []string{`Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options`, "AppInit_DLLs"}
@@ -124,6 +135,12 @@ func TestBuild(t *testing.T) {
 			`AppInit_DLLs|SOFTWARE\Microsoft\Windows\CurrentVersion\Run|Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options`},
 		{list{name: "by value", constValue: `Privilege$`}, "SeDebugPrivilege|SeTcbPrivilege"},
 		{list{name: "commands", sourced: true}, "reg add|vssadmin delete shadows"},
+		// The names of the table of syscalls(2), without the one a note names
+		// (socketcall) and the one under four bytes (bpf).
+		{list{name: "syscalls", syscalls: true}, "_exit accept fork memfd_create"},
+		// A list for Linux: the names it adds and the names of the rules of capa that
+		// have a page in section 2 or 3 (fork and fopen; not NtClose or WaitNamedPipe).
+		{list{name: "libc", manual: true, capa: true, also: "dlsym memfd_create"}, "dlsym fopen fork memfd_create"},
 	} {
 		got, err := s.build(c.l)
 		if strings.Contains(c.want, "|") {
@@ -147,6 +164,8 @@ func TestBuild(t *testing.T) {
 		{name: "no constant", constName: "SE_*_PRIVILEGE"},
 		{name: "pattern", constValue: "("},
 		{name: "no file", sourced: true},
+		{name: "no page", manual: true, also: "dlsym socket"},      // socket has a page in section 7 only
+		{name: "of Windows", manual: true, also: "dlsym NtClose"},  // an export, and no function of Linux
 		{name: "twice", constName: "REGSTR_PATH_*", sourced: true}, // a string of the file in another case
 	} {
 		if got, err := s.build(l); err == nil {
@@ -190,10 +209,14 @@ func TestCapaName(t *testing.T) {
 // leaves out, and only names with the entry's prefix when it adds none.
 func TestTableAgainstLists(t *testing.T) {
 	seen := map[string]bool{}
-	for _, l := range windowsLists {
-		functions := l.constName == "" && l.constValue == "" && !l.sourced
-		if seen[l.name] || !strings.HasPrefix(l.name, "windows_") || strings.HasSuffix(l.name, "_functions") != functions {
-			t.Errorf("%s: named twice, not windows_…, or _functions and not a list of functions", l.name)
+	for _, l := range allLists() {
+		functions := l.constName == "" && l.constValue == "" && !l.sourced && !l.syscalls
+		system := "windows_"
+		if l.syscalls || l.manual {
+			system = "linux_"
+		}
+		if seen[l.name] || !strings.HasPrefix(l.name, system) || strings.HasSuffix(l.name, "_functions") != functions {
+			t.Errorf("%s: named twice, not %s…, or _functions and not a list of functions", l.name, system)
 		}
 		seen[l.name] = true
 		raw, err := os.ReadFile(filepath.Join("..", l.name+".txt"))
