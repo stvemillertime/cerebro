@@ -881,10 +881,15 @@ func (e env) estimate(g *genFlags) int {
 	res := gen.Generate(g.o)
 	// An error (a pipeline that does not resolve, a step that fails) is what gen would stop
 	// on: the count would be of a run that cannot happen.
+	// Of the warnings only scan/slow is reported: it is about the size of the run, which
+	// is what estimate is asked.
 	errs := []diag.Diagnostic{}
+	var slow []diag.Diagnostic
 	for _, d := range res.Diagnostics {
 		if d.Severity == diag.Error {
 			errs = append(errs, d)
+		} else if d.Code == "scan/slow" {
+			slow = append(slow, d)
 		}
 	}
 	code := ExitOK
@@ -924,7 +929,7 @@ func (e env) estimate(g *genFlags) int {
 		enc.SetIndent("", "  ")
 		return e.report(enc, map[string]any{"version": gen.Version, "inputs": len(g.o.Inputs), "patterns": len(res.Patterns), "rules": len(res.Rules),
 			"budget": budget, "withinBudget": within, "atoms": totalAtoms(res), "files": len(res.Files), "byFamily": byFamily, "byPipeline": byPipeline,
-			"exitCode": code, "diagnostics": errs}, code)
+			"exitCode": code, "diagnostics": append(errs, slow...)}, code)
 	}
 	verdict := fmt.Sprintf("budget %d: within", budget)
 	if !within {
@@ -936,6 +941,9 @@ func (e env) estimate(g *genFlags) int {
 	fmt.Fprintf(e.stdout, "%d input(s) → %d pattern(s) in %d rule(s); %s\n", len(g.o.Inputs), len(res.Patterns), len(res.Rules), verdict)
 	if len(res.Files) > 1 {
 		fmt.Fprintf(e.stdout, "About %d atoms: over --max-atoms %d for one file, so gen would write %d files (it needs -o)\n", totalAtoms(res), g.o.MaxAtoms, len(res.Files))
+	}
+	for _, d := range slow {
+		fmt.Fprintln(e.stderr, d)
 	}
 	fmt.Fprint(e.stdout, "\nBy family:\n")
 	for _, c := range byFamily {

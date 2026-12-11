@@ -336,6 +336,25 @@ func setHash(inputs []Input) string {
 	return fmt.Sprintf("%08x", h.Sum32())
 }
 
+// SlowXorPatterns is how many patterns under a wide xor range a run may hold before it
+// warns (scan/slow). YARA-X scans a rules file that holds such patterns about six times
+// slower than one that holds none, and takes 256 atoms for each, so they fill a file fast
+// and the rules are divided over several, each a scan of its own. Measured over 1.4 GB:
+// the decoded set for 20 names is 69,000 such patterns in 6 files and 50 CPU seconds,
+// against 4 for the default set. 20,000 is the decoded set for 5 names.
+const SlowXorPatterns = 20_000
+
+// wideXor reports whether a pattern is under an xor modifier that takes half the keys or
+// more: every key, or the upper part of a range written in two.
+func wideXor(p ir.Pattern) bool {
+	for _, m := range p.Mods {
+		if m.Kind == ir.Xor && m.Max-m.Min >= 127 {
+			return true
+		}
+	}
+	return false
+}
+
 // MaxRulePatterns is the most patterns YARA-X accepts in one rule ("too many patterns in a
 // rule", E035, above it).
 const MaxRulePatterns = 100_000

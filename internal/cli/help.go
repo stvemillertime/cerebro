@@ -63,7 +63,8 @@ Discover
 
 Plan, then generate
   cerebro estimate ... --json  patterns, rules, inputs, budget, withinBudget, atoms, files,
-                               byFamily, byPipeline. Takes the same inputs and sets as gen.
+                               byFamily, byPipeline, diagnostics (errors, and scan/slow).
+                               Takes the same inputs and sets as gen.
   cerebro gen ... --format json (or --json)
       version, exitCode, validation, rules, patterns, diagnostics, yar, files
   --format jsonl               one object a line, each with a type: rule, pattern,

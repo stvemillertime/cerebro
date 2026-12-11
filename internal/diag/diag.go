@@ -97,6 +97,7 @@ var Codes = []Code{
 	{"rule/parts", Info, "a rule that fires on any of its patterns held more than 2,000 and was written as several rules, which YARA-X compiles much faster"},
 	{"rule/split", Warning, "a rule held too many atoms or patterns and was divided into several rules"},
 	{"rule/split-count", Error, "a divided rule cannot keep --condition N; use --condition any, raise --max-atoms or narrow the run"},
+	{"scan/slow", Warning, "many patterns under a full xor range, which YARA-X scans slowly and which divide the rules over more files; such sets are for the strings of one sample"},
 	{"selftest/condition", Error, "a rule did not fire on a file holding a sample of each pattern its condition needs"},
 	{"selftest/miss", Error, "a pattern did not match a sample built from its own bytes"},
 	{"selftest/untested", Warning, "patterns with no sample to scan, or a condition with too few samples to stand in one file: compiled but not self-tested"},

@@ -173,6 +173,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	// and pipelines that are left are not run to learn a number, which is what estimate
 	// is for, and nothing that was made is kept.
 	kept := 0
+	xors := 0 // those of them under a wide xor range: see SlowXorPatterns
 	lean := map[leanKey]*Pattern{}
 	told := make([]bool, len(o.Inputs))
 	partial := make([][]string, len(o.Inputs)) // for each input, the set's pipelines whose variants hold part of it
@@ -242,6 +243,9 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 				}
 				pattern := func(b *ruleBuild, id string, out pipeline.Output, rendered string, noise Noise) *Pattern {
 					kept++
+					if wideXor(out.Pattern) {
+						xors++
+					}
 					if o.CountOnly {
 						// All that is counted of a pattern is its rule, its pipeline and its atoms:
 						// the patterns alike in those are one Pattern, listed once for each.
@@ -401,6 +405,12 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	}
 	tellPartial()
 	tellChance()
+	if xors > SlowXorPatterns {
+		say(diag.New(diag.Warning, "scan/slow",
+			"%d patterns from %d input(s) are under a full xor range. YARA-X scans a file of rules that holds such patterns several times slower than one without, and takes 256 atoms for each, "+
+				"so the rules are divided over more files, each a scan of its own. Sets of this kind (decoded) are for the few strings of one sample: give those, or the pipelines you need with -t",
+			xors, len(o.Inputs)))
+	}
 	if s.file != nil {
 		s.flush()
 	}

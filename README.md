@@ -174,7 +174,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `encodings` | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32/45/58/62/85/91; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; encodings inside encodings | about 130 |
 | `ciphers` | Classical ciphers: the substitutions, keyboard shift, rail fence, the affine cipher under every key | about 320 |
 | `layered` | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every XOR key, reversal around base64 and ROT13, an encoding inside an encoding | about 1,000 |
-| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add or subtract then xor and xor then add or subtract, every pair of single-byte keys; rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plain single-byte XOR, and repeating XOR (`xorkey`) under the common keys, hexspeak constants such as `DEADBEEF` and the counting sequences | about 3,700, so raise `--max-patterns`; more for longer inputs |
+| `decoded` | Decoded strings: what a byte-wise decoding loop undoes, under every key (add or subtract then xor and xor then add or subtract, every pair of single-byte keys; rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up what they decode, delta encoding and running sums), plain single-byte XOR, and repeating XOR (`xorkey`) under the common keys, hexspeak constants such as `DEADBEEF` and the counting sequences. A per-sample set: for the few strings of one sample, not a word list (see Scan speed below) | about 3,700, so raise `--max-patterns`; more for longer inputs |
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
@@ -224,6 +224,21 @@ several rule files compiles them together and meets the same limit. Without `-o`
 nowhere to put several files, so Cerebro stops at the second with exit code 2
 (`output/split`; `cerebro estimate` gives the number of files); `--format json` returns
 them in `files`. `--max-atoms 0` turns this off.
+
+**Scan speed.** A pattern under the full `xor` modifier costs YARA-X 256 atoms, and a
+file of rules that holds such patterns scans several times slower than one that holds
+none. The `decoded` set is mostly such patterns, about 3,500 for each input, so it is a
+set for the few strings of one sample, not for a word list. Measured with YARA-X 1.22 over
+1.4 GB of executables:
+
+| Run | Patterns | Files | Scan, CPU seconds |
+|---|---|---|---|
+| `default`, 20 names | 3,700 | 1 | 5 |
+| `decoded`, 1 name | 4,800 | 1 | 8 |
+| `decoded`, 5 names | 23,800 | 2 | 18 |
+| `decoded`, 20 names | 94,200 | 5 | 48 |
+
+Above 20,000 patterns under a full xor range, `gen` and `estimate` warn (`scan/slow`).
 
 **Memory.** The rules are made a file at a time. A rule is finished when every input has
 been run through its pipelines, and a rule that outgrows one file is divided as it grows;
@@ -311,8 +326,9 @@ the binary, with every diagnostic code and its meaning.
   `path`, `status` of `pass`, `warn` or `fail`, and `diagnostics`).
 - **Plan before generating.** `cerebro estimate` takes the same inputs and sets as `gen`
   and returns only counts; `--format json` gives `patterns, rules, inputs, budget,
-  withinBudget, atoms, files, byFamily, byPipeline` (`atoms` is the estimate described
-  under [Sets](#sets), `files` how many files `gen` would write).
+  withinBudget, atoms, files, byFamily, byPipeline, diagnostics` (`atoms` is the estimate
+  described under [Sets](#sets), `files` how many files `gen` would write, `diagnostics`
+  the errors `gen` would stop on and the `scan/slow` warning).
 - **Determinism.** The same arguments give the same bytes. `--date YYYY-MM-DD` pins the one
   field that depends on the clock.
 - **JSON.** `--format json` writes one report to standard output, including on failure:
@@ -380,7 +396,7 @@ the binary, with every diagnostic code and its meaning.
   `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,
   `pipeline/unchanged`, `pipeline/variants-skipped`, `pipeline/wide-fullword`,
   `pipeline/xor-case`, `rule/none`, `rule/parts`, `rule/split`, `rule/split-count`,
-  `selftest/condition`, `selftest/miss`,
+  `scan/slow`, `selftest/condition`, `selftest/miss`,
   `selftest/untested`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`,
   `stack/parts-incomplete`, `usage/invalid`, `validate/failed` and `validate/skipped`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`
