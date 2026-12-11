@@ -30,8 +30,12 @@
 // syscalls(2), and a function of the C library goes in only if section 2 or 3 has a page
 // of its name.
 //
+// The lists for macOS are files of sources too. A source that is not an address is a file
+// of the macOS SDK, a manual page or a header, which -verify reads in the SDK that -sdk
+// names.
+//
 //	go run ./lists/gen -win32json DIR -mingw DIR -capa DIR -manpages DIR
-//	go run ./lists/gen -verify
+//	go run ./lists/gen -verify [-sdk DIR]
 package main
 
 import (
@@ -67,6 +71,7 @@ type list struct {
 	constName  string   // the values of the string constants whose name matches this (SE_*_NAME)
 	constValue string   // and, of those, only the values that match this regular expression
 	sourced    bool     // the strings of lists/sources/NAME.tsv
+	cased      bool     // with sourced: two strings that differ in case are two strings, as names of functions are
 	syscalls   bool     // the system calls of Linux: the names of the table of syscalls(2)
 	manual     bool     // a list for Linux: its names (also, capa) are those with a page in section 2 or 3
 }
@@ -96,16 +101,17 @@ func main() {
 	out := flag.String("out", "lists", "the directory the lists are written to")
 	srcDir := flag.String("sources", filepath.Join("lists", "sources"), "the directory of the files that give strings with their pages")
 	check := flag.Bool("verify", false, "fetch the pages of the files in -sources and report the strings they do not hold")
+	sdk := flag.String("sdk", "", "with -verify: a macOS SDK, to read the sources that are files of it")
 	flag.Parse()
 	if *check && flag.NArg() == 0 {
-		if err := verify(*srcDir, http.DefaultClient, os.Stdout); err != nil {
+		if err := verify(*srcDir, *sdk, http.DefaultClient, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "gen:", err)
 			os.Exit(1)
 		}
 		return
 	}
 	if *win32json == "" || *mingw == "" || *capa == "" || *manpages == "" || flag.NArg() > 0 {
-		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR -capa DIR -manpages DIR [-out DIR] [-sources DIR]\n       go run ./lists/gen -verify [-sources DIR]")
+		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR -capa DIR -manpages DIR [-out DIR] [-sources DIR]\n       go run ./lists/gen -verify [-sources DIR] [-sdk DIR]")
 		os.Exit(2)
 	}
 	if err := run(*win32json, *mingw, *capa, *manpages, *srcDir, *out); err != nil {
@@ -261,6 +267,10 @@ func (s sources) build(l list) ([]string, error) {
 			return nil, fmt.Errorf("%s: no strings in its file of sources", l.name)
 		}
 		for _, text := range s.sourced[l.name] {
+			if l.cased {
+				set[text] = true
+				continue
+			}
 			if have, ok := folded[strings.ToLower(text)]; ok && have != text {
 				return nil, fmt.Errorf("%s: %q of its file of sources is there as %q", l.name, text, have)
 			}

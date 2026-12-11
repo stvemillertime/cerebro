@@ -215,7 +215,16 @@ var linuxLists = []list{
 		iopl ioperm modify_ldt atexit abort _exit`},
 }
 
+// macosLists are the lists for macOS. Each string is in its file of lists/sources beside
+// the file that holds it: a file of Apple's open source at a tag, a page of Apple's
+// documentation, or a manual page or header of the macOS SDK.
+var macosLists = []list{
+	{name: "macos_api_functions", sourced: true, cased: true},
+	{name: "macos_shell_commands", sourced: true},
+	{name: "macos_system_paths", sourced: true},
+}
+
 // allLists is every list the generator writes.
 func allLists() []list {
-	return append(append([]list{}, windowsLists...), linuxLists...)
+	return append(append(append([]list{}, windowsLists...), linuxLists...), macosLists...)
 }

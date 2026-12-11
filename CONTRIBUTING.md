@@ -141,6 +141,19 @@ when the page has each word on its own. A string that no page holds stays out, h
 well known it is: write in the pull request which ones you looked for. One spelling of a
 string is enough, since Windows reads these in either case.
 
+The lists for macOS are written the same way, from `lists/sources/`. Their sources are
+files of Apple's open source at a tag (the address of the raw file), pages of Apple's
+documentation, and, for what has no address, files of the macOS SDK: a manual page
+(`usr/share/man/man1/launchctl.1`) or a header (`usr/include/util.h`), named by its path
+under the SDK. On a Mac,
+
+```sh
+go run ./lists/gen -verify -sdk "$(xcrun --show-sdk-path)"
+```
+
+reads those too; without `-sdk` they are counted and not checked. Names of functions keep
+their case (`execvp` and `execvP` are two).
+
 The two lists of Linux functions are entries of the same table. `linux_syscalls` is the
 table of syscalls(2) as it stands. A name added to `linux_libc_functions` must have a page
 in section 2 or 3 of the manual, or the command refuses it.

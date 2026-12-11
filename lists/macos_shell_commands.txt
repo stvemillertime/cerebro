@@ -1,0 +1,481 @@
+PlistBuddy -c
+PlistBuddy -x
+caffeinate -d
+caffeinate -i
+caffeinate -s
+caffeinate -t
+caffeinate -u
+caffeinate -w
+chflags -R
+chflags hidden
+chflags nouchg
+chflags schg
+chflags uappnd
+chflags uchg
+codesign --deep
+codesign --display
+codesign --entitlements
+codesign --force
+codesign --force --deep --sign
+codesign --force --deep --sign -
+codesign --generate-entitlement-der
+codesign --options runtime
+codesign --preserve-metadata
+codesign --remove-signature
+codesign --sign
+codesign --timestamp
+codesign --verify
+codesign --verify --deep --strict
+codesign -d
+codesign -d --entitlements
+codesign -f -s
+codesign -o runtime
+codesign -s
+codesign -s -
+codesign -v
+createhomedir -c
+createhomedir -c -u
+createhomedir -u
+csrutil disable
+csrutil enable
+csrutil status
+default answer
+defaults -currentHost read
+defaults -currentHost write
+defaults delete
+defaults domains
+defaults export
+defaults find
+defaults import
+defaults read
+defaults read-type
+defaults write
+defaults write com.apple.loginwindow LoginHook
+diskutil apfs addVolume
+diskutil apfs decryptVolume
+diskutil apfs deleteContainer
+diskutil apfs deleteSnapshot
+diskutil apfs deleteVolume
+diskutil apfs encryptVolume
+diskutil apfs eraseVolume
+diskutil apfs list
+diskutil apfs listCryptoUsers
+diskutil apfs listSnapshots
+diskutil apfs unlockVolume
+diskutil cs delete
+diskutil cs list
+diskutil disableJournal
+diskutil eject
+diskutil enableOwnership
+diskutil eraseDisk
+diskutil eraseVolume
+diskutil info
+diskutil list
+diskutil mount
+diskutil partitionDisk
+diskutil randomDisk
+diskutil reformat
+diskutil secureErase
+diskutil unmount
+diskutil unmount force
+diskutil unmountDisk
+diskutil zeroDisk
+display alert
+display dialog
+display notification
+ditto --keepParent
+ditto --noqtn
+ditto --norsrc
+ditto --rsrc
+ditto -V
+ditto -c -k
+ditto -c -k --sequesterRsrc --keepParent
+ditto -x -k
+do shell script
+dscacheutil -flushcache
+dscacheutil -q group
+dscacheutil -q host
+dscacheutil -q user
+dscl -plist
+dscl . -append
+dscl . -authonly
+dscl . -change
+dscl . -create
+dscl . -delete
+dscl . -list
+dscl . -list /Users
+dscl . -merge
+dscl . -passwd
+dscl . -read
+dscl . -readall
+dscl . -search
+dscl . list /Users
+dscl . read /Users
+dscl localhost
+dsconfigad -add
+dsconfigad -show
+dseditgroup -o checkmember
+dseditgroup -o create
+dseditgroup -o delete
+dseditgroup -o edit
+dseditgroup -o edit -a
+dsenableroot -d
+dsmemberutil checkmembership
+fdesetup authrestart
+fdesetup disable
+fdesetup isactive
+fdesetup list
+fdesetup status
+hdiutil attach
+hdiutil attach -mountpoint
+hdiutil attach -noautoopen
+hdiutil attach -nobrowse
+hdiutil attach -nomount
+hdiutil attach -quiet
+hdiutil convert
+hdiutil convert -format
+hdiutil create
+hdiutil create -encryption
+hdiutil create -srcfolder
+hdiutil detach
+hdiutil detach -force
+hdiutil eject
+hdiutil imageinfo
+hdiutil info
+hdiutil mount
+hdiutil mountvol
+hdiutil verify
+installer -allowUntrusted
+installer -dumplog
+installer -pkg
+installer -pkg -target /
+installer -store
+installer -target
+installer -target /
+installer -verboseR
+installer -volinfo
+ioreg -a
+ioreg -c
+ioreg -k
+ioreg -l
+ioreg -n
+ipconfig getifaddr
+ipconfig getifaddr en0
+ipconfig getoption
+ipconfig getpacket
+ipconfig getpacket en0
+ipconfig getsummary
+ipconfig set
+ipconfig waitall
+kextload -b
+kextstat -b
+kextstat -l
+kextunload -b
+kextunload -c
+kmutil inspect
+kmutil load
+kmutil load -b
+kmutil load -p
+kmutil showloaded
+kmutil unload
+kmutil unload -b
+launchctl asuser
+launchctl bootout
+launchctl bootstrap
+launchctl bootstrap gui
+launchctl bootstrap system
+launchctl bsexec
+launchctl config
+launchctl disable
+launchctl enable
+launchctl getenv
+launchctl kickstart
+launchctl kickstart -k
+launchctl kill
+launchctl limit
+launchctl list
+launchctl load
+launchctl load -F
+launchctl load -w
+launchctl managername
+launchctl print
+launchctl print system
+launchctl procinfo
+launchctl reboot
+launchctl remove
+launchctl setenv
+launchctl start
+launchctl stop
+launchctl submit
+launchctl submit -l
+launchctl unload
+launchctl unload -w
+load script
+log collect
+log config
+log erase
+log erase --all
+log show
+log show --predicate
+log stream
+mdfind -0
+mdfind -count
+mdfind -live
+mdfind -name
+mdfind -onlyin
+mdls -name
+mdls -raw
+mdutil -E
+mdutil -a
+mdutil -a -i off
+mdutil -d
+mdutil -i off
+mdutil -i on
+mdutil -s
+mount volume
+networksetup -getairportnetwork
+networksetup -getautoproxyurl
+networksetup -getcomputername
+networksetup -getdnsservers
+networksetup -getinfo
+networksetup -getmacaddress
+networksetup -getsecurewebproxy
+networksetup -getwebproxy
+networksetup -listallhardwareports
+networksetup -listallnetworkservices
+networksetup -listnetworkserviceorder
+networksetup -listpreferredwirelessnetworks
+networksetup -removepreferredwirelessnetwork
+networksetup -setairportnetwork
+networksetup -setairportpower
+networksetup -setautoproxyurl
+networksetup -setcomputername
+networksetup -setdnsservers
+networksetup -setmanual
+networksetup -setnetworkserviceenabled
+networksetup -setproxyautodiscovery
+networksetup -setproxybypassdomains
+networksetup -setsearchdomains
+networksetup -setsecurewebproxy
+networksetup -setsecurewebproxystate
+networksetup -setsocksfirewallproxy
+networksetup -setv6off
+networksetup -setwebproxy
+networksetup -setwebproxystate
+nvram -c
+nvram -d
+nvram -d boot-args
+nvram -f
+nvram -p
+nvram -x
+nvram boot-args
+open --args
+open --env
+open -W
+open -a
+open -a Terminal
+open -b
+open -g
+open -j
+open -n
+open location
+osacompile -e
+osacompile -o
+osacompile -x
+osascript -e
+osascript -i
+osascript -l JavaScript
+osascript -l JavaScript -e
+osascript -s
+pfctl -E
+pfctl -F all
+pfctl -a
+pfctl -d
+pfctl -f
+pfctl -s rules
+pfctl -sr
+pkgutil --check-signature
+pkgutil --expand
+pkgutil --expand-full
+pkgutil --forget
+pkgutil --pkgs
+plutil -convert binary1
+plutil -convert json
+plutil -convert xml1
+plutil -convert xml1 -o
+plutil -extract
+plutil -insert
+plutil -lint
+plutil -p
+plutil -remove
+plutil -replace
+pmset -a
+pmset -a displaysleep 0
+pmset -a hibernatemode 0
+pmset -a sleep 0
+pmset -a womp
+pmset -g
+pmset -g batt
+pmset -g log
+pmset displaysleepnow
+pmset noidle
+pmset repeat
+pmset schedule
+pmset sleepnow
+profiles install
+profiles list
+profiles remove
+profiles show
+profiles status
+pwpolicy -clearaccountpolicies
+pwpolicy -getaccountpolicies
+pwpolicy -setaccountpolicies
+pwpolicy -u
+run script
+sandbox-exec -f
+sandbox-exec -n
+sandbox-exec -p
+screencapture -C
+screencapture -T
+screencapture -l
+screencapture -x
+screencapture -x -t jpg
+scutil --dns
+scutil --get ComputerName
+scutil --get HostName
+scutil --get LocalHostName
+scutil --nc list
+scutil --nc status
+scutil --proxy
+scutil --set ComputerName
+scutil --set HostName
+scutil -r
+scutil -w
+security add-certificates
+security add-generic-password
+security add-internet-password
+security add-trusted-cert
+security add-trusted-cert -d -r trustRoot
+security authorizationdb read
+security authorizationdb write
+security authorize
+security cms
+security create-keychain
+security default-keychain
+security delete-certificate
+security delete-generic-password
+security delete-keychain
+security dump-keychain
+security dump-keychain -d
+security dump-trust-settings
+security execute-with-privileges
+security export
+security find-certificate
+security find-certificate -a
+security find-generic-password
+security find-generic-password -g
+security find-generic-password -w
+security find-identity
+security find-internet-password
+security find-internet-password -g
+security import
+security list-keychains
+security lock-keychain
+security login-keychain
+security remove-trusted-cert
+security set-key-partition-list
+security set-keychain-password
+security set-keychain-settings
+security show-keychain-info
+security unlock-keychain
+security unlock-keychain -p
+security user-trust-settings-enable
+security verify-cert
+set the clipboard to
+set volume
+shutdown -h now
+shutdown -r now
+softwareupdate --download
+softwareupdate --install
+softwareupdate --install-rosetta
+softwareupdate --install-rosetta --agree-to-license
+softwareupdate --list
+softwareupdate --schedule
+spctl --add
+spctl --add --label
+spctl --assess
+spctl --assess --type execute
+spctl --disable
+spctl --global-disable
+spctl --global-enable
+spctl --remove
+spctl --status
+sudo -S
+sudo -k
+sudo -l
+sudo -n
+sw_vers --productVersion
+sw_vers -buildVersion
+sw_vers -productName
+sw_vers -productVersion
+sysctl -a
+sysctl -n
+sysctl -n hw.memsize
+sysctl -n hw.ncpu
+sysctl -n kern.boottime
+sysctl -n kern.hostname
+sysctl -n kern.osrelease
+sysctl -n kern.osversion
+sysctl -n machdep.cpu.brand_string
+sysctl -w
+system info
+system_profiler -detailLevel
+system_profiler -detailLevel mini
+system_profiler -json
+system_profiler -listDataTypes
+system_profiler -xml
+system_profiler SPNetworkDataType
+system_profiler SPSoftwareDataType
+systemsetup -f -setremotelogin on
+systemsetup -getcomputername
+systemsetup -getremoteappleevents
+systemsetup -getremotelogin
+systemsetup -setcomputersleep
+systemsetup -setcomputersleep Never
+systemsetup -setdisplaysleep
+systemsetup -setremoteappleevents on
+systemsetup -setremotelogin off
+systemsetup -setremotelogin on
+systemsetup -setsleep
+systemsetup -setstartupdisk
+systemsetup -setwakeonnetworkaccess
+tccutil reset
+tccutil reset All
+tell application "Finder"
+tell application "System Events"
+the clipboard
+tmutil addexclusion
+tmutil addexclusion -p
+tmutil delete
+tmutil deletelocalsnapshots
+tmutil destinationinfo
+tmutil disable
+tmutil enable
+tmutil listbackups
+tmutil listlocalsnapshotdates
+tmutil listlocalsnapshots
+tmutil localsnapshot
+tmutil removedestination
+tmutil snapshot
+tmutil stopbackup
+tmutil thinlocalsnapshots
+with administrator privileges
+with hidden answer
+xattr -c
+xattr -d
+xattr -d -r
+xattr -l
+xattr -p
+xattr -r -d
+xattr -w
+xcode-select --install

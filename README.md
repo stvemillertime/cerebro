@@ -313,7 +313,17 @@ namespaces: `Win32_Process`, `Win32_ShadowCopy`, `root\cimv2`) and `windows_com_
 (33 names that a script creates an object by: `WScript.Shell`, `Schedule.Service`). Each
 string is one a Windows header defines or a page of Microsoft's documentation holds
 (`lists/sources/` names the page). Windows reads these strings in either case and a list
-holds one spelling of each; a pipeline that ends in `nocase` matches the others. Mind the
+holds one spelling of each; a pipeline that ends in `nocase` matches the others. For macOS
+there are three, to use with `--macho`: `macos_api_functions` (1,278 names: the system
+calls, the Mach calls that reach another process such as `task_for_pid` and
+`mach_vm_write`, dyld's `NSCreateObjectFileImageFromMemory`, the keychain and
+authorization calls of Security, the Objective-C runtime, IOKit, and the calls that watch
+the keyboard and the screen such as `CGEventTapCreate`), `macos_system_paths` (155: the
+`LaunchAgents` and `LaunchDaemons` folders, `DYLD_INSERT_LIBRARIES`, `@executable_path`,
+`com.apple.quarantine`) and `macos_shell_commands` (481 fragments: `launchctl load`,
+`osascript -e`, `do shell script`, `security find-generic-password`, `xattr -d`,
+`csrutil disable`, `tmutil deletelocalsnapshots`). Many names of functions are short, as
+on Linux: add `--min-quality good`. Mind the
 budget: patterns multiply by the number of inputs, and a list of several hundred names is
 for a pipeline or two (`-t`), not for a whole set.
 
