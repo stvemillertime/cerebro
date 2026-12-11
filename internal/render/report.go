@@ -19,6 +19,13 @@ type Report struct {
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
 	Yar         string            `json:"yar"`   // the rules; empty when they are divided into several files
 	Files       []File            `json:"files"` // the rules as the files YARA-X can compile; normally one
+	// Written says whether the run succeeded, and so whether yar and files hold its rules.
+	// A failed run wrote nothing: its yar is empty and it has no files.
+	Written bool `json:"written"`
+	// Rejected is the rules of a failed run, as files would have held them. They are for
+	// reading with the diagnostics (a YARA-X error's line and column are places in them),
+	// not for scanning with.
+	Rejected []File `json:"rejected,omitempty"`
 }
 
 // File is one output file: rules that fit in a single YARA-X compilation.
@@ -52,7 +59,11 @@ func metaJSON(r *gen.Rule) map[string]any {
 // NewReport assembles the report.
 func NewReport(res *gen.Result, v validate.Report, yar string, files []File, exit int) Report {
 	rep := Report{Version: gen.Version, ExitCode: exit, Validation: v, Patterns: res.Patterns, Diagnostics: res.Diagnostics, Yar: yar,
-		Files: files, Rules: []ruleJSON{}}
+		Files: files, Rules: []ruleJSON{}, Written: exit == 0}
+	if !rep.Written {
+		// Rules that failed are not where a reader looks for rules to use.
+		rep.Yar, rep.Files, rep.Rejected = "", nil, files
+	}
 	if rep.Files == nil {
 		rep.Files = []File{}
 	}
@@ -112,5 +123,10 @@ func (r Report) JSONL(w io.Writer) error {
 			return err
 		}
 	}
-	return line("summary", map[string]any{"version": r.Version, "exitCode": r.ExitCode, "validation": r.Validation, "yar": r.Yar})
+	for _, x := range r.Rejected {
+		if err := line("rejected", x); err != nil {
+			return err
+		}
+	}
+	return line("summary", map[string]any{"version": r.Version, "exitCode": r.ExitCode, "validation": r.Validation, "yar": r.Yar, "written": r.Written})
 }

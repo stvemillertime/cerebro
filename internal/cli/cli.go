@@ -686,9 +686,9 @@ func (e env) gen(args []string, estimateOnly bool) int {
 	case code != ExitOK:
 		// Rules that failed are not written anywhere a scanner could pick them up, and what
 		// an earlier run left at the -o path stays. The JSON report carries them with the
-		// reasons.
+		// reasons, as rejected.
 		if !g.quiet && p.rules > 0 {
-			fmt.Fprintln(e.stderr, "cerebro: the run failed, so no rules were written (--format json gives them with the diagnostics)")
+			fmt.Fprintln(e.stderr, "cerebro: the run failed, so no rules were written (--format json gives them, as rejected, with the diagnostics)")
 		}
 	case len(p.files) > 1:
 		if err := p.commit(); err != nil {

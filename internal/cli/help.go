@@ -74,10 +74,14 @@ Plan, then generate
   validation.status is ok, failed or skipped (skipped carries a reason: YARA-X not found).
   files holds the rules as YARA-X-compilable files; normally one, equal to yar. When the
   rules are divided (output/split) yar is empty and each file has its own yar.
+  written is true when the run exits 0 and yar and files hold its rules. A failed run has
+  written false, an empty yar and no files; what it made is in rejected (the form of
+  files), to read with the diagnostics and not to scan with.
 
 Write and check
   Rules are written only by a run that exits 0. A failed run writes nothing to -o or to
-  standard output and leaves an earlier -o file as it was.
+  standard output and leaves an earlier -o file as it was. With --format json its report
+  goes to standard output, with -o too.
   cerebro check --json FILE... version, engine, exitCode, files (path, status pass, warn
                                or fail, diagnostics), diagnostics
   cerebro version --json       version, commit, date, engine

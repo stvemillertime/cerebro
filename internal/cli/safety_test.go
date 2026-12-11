@@ -76,10 +76,35 @@ func TestFailedRunWritesNoRules(t *testing.T) {
 			if code, out, _ := run("", args...); code != c.code || out != "" {
 				t.Errorf("standard output of the failed run (exit %d):\n%s", code, out)
 			}
-			// The JSON report is what says why, so it is written, with the rules in it.
+			// The JSON report is what says why, so it is written. It says that no rules
+			// were, and holds none where the rules of a good run are: what was made is
+			// under rejected, for reading with the diagnostics.
 			code, out, _ := run("", append(args, "--format", "json")...)
-			if rep := parse(t, out); code != c.code || rep.ExitCode != c.code || len(rep.Diagnostics) == 0 {
+			rep := parse(t, out)
+			if code != c.code || rep.ExitCode != c.code || len(rep.Diagnostics) == 0 {
 				t.Errorf("json: exit %d, report exit %d, %d diagnostics", code, rep.ExitCode, len(rep.Diagnostics))
+			}
+			if rep.Written || rep.Yar != "" || len(rep.Files) != 0 {
+				t.Errorf("json: written %v, yar %q, %d files", rep.Written, rep.Yar, len(rep.Files))
+			}
+			if len(rep.Rules) > 0 && (len(rep.Rejected) != 1 || !strings.Contains(rep.Rejected[0].Yar, "rule "+rep.Rules[0].Name)) {
+				t.Errorf("json: %d rules were made and rejected is %+v", len(rep.Rules), rep.Rejected)
+			}
+			// With -o the report still goes to standard output, and the file stays.
+			code, out, _ = run("", append(args, "--format", "json", "-o", path)...)
+			if again := parse(t, out); code != c.code || again.Written || len(again.Diagnostics) == 0 {
+				t.Errorf("json with -o: exit %d, report on standard output:\n%s", code, out)
+			}
+			if b, _ := os.ReadFile(path); string(b) != earlier {
+				t.Errorf("the failed run overwrote the earlier rules with its report:\n%s", b)
+			}
+			// One object a line says the same in its summary, and has no file lines.
+			_, out, _ = run("", append(args, "--format", "jsonl", "-o", path)...)
+			if strings.Contains(out, `"type":"file"`) || !strings.Contains(out, `"written":false`) || !strings.Contains(out, `"yar":""`) {
+				t.Errorf("jsonl: the summary of a failed run:\n%s", out)
+			}
+			if b, _ := os.ReadFile(path); string(b) != earlier {
+				t.Errorf("the failed run overwrote the earlier rules with its lines:\n%s", b)
 			}
 		})
 	}
@@ -119,6 +144,13 @@ func TestGoodRunReplacesTheFile(t *testing.T) {
 	}
 	if fi, err := os.Stat(path); runtime.GOOS != "windows" && (err != nil || fi.Mode().Perm() != 0o600) { // Windows has no such modes
 		t.Errorf("the file an earlier run left had mode 0600; now %v (%v)", fi.Mode().Perm(), err)
+	}
+	// The JSON report of a good run goes where -o says, and says the rules are in it.
+	report := filepath.Join(dir, "report.json")
+	code, out, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "reverse", "-q", "--validate", "none", "--format", "json", "-o", report)
+	b, _ := os.ReadFile(report)
+	if rep := parse(t, string(b)); code != ExitOK || out != "" || !rep.Written || !strings.Contains(rep.Yar, "$VirtualAlloc_reverse") || len(rep.Files) != 1 || len(rep.Rejected) != 0 {
+		t.Errorf("json to -o: exit %d, standard output %q, standard error %q, report:\n%s", code, out, errOut, b)
 	}
 	// A path that is not a regular file is written to, not replaced.
 	if code, _, errOut := run("", "gen", "-s", "VirtualAlloc", "-t", "reverse", "-q", "--validate", "none", "-o", os.DevNull); code != ExitOK {
