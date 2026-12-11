@@ -13,7 +13,7 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 
 | Set | Pipelines | What it holds |
 |---|---|---|
-| `default` | 72 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm. |
+| `default` | 72 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm (with --arch, for the architectures it names). |
 | `modifiers` | 5 | Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each. |
 | `rearrange` | 5 | The same bytes in a different order. |
 | `substitute` | 5 | Letter-substitution ciphers. |

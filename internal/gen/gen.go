@@ -496,6 +496,19 @@ func foldTwins(o Options, pls []*pipeline.Pipeline, res *Result) ([]*pipeline.Pi
 		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Info, "arch/filtered",
 			"--arch %s left out %d stack-string pipeline(s) for other architectures: %s", strings.Join(o.Archs, ","), len(dropped), quoteList(dropped)))
 	}
+	// An architecture that --arch names and no pipeline is for: the run was asked for its
+	// stack strings and writes none.
+	var unused []string
+	for _, id := range o.Archs {
+		if !slices.ContainsFunc(kept, func(pl *pipeline.Pipeline) bool { return pl.Arch == id }) {
+			unused = append(unused, id)
+		}
+	}
+	if len(unused) > 0 {
+		res.Diagnostics = append(res.Diagnostics, diag.New(diag.Warning, "arch/unused",
+			"--arch %s: this run has no stack-string pipeline for %s, so no rule is written for it; --set stack, or the default set, has them",
+			strings.Join(o.Archs, ","), strings.Join(unused, ", ")))
+	}
 	if o.ArchGate {
 		stack := false
 		for _, pl := range kept {

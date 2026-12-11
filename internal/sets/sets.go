@@ -3,6 +3,7 @@ package sets
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -223,6 +224,63 @@ var stackMain = []string{
 	"stack_arm(load,size=1)", "stack_arm(load,size=4)", "stack_arm(load,size=4,order=rev)",
 }
 
+// mainArchs are the architectures stackMain is for.
+var mainArchs = []string{"x86", "x64", "arm64", "arm"}
+
+// StackShort is stackMain for the architectures --arch names that it has nothing for:
+// the default set with --arch mips would otherwise hold no stack-string form at all, as
+// --arch leaves out those of other architectures. For each it is the forms that find
+// what the whole stack set finds in compiler output for it, at about a third of the
+// pipelines: a chunk of each size at a time, the 4-byte one also last chunk first, and
+// the larger ones with other code between a load and its store; chunks of mixed sizes,
+// plain and as an optimiser writes them, with the terminator in the last chunk and other
+// code between; overlapping windows; what GCC writes for SuperH without optimisation
+// (rebase); and where code schedules the loads out of the string's order, the parts
+// form. Each is spelled as stackForms spells it.
+func StackShort(ids []string) []string {
+	var out []string
+	for _, id := range ids {
+		a, ok := arch.Get(id)
+		if !ok || slices.Contains(mainArchs, id) {
+			continue
+		}
+		forms := a.Forms()
+		main := "load"
+		if slices.Contains(forms, "store") {
+			main = "store"
+		}
+		add := func(format string, args ...any) { out = append(out, "stack_"+id+fmt.Sprintf(format, args...)) }
+		for _, n := range a.Sizes(main) {
+			if !a.General(n) {
+				continue
+			}
+			add("(%s,size=%d)", main, n)
+			if n == 4 {
+				add("(%s,size=%d,order=rev)", main, n)
+			}
+			if n >= 4 {
+				add("(%s,size=%d,%s)", main, n, stackGap)
+			}
+		}
+		if slices.Contains(forms, "rebase") {
+			add("(rebase,size=1)")
+		}
+		if slices.Contains(forms, "mixed") {
+			add("(mixed)")
+			add("(mixed,nul=1,%s)", stackGap)
+		}
+		if slices.Contains(forms, "windowed") {
+			add("(windowed)")
+		}
+		if slices.Contains(forms, "parts") {
+			for _, n := range a.Sizes("parts") {
+				add("(parts,size=%d)", n)
+			}
+		}
+	}
+	return out
+}
+
 func has(list []int, n int) bool {
 	for _, x := range list {
 		if x == n {
@@ -371,7 +429,7 @@ func cat(lists ...[]string) []string {
 }
 
 var all = []Set{
-	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm.",
+	{"default", "A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm (with --arch, for the architectures it names).",
 		cat(modifiers, rearrange, substitute, unkeyed, arith, encodings, script, stackMain)},
 	{"modifiers", "Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each.", modifiers},
 	{"rearrange", "The same bytes in a different order.", rearrange},

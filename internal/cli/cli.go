@@ -67,7 +67,8 @@ What to generate:
                    Ranges multiply: check with cerebro estimate. A final xor is every
                    key in one pattern; xorb is XOR as a middle step, one pattern per key
   --arch LIST      keep stack-string patterns only for these architectures, e.g. x64,arm64
-                   (default: all; see: cerebro list)
+                   (default: all; see: cerebro list). The default set gains the main
+                   forms of an architecture named here that it has none for, e.g. mipsel
   --no-xor-case    leave key 0x20 out of every range of single-byte XOR keys. Under that
                    key letters only change case ("calc" matches plain CALC), which is
                    noise when the strings are names that programs also hold in the other
@@ -445,6 +446,14 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	ps, err := sets.Expand(g.set)
 	if err != nil {
 		return g, err
+	}
+	// The default set has stack-string forms for four architectures. --arch with another
+	// asks for that one's: without this the run would hold none, and say so only in a note.
+	for _, name := range strings.Split(g.set, ",") {
+		if strings.TrimSpace(name) == "default" {
+			ps = append(ps, sets.StackShort(g.o.Archs)...)
+			break
+		}
 	}
 	if g.o.NoXorCase {
 		ps = sets.NoCaseFlip(ps)

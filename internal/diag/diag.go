@@ -57,6 +57,7 @@ type Code struct {
 var Codes = []Code{
 	{"arch/filtered", Info, "--arch left out stack-string pipelines for other architectures"},
 	{"arch/folded", Info, "an architecture gives the same patterns as its twin (mips64 and mips, say), so only the twin's rule is written"},
+	{"arch/unused", Warning, "--arch names an architecture that the run has no stack-string pipeline for"},
 	{"budget/exceeded", Error, "more patterns than --max-patterns; nothing written; check with cerebro estimate, raise the budget or narrow the sets"},
 	{"compat/alphabet", Error, "a base64 alphabet that YARA-X or Cerebro cannot use"},
 	{"compat/base64-short", Error, "the base64 modifier needs at least 3 bytes"},
