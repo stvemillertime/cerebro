@@ -277,6 +277,22 @@ list. The run says how many lines it read so, as the notes `input/hash-line` and
 `input/trimmed`, on standard error and in the JSON report. A string that starts or ends
 with white space goes in with `-s` or `--hex`.
 
+**From FLOSS.** `--from-floss FILE.json` takes its strings from a result document of
+[FLOSS](https://github.com/mandiant/flare-floss) (`floss -j`) or floss-go (`floss-go -j`,
+one document or one a line): the stack strings, tight strings and decoded strings, each
+once, without those the file also holds as plain strings (a plain-text rule finds
+those). With no `--set`, `-t` or `--arch` it looks for them as other code would build
+them: `--set stack`, and `tight` too when the document has tight strings (the tight set
+is some thirty times the patterns), for the architecture floss-go names (`arm` and
+`thumb` for 32-bit ARM), or `x86,x64` for a FLOSS document, which names none. The note
+`input/floss` gives the counts and the choice. Decoded strings come from a routine whose cipher the
+document does not name, so for them a set such as `decoded` has to be asked for. The
+strings of a large sample can run over `--max-patterns`: narrow them first, or raise it.
+
+```sh
+floss-go -j sample.bin | cerebro gen --from-floss - -o hidden.yar
+```
+
 ## For agents
 
 Cerebro is meant to be driven by programs. `cerebro help agents` prints this contract from
@@ -358,7 +374,7 @@ the binary, with every diagnostic code and its meaning.
   in `cerebro help agents`, are `arch/filtered`, `arch/folded`, `arch/unused`, `budget/exceeded`, `compat/alphabet`,
   `compat/base64-short`, `compat/blocked`, `compat/case-sensitive`, `compat/xor-fullword`,
   `condition/invalid`, `condition/unreachable`, `gate/mixed`, `gate/unavailable`,
-  `gate/unused`, `hash/chance`, `hash/condition`, `input/hash-line`, `input/non-ascii`,
+  `gate/unused`, `hash/chance`, `hash/condition`, `input/floss`, `input/hash-line`, `input/non-ascii`,
   `input/not-utf8`, `input/trimmed`, `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `pattern/duplicate`,
   `pattern/empty`, `pattern/low-quality`, `pattern/render`, `pattern/short`,
   `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,

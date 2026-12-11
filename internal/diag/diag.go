@@ -71,6 +71,7 @@ var Codes = []Code{
 	{"gate/unused", Warning, "--arch-gate was given but the run has no stack-string pipelines"},
 	{"hash/chance", "info|warning", "4-byte hash values left out: one alone matches by chance about once per 4 GB"},
 	{"hash/condition", Info, "a hash rule counts its 4-byte values two at a time, from two names under one algorithm"},
+	{"input/floss", Info, "how many strings --from-floss took from a FLOSS result document, and the set and architectures it chose"},
 	{"input/hash-line", Info, "lines of a file or of standard input that start with # are taken as strings; # is a comment only in a built-in list"},
 	{"input/non-ascii", Info, "the input has characters outside ASCII and is read as UTF-8; give code-page bytes with --hex"},
 	{"input/not-utf8", Warning, "the input has bytes outside ASCII and is not valid UTF-8; it is taken as bytes"},

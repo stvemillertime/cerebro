@@ -60,6 +60,10 @@ Inputs (any mix; with none given, lines are read from standard input):
                    of a line is not
   --list NAME      a built-in wordlist, or a path to one (see: cerebro list)
   --hex HEX        raw bytes given as hex (repeatable)
+  --from-floss F   the stack, tight and decoded strings of a FLOSS result document
+                   (floss -j or floss-go -j; - for standard input; repeatable). With no
+                   --set, -t or --arch: --set stack for the file's architecture, and
+                   tight too when the document has tight strings
 
 What to generate:
   --set NAMES      comma-separated sets (default: default)
@@ -295,6 +299,8 @@ func isTerminal(r io.Reader) bool {
 
 type genFlags struct {
 	strs, files, lists, hexes, pipes, tags, metas multi
+	flosses                                       multi
+	floss                                         []string // the architectures --from-floss chose
 	set, format, out, validate, yaraX, archs      string
 	strict, quiet                                 bool
 	noBudget                                      bool   // --set all with no --max-patterns given
@@ -312,6 +318,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.Var(&g.files, "f", "")
 	fl.Var(&g.lists, "list", "")
 	fl.Var(&g.hexes, "hex", "")
+	fl.Var(&g.flosses, "from-floss", "")
 	fl.Var(&g.pipes, "t", "")
 	fl.Var(&g.tags, "tag", "")
 	fl.Var(&g.metas, "meta", "")
@@ -388,6 +395,60 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	if !gen.ConditionOK(g.o.Condition) {
 		return g, fmt.Errorf("--condition must be any, all or a positive number, got %q", g.o.Condition)
 	}
+	// The strings FLOSS recovered from a file's code. They are read here, ahead of the
+	// other inputs, because with no set and no architecture asked for they choose both.
+	var recovered, took []string
+	flossStdin, tight := false, false
+	choose := g.set == "" && len(g.pipes) == 0 && g.archs == ""
+	for _, f := range g.flosses {
+		r := e.stdin
+		if f != "-" {
+			fh, err := os.Open(f)
+			if err != nil {
+				return g, err
+			}
+			defer func() { _ = fh.Close() }() // read, not written
+			r = fh
+		} else {
+			f, flossStdin = "standard input", true
+		}
+		got, err := readFloss(r)
+		if err != nil {
+			return g, fmt.Errorf("--from-floss %s: %v", f, err)
+		}
+		recovered = append(recovered, got.strings...)
+		tight = tight || got.tight > 0
+		if choose {
+			// Hidden strings are looked for as other code would build them, for the
+			// architecture of the file they came from.
+			switch {
+			case len(got.archs) > 0:
+				g.floss = append(g.floss, got.archs...)
+			case got.withoutArch == got.documents: // FLARE FLOSS, which analyses x86 and x64 code and names neither
+				g.floss = append(g.floss, "x86", "x64")
+			default:
+				return g, fmt.Errorf("--from-floss %s: Cerebro has no stack-string table for the file's architecture (%s); give --set, -t or --arch", f, strings.Join(got.noTable, ", "))
+			}
+		}
+		took = append(took, fmt.Sprintf("%d string(s) taken from %s: %d stack, %d tight, %d decoded; %d more left out, which the file also holds as plain strings",
+			len(got.strings), f, got.stack, got.tight, got.decoded, got.plain))
+	}
+	chose := ""
+	if len(g.floss) > 0 {
+		// The stack set, and the tight set when a document has tight strings: it is some
+		// thirty times the stack set's patterns, so it is not taken for nothing.
+		g.set = "stack"
+		if tight {
+			g.set = "stack,tight"
+		}
+		slices.Sort(g.floss)
+		g.floss = slices.Compact(g.floss)
+		g.archs = strings.Join(g.floss, ",")
+		chose = fmt.Sprintf("; --set %s is taken for them, for %s (give --set, -t or --arch for another choice)", g.set, strings.Join(g.floss, ", "))
+	}
+	for _, m := range took {
+		g.notes = append(g.notes, diag.New(diag.Info, "input/floss", "%s%s", m, chose))
+	}
 	if g.archs != "" {
 		ids, err := arch.ParseList(g.archs)
 		if err != nil {
@@ -436,7 +497,10 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		}
 		add(s)
 	}
-	stdinUsed := false
+	for _, v := range recovered {
+		add(v)
+	}
+	stdinUsed := flossStdin
 	for _, f := range g.files {
 		r := e.stdin
 		if f != "-" {
@@ -498,6 +562,9 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 			add(l)
 		}
 		g.notes = append(g.notes, counts.notes("standard input")...)
+	}
+	if len(g.o.Inputs) == 0 && len(g.flosses) > 0 {
+		return g, fmt.Errorf("--from-floss: the document holds no stack, tight or decoded string that the file does not also hold as a plain string")
 	}
 	if len(g.o.Inputs) == 0 {
 		return g, fmt.Errorf("no input: give strings with -s, -f, --list or --hex, or pipe one per line on standard input")
