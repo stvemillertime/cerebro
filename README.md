@@ -178,9 +178,9 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
-| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 590 for all 27 architectures, 41 for x64 |
-| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 29,400 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 35,000 for all 27 architectures, most of them stack and tight strings |
+| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 41 for x64 |
+| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 32,400 for all 27, so use `--arch` |
+| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 38,400 for all 27 architectures, most of them stack and tight strings |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex
@@ -468,10 +468,11 @@ mutation's limit, and rule comments repeat it per pattern.
   prefix, so an x64 pattern also matches what the x86 pattern matches and one stack string
   is usually reported by both rules. `--arch` keeps one of them; `--arch-gate` ties each
   rule to files of its own architecture. A rule of `parts` is always tied so; see below.
-- **Five architectures share a twin's rule.** MIPS64 code is MIPS32 code as far as a stack
-  string goes, and the same holds for `mips64el`/`mipsel`, `ppc64`/`ppc`, `ppc64le`/`ppcle`
-  and `sparc64`/`sparc`: the patterns are identical and only the file header tells the two
-  apart. So without `--arch-gate` the 64-bit one has no rule of its own; the twin's rule
+- **Three architectures share a twin's rule.** PowerPC64 code is 32-bit PowerPC code as
+  far as a stack string goes, and the same holds for `ppc64le`/`ppcle` and
+  `sparc64`/`sparc`: the patterns are identical and only the file header tells the two
+  apart. (MIPS64 has a rule of its own: the Go compiler loads immediates there with
+  `daddiu`, which MIPS32 does not have.) So without `--arch-gate` the 64-bit one has no rule of its own; the twin's rule
   stands for both and says so in `cerebro_arch`. `--arch-gate` gives each its rule, and so
   does naming it in `--arch`.
 - **Patterns that match the same bytes are merged.** Under the full `xor` modifier many

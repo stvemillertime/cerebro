@@ -356,7 +356,7 @@ func stackSet(t *testing.T) []string {
 // An architecture that names a twin must give exactly the twin's patterns: that is what
 // lets the twin's rule stand for both when no header gate tells them apart.
 func TestTwinArchitecturesGiveTheSamePatterns(t *testing.T) {
-	pls := append(stackSet(t), "xorb(1-3) | stack_mips64(load,size=4)", "xorb(1-3) | stack_mips(load,size=4)")
+	pls := append(stackSet(t), "xorb(1-3) | stack_sparc64(load,size=4)", "xorb(1-3) | stack_sparc(load,size=4)")
 	res := Generate(Options{Inputs: inputs("VirtualAlloc"), Pipelines: pls, ArchGate: true})
 	by := map[string][]string{}
 	for _, p := range res.Patterns {
@@ -376,8 +376,8 @@ func TestTwinArchitecturesGiveTheSamePatterns(t *testing.T) {
 			t.Errorf("%s (%d patterns) does not give the patterns of its twin %s (%d)", a.ID, len(by[a.ID]), a.Twin, len(by[a.Twin]))
 		}
 	}
-	if twins != 5 {
-		t.Errorf("%d architectures name a twin, want mips64, mips64el, ppc64, ppc64le and sparc64", twins)
+	if twins != 3 { // MIPS64 was one until it had daddiu, which MIPS32 has not
+		t.Errorf("%d architectures name a twin, want ppc64, ppc64le and sparc64", twins)
 	}
 }
 
@@ -399,7 +399,7 @@ func TestTwinArchitecturesFold(t *testing.T) {
 		}
 		return ""
 	}
-	const base, twin = "cerebro_str_VirtualAlloc_stack_mips", "cerebro_str_VirtualAlloc_stack_mips64"
+	const base, twin = "cerebro_str_VirtualAlloc_stack_sparc", "cerebro_str_VirtualAlloc_stack_sparc64"
 
 	// By default the twin is not emitted, the rule that stands for it says so, and so
 	// does a diagnostic.
@@ -407,8 +407,8 @@ func TestTwinArchitecturesFold(t *testing.T) {
 	if rs[twin] != nil || rs[base] == nil {
 		t.Fatalf("default: want %s without %s", base, twin)
 	}
-	if got := metaOf(rs[base], "cerebro_arch"); got != "mips, mips64" {
-		t.Errorf("cerebro_arch = %q, want \"mips, mips64\"", got)
+	if got := metaOf(rs[base], "cerebro_arch"); got != "sparc, sparc64" {
+		t.Errorf("cerebro_arch = %q, want \"sparc, sparc64\"", got)
 	}
 	if got := metaOf(rs["cerebro_str_VirtualAlloc_stack_x86"], "cerebro_arch"); got != "" {
 		t.Errorf("x86 has no twin, got cerebro_arch = %q", got)
@@ -422,15 +422,15 @@ func TestTwinArchitecturesFold(t *testing.T) {
 			}
 		}
 	}
-	if folded != 5 {
-		t.Errorf("%d arch/folded diagnostics, want one for each of the 5 twins", folded)
+	if folded != 3 {
+		t.Errorf("%d arch/folded diagnostics, want one for each of the 3 twins", folded)
 	}
-	for _, name := range []string{"mips64el", "ppc64", "ppc64le", "sparc64"} {
+	for _, name := range []string{"ppc64", "ppc64le", "sparc64"} {
 		if rs["cerebro_str_VirtualAlloc_stack_"+name] != nil {
 			t.Errorf("default: stack_%s was emitted", name)
 		}
 	}
-	for _, name := range []string{"riscv64", "arm64be", "x64"} { // these differ from their relatives
+	for _, name := range []string{"riscv64", "arm64be", "x64", "mips64", "mips64el"} { // these differ from their relatives
 		if rs["cerebro_str_VirtualAlloc_stack_"+name] == nil {
 			t.Errorf("default: stack_%s is missing", name)
 		}
@@ -442,21 +442,21 @@ func TestTwinArchitecturesFold(t *testing.T) {
 		t.Errorf("--arch-gate: want both rules and no cerebro_arch")
 	}
 	// Named in --arch, it is kept, with or without its twin.
-	rs, _ = rules(Options{Pipelines: stackSet(t), Archs: []string{"mips64"}})
+	rs, _ = rules(Options{Pipelines: stackSet(t), Archs: []string{"sparc64"}})
 	if rs[twin] == nil || rs[base] != nil {
-		t.Errorf("--arch mips64: want only %s", twin)
+		t.Errorf("--arch sparc64: want only %s", twin)
 	}
-	rs, _ = rules(Options{Pipelines: stackSet(t), Archs: []string{"mips", "mips64"}})
+	rs, _ = rules(Options{Pipelines: stackSet(t), Archs: []string{"sparc", "sparc64"}})
 	if rs[twin] == nil || rs[base] == nil {
-		t.Errorf("--arch mips,mips64: want both rules")
+		t.Errorf("--arch sparc,sparc64: want both rules")
 	}
 	// Asked for on its own in -t, it is kept: nothing else in the run stands for it.
-	rs, _ = rules(Options{Pipelines: []string{"stack_mips64(load)", "stack_mips(load,size=4)"}})
+	rs, _ = rules(Options{Pipelines: []string{"stack_sparc64(load)", "stack_sparc(load,size=4)"}})
 	if rs[twin] == nil || len(rs[twin].Patterns) != 1 {
-		t.Errorf("a lone stack_mips64 pipeline was folded")
+		t.Errorf("a lone stack_sparc64 pipeline was folded")
 	}
 	// Next to the same pipeline of its twin, it folds.
-	rs, _ = rules(Options{Pipelines: []string{"xorb(1-3) | stack_mips64(load)", "xorb(1-3) | stack_mips(load)"}})
+	rs, _ = rules(Options{Pipelines: []string{"xorb(1-3) | stack_sparc64(load)", "xorb(1-3) | stack_sparc(load)"}})
 	if rs[twin] != nil || rs[base] == nil || len(rs[base].Patterns) != 3 {
 		t.Errorf("the same pipeline for both twins was not folded")
 	}

@@ -93,30 +93,31 @@ func TestScoreHexByFixedBits(t *testing.T) {
 // hold near each other. The gate names the architectures folded into the rule too, other
 // stack rules stay ungated, and a parts rule no chosen format can name is left out.
 func TestPartsAlwaysGated(t *testing.T) {
-	o := Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"stack_mips(parts)", "stack_mips64(parts)", "stack_mips(load)"}}
+	o := Options{Inputs: inputs("VirtualAlloc"), Pipelines: []string{"stack_sparc(parts,size=4)", "stack_sparc64(parts,size=4)", "stack_sparc(load)"}}
 	res := Generate(o)
 	var parts, load string
 	for _, r := range res.Rules {
 		switch {
-		case strings.HasSuffix(r.Name, "_parts"):
+		case strings.Contains(r.Name, "_parts"):
 			parts = r.Condition
-		case strings.HasSuffix(r.Name, "stack_mips"):
+		case strings.HasSuffix(r.Name, "stack_sparc"):
 			load = r.Condition
 		}
 	}
-	mips := "uint32be(0) == 0x7f454c46 and uint8(4) == 1 and uint8(5) == 2 and uint16be(18) == 8"
-	mips64 := "uint32be(0) == 0x7f454c46 and uint8(4) == 2 and uint8(5) == 2 and uint16be(18) == 8"
-	if !strings.HasPrefix(parts, "("+mips+" or "+mips64+") and all of them and for any i") {
+	// ELF machine 2 is SPARC, 18 its V8+ form, and 43 SPARC V9.
+	sparc := "uint32be(0) == 0x7f454c46 and uint8(5) == 2 and (uint16be(18) == 2 or uint16be(18) == 18)"
+	sparc64 := "uint32be(0) == 0x7f454c46 and uint8(5) == 2 and uint16be(18) == 43"
+	if !strings.HasPrefix(parts, "("+sparc+" or "+sparc64+") and all of them and for any i") {
 		t.Errorf("parts: %s", parts)
 	}
 	if load != "any of them" {
 		t.Errorf("load: %s", load)
 	}
-	// Big-endian MIPS has no PE form: under --pe its parts rule is left out.
+	// SPARC has no PE form: under --pe its parts rule is left out.
 	o.PE = true
 	res = Generate(o)
 	for _, r := range res.Rules {
-		if strings.HasSuffix(r.Name, "_parts") {
+		if strings.Contains(r.Name, "_parts") {
 			t.Errorf("--pe kept %s: %s", r.Name, r.Condition)
 		}
 	}
