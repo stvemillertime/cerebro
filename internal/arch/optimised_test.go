@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -195,5 +196,70 @@ func TestPartsFindScheduledLoads(t *testing.T) {
 	// Architectures that store immediates have no use for it.
 	if _, err := must(t, "x64").Parts([]byte("VirtualAlloc"), Options{Form: "parts", Size: 1}); err == nil {
 		t.Error("x64 has a parts form")
+	}
+}
+
+// GCC at -O1, -O2 and -Os on ARM and PowerPC loads the characters of a string into
+// registers ahead of the stores, and stores a character that is used again from the
+// register it is already in. The byte-wise load form, which wants each store after its
+// load, does not find the string there. The one-byte parts do: each different character's
+// load, all within the span. See testdata/stackstrings/opt/arm-gcc and ppc-gcc.
+func TestOneBytePartsFindHoistedLoads(t *testing.T) {
+	for _, c := range []struct{ id, dir string }{{"arm", "arm-gcc"}, {"ppc", "ppc-gcc"}} {
+		a := must(t, c.id)
+		g, err := a.Parts([]byte("VirtualAlloc"), Options{Form: "parts", Size: 1})
+		if err != nil {
+			t.Fatalf("%s: %v", c.id, err)
+		}
+		if len(g.Parts) != 10 { // ten different characters
+			t.Errorf("%s: %d parts, want 10", c.id, len(g.Parts))
+		}
+		for i, p := range g.Parts {
+			if n := fixedCount(p.Tokens); n < minFixed {
+				t.Errorf("%s part %d has %d fixed bytes, under %d", c.id, i, n, minFixed)
+			}
+			for _, s := range p.Samples {
+				if ir.FindHex(p.Tokens, s) < 0 {
+					t.Errorf("%s part %d does not match its own sample", c.id, i)
+				}
+			}
+		}
+		for _, O := range []string{"O1", "O2", "Os"} {
+			data := optObject(t, c.dir, "volatile."+O)
+			lo, hi := len(data), -1
+			for i, p := range g.Parts {
+				at := ir.FindHex(p.Tokens, data)
+				if at < 0 {
+					t.Errorf("%s -%s: part %d is not in the object; see %s/volatile.%s.dis", c.id, O, i, c.dir, O)
+					continue
+				}
+				lo, hi = min(lo, at), max(hi, at)
+			}
+			if hi-lo > g.Span {
+				t.Errorf("%s -%s: the parts lie %d bytes apart, over the span %d", c.id, O, hi-lo, g.Span)
+			}
+			if O == "O1" {
+				continue // at -O1 some of these keep the string's order
+			}
+			if r, err := a.Emit([]byte("VirtualAlloc"), Options{Form: "load", Size: 1}); err != nil || ir.FindHex(r.Tokens, data) >= 0 {
+				t.Errorf("%s -%s: the byte-wise load form finds the string (%v): the fixture no longer shows what the parts are for", c.id, O, err)
+			}
+		}
+	}
+}
+
+// A two-byte load has one fixed byte, which is no part: Thumb's movs with its immediate is
+// a character followed by a byte from 0x20 to 0x27, which any text holds, and SuperH's mov
+// is a character followed by a byte from 0xe0 to 0xef.
+func TestNoOneBytePartsOfTwoByteLoads(t *testing.T) {
+	for _, id := range []string{"thumb", "thumbeb", "sh4", "sh4eb"} {
+		if slices.Contains(must(t, id).Sizes("parts"), 1) {
+			t.Errorf("%s offers one-byte parts", id)
+		}
+	}
+	for _, id := range []string{"arm", "armeb", "ppc", "ppcle", "ppc64", "ppc64le"} {
+		if !slices.Contains(must(t, id).Sizes("parts"), 1) {
+			t.Errorf("%s offers no one-byte parts", id)
+		}
 	}
 }
