@@ -54,6 +54,8 @@ type ruleBuild struct {
 	atoms    int                   // of the whole rule
 	patterns int                   // of the whole rule
 	held     []diag.Diagnostic     // warnings and errors that name the rule, while it is not known whether it will be divided
+	counted  bool                  // the rule's condition counts patterns across it (hash values): not divided at RulePatterns
+	forced   bool                  // a part was handed over because it was full: --max-atoms or MaxRulePatterns
 }
 
 // leanKey is what a counting run keeps of a pattern.
@@ -511,9 +513,17 @@ func (s *streamer) tell(d diag.Diagnostic, b *ruleBuild) {
 // patterns one rule takes, is divided there: the part that is full is handed over.
 func (s *streamer) add(b *ruleBuild, p *Pattern) {
 	r := b.rule
-	if !b.group && len(r.Patterns) > 0 && ((s.o.MaxAtoms > 0 && r.Atoms+p.Atoms > s.o.MaxAtoms) || len(r.Patterns) == MaxRulePatterns) {
-		s.handOver(b)
-		r = b.rule
+	b.counted = b.counted || p.Family == "hash"
+	if !b.group && len(r.Patterns) > 0 {
+		switch {
+		case (s.o.MaxAtoms > 0 && r.Atoms+p.Atoms > s.o.MaxAtoms) || len(r.Patterns) == MaxRulePatterns:
+			b.forced = true
+			s.handOver(b)
+			r = b.rule
+		case len(r.Patterns) >= RulePatterns && !b.counted && defaultCondition(s.o):
+			s.handOver(b)
+			r = b.rule
+		}
 	}
 	r.Patterns = append(r.Patterns, p)
 	if !s.o.CountOnly {
@@ -561,6 +571,15 @@ func (s *streamer) finish(b *ruleBuild) {
 		return
 	}
 	last := s.handOver(b)
+	if !b.forced {
+		// Divided only to compile faster: the parts fire on what the rule would have.
+		d := diag.New(diag.Info, "rule/parts", "rule %s holds %d patterns and is written as %d rules of at most %d, %s to %s: YARA-X compiles them much faster than one rule, and each fires on any of its patterns, as the one rule would",
+			b.name, b.patterns, b.parts, RulePatterns, b.first, last)
+		if s.file != nil {
+			s.file.Diagnostics = append(s.file.Diagnostics, d)
+		}
+		return
+	}
 	d := diag.New(diag.Warning, "rule/split", "rule %s holds about %d atoms, over the limit of %d for one file (--max-atoms), so it was divided into %s to %s",
 		b.name, b.atoms, s.o.MaxAtoms, b.first, last)
 	if s.o.MaxAtoms <= 0 || b.atoms <= s.o.MaxAtoms {
