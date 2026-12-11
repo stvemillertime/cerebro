@@ -15,9 +15,11 @@ const halfRange = "Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by t
 
 var keyRange = ParamSpec{Name: "k", Type: "range", Desc: "Starting key or range of keys, 0-255", Required: true, Bounded: true, Min: 0, Max: 255}
 
-var stepParam = ParamSpec{Name: "step", Type: "int", Desc: "How far the key moves from one byte to the next, 1-255", Default: 1, Bounded: true, Min: 1, Max: 255, Named: true}
+var stepParam = ParamSpec{Name: "step", Type: "range", Desc: "How far the key moves from one byte to the next, 1-255, or a range of steps", Default: 1, Bounded: true, Min: 1, Max: 255, Named: true}
 
-const stepNote = " step=n moves the key by n for each byte in place of 1; the same holds for it."
+const stepNote = " step=n moves the key by n for each byte in place of 1; the same holds for it. " +
+	"A step that is not known takes a range (step=1-255): one pattern for each key and step. That is thousands for one input (about 10,000 for xorinc(k=0-127,step=1-255) | xor(0-255), " +
+	"about 32,000 for addinc in its place), so no set holds a range of steps."
 
 // rolling builds a transform whose key changes with the position of the byte: f gets the
 // key and how far it has moved, which is the position times the step.
@@ -26,13 +28,25 @@ func rolling(id, label, desc string, exs []Example, f func(b byte, k, i int) byt
 		Params: []ParamSpec{keyRange, stepParam}, Examples: exs,
 		Apply: func(in []byte, p Params) ([]Variant, error) {
 			var out []Variant
-			step := p.Int("step")
+			steps := p.Expand("step")
+			// A string of one byte is the same under every step: the first stands for all.
+			seen := map[string]bool{}
 			for _, k := range p.Expand("k") {
-				b := make([]byte, len(in))
-				for i, c := range in {
-					b[i] = f(c, k.V, i*step)
+				for _, step := range steps {
+					b := make([]byte, len(in))
+					for i, c := range in {
+						b[i] = f(c, k.V, i*step.V)
+					}
+					if len(steps) > 1 && seen[string(b)] {
+						continue
+					}
+					seen[string(b)] = true
+					name := k.Name
+					if step.Name != "" {
+						name = strings.TrimPrefix(name+"_"+step.Name, "_")
+					}
+					out = append(out, Variant{Bytes: b, Name: name})
 				}
-				out = append(out, Variant{Bytes: b, Name: k.Name})
 			}
 			return out, nil
 		}}
