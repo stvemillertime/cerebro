@@ -60,11 +60,20 @@ func testSources(t *testing.T) sources {
 	write("win32json/api/Networking.WinSock.json", `{"Functions":[{"Name":"WSAStartup"},{"Name":"send"},{"Name":"WSAPoll"},{"Name":"ntohl"}]}`)
 	write("mingw/mingw-w64-crt/lib-common/ntdll.def.in", "LIBRARY \"ntdll.dll\"\nEXPORTS\nNtClose\nRtlGetSuiteMask\n")
 	write("mingw/mingw-w64-crt/lib32/psapi.def", "LIBRARY PSAPI.DLL\nEXPORTS\nGetMappedFileNameA@16\n")
-	s := sources{namespaces: map[string][]string{}, metadata: map[string]bool{}, exports: map[string]bool{}}
+	write("mingw/mingw-w64-crt/lib-common/msvcrt.def.in", "LIBRARY \"msvcrt.dll\"\nEXPORTS\nfopen\n_wfopen\n")
+	write("mingw/mingw-w64-crt/lib-common/api-ms-win-crt-stdio-l1-1-0.def", "LIBRARY api-ms-win-crt-stdio-l1-1-0\nEXPORTS\nfopen\n")
+	write("capa/nursery/a.yml", "rule:\n  features:\n    - or:\n      - api: kernel32.WaitNamedPipe\n      - api: NtClose = close a handle\n"+
+		"      - api: fopen\n      - api: System.IO.File::Delete\n      - api: fork  # Linux\n      - string: \"- api: CreatePipe\"\n")
+	write("capa/README.md", "- api: WSAStartup\n")
+	s := newSources()
 	if err := s.readMetadata(filepath.Join(dir, "win32json", "api")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.readExports(filepath.Join(dir, "mingw", "mingw-w64-crt")); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	if s.capa, err = readCapa(filepath.Join(dir, "capa")); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -83,6 +92,9 @@ func TestBuild(t *testing.T) {
 		{list{name: "also", namespaces: []string{"System.Pipes"}, prefix: "Create", also: "NtClose GetMappedFileNameA\n\tWSAStartup CreatePipe"},
 			"CreatePipe GetMappedFileNameA NtClose WSAStartup"},
 		{list{name: "length", namespaces: []string{"Networking.WinSock"}}, "WSAPoll WSAStartup ntohl send"},
+		// The functions that rules name: with A and W where the function has them, and
+		// without what only the C runtime exports (fopen) or no source holds (fork).
+		{list{name: "capa", capa: true}, "NtClose WaitNamedPipeA WaitNamedPipeW"},
 	} {
 		got, err := s.build(c.l)
 		if err != nil || strings.Join(got, " ") != c.want {
@@ -90,6 +102,7 @@ func TestBuild(t *testing.T) {
 		}
 	}
 	for _, l := range []list{
+		{name: "C runtime", also: "fopen"},
 		{name: "base name", also: "WaitNamedPipe"},
 		{name: "unknown", also: "NtClose NoSuchFunction"},
 		{name: "namespace", namespaces: []string{"System.Pipe"}},
@@ -103,6 +116,31 @@ func TestBuild(t *testing.T) {
 	s.namespaces["Short"] = []string{"abs", "atoi"}
 	if got, _ := s.build(list{name: "short", namespaces: []string{"Short"}}); strings.Join(got, " ") != "atoi" {
 		t.Errorf("short names: %q", got)
+	}
+}
+
+// The name of a function is read from a line of a rule as capa writes them.
+func TestCapaName(t *testing.T) {
+	for line, want := range map[string]string{
+		"      - api: kernel32.VirtualAlloc":                 "VirtualAlloc",
+		"    - api: CreateFile = create or open a file":      "CreateFile",
+		"- api: ws2_32.send  # a comment":                    "send",
+		`  - api: "UuidFromString"`:                          "UuidFromString",
+		"  - api: System.Reflection.Assembly::Load":          "",
+		"  - api: System.Diagnostics.Process::Start = start": "",
+		"  - string: /api: CreateFile/":                      "",
+		"  - api:":                                           "",
+		"  description: - api: Sleep":                        "",
+	} {
+		if got := capaName(line); got != want {
+			t.Errorf("capaName(%q) = %q, want %q", line, got, want)
+		}
+	}
+	for file, want := range map[string]bool{"msvcrt.def.in": true, "MSVCR120.def.in": true, "ucrtbase.def.in": true,
+		"api-ms-win-crt-math-l1-1-0.def.in": true, "ntdllcrt.def.in": true, "ntdll.def.in": false, "kernel32.def.in": false, "crypt32.def": false} {
+		if isRuntime(file) != want {
+			t.Errorf("isRuntime(%s) is not %v", file, want)
+		}
 	}
 }
 

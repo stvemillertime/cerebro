@@ -11,10 +11,12 @@
 //     functions the metadata leaves out included (those of ntdll, say).
 //
 // A list is every function of its namespaces, and the names its entry in the table adds,
-// each of which has to be in one of the sources. CREDITS.md names the versions the lists
-// in the repository were made from.
+// each of which has to be in one of the sources. One list is made another way: the
+// functions that the rules of capa, https://github.com/mandiant/capa-rules , name as what
+// shows that a program can do something. CREDITS.md names the versions the lists in the
+// repository were made from.
 //
-//	go run ./lists/gen -win32json DIR -mingw DIR
+//	go run ./lists/gen -win32json DIR -mingw DIR -capa DIR
 package main
 
 import (
@@ -24,6 +26,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -39,36 +42,48 @@ type list struct {
 	namespaces []string // every function of these namespaces of the metadata
 	prefix     string   // of those, only the names that start with this
 	also       string   // further names, separated by white space
+	capa       bool     // the functions of Windows that the rules of capa name
 }
 
 // sources is what the lists are made from.
 type sources struct {
 	namespaces map[string][]string // namespace -> its functions
 	metadata   map[string]bool     // every function of the metadata
-	exports    map[string]bool     // every name a .def file exports
+	exports    map[string]bool     // every name a .def file exports, the C runtime's apart
+	runtime    map[string]bool     // every name a .def file of the C runtime exports
+	capa       []string            // the names of the api features of the rules of capa
 }
 
 func main() {
 	win32json := flag.String("win32json", "", "a checkout of marlersoft/win32json")
 	mingw := flag.String("mingw", "", "a checkout of mingw-w64/mingw-w64")
+	capa := flag.String("capa", "", "a checkout of mandiant/capa-rules")
 	out := flag.String("out", "lists", "the directory the lists are written to")
 	flag.Parse()
-	if *win32json == "" || *mingw == "" || flag.NArg() > 0 {
-		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR [-out DIR]")
+	if *win32json == "" || *mingw == "" || *capa == "" || flag.NArg() > 0 {
+		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR -capa DIR [-out DIR]")
 		os.Exit(2)
 	}
-	if err := run(*win32json, *mingw, *out); err != nil {
+	if err := run(*win32json, *mingw, *capa, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "gen:", err)
 		os.Exit(1)
 	}
 }
 
-func run(win32json, mingw, out string) error {
-	src := sources{namespaces: map[string][]string{}, metadata: map[string]bool{}, exports: map[string]bool{}}
+func newSources() sources {
+	return sources{namespaces: map[string][]string{}, metadata: map[string]bool{}, exports: map[string]bool{}, runtime: map[string]bool{}}
+}
+
+func run(win32json, mingw, capa, out string) error {
+	src := newSources()
 	if err := src.readMetadata(filepath.Join(win32json, "api")); err != nil {
 		return err
 	}
 	if err := src.readExports(filepath.Join(mingw, "mingw-w64-crt")); err != nil {
+		return err
+	}
+	var err error
+	if src.capa, err = readCapa(capa); err != nil {
 		return err
 	}
 	for _, l := range windowsLists {
@@ -103,6 +118,21 @@ func (s sources) build(l list) ([]string, error) {
 			return nil, fmt.Errorf("%s: %s is in neither source", l.name, n)
 		}
 		set[n] = true
+	}
+	if l.capa {
+		if len(s.capa) == 0 {
+			return nil, fmt.Errorf("%s: no names from the rules of capa", l.name)
+		}
+		// A rule names a function without its A or W and means both. A name that only
+		// the C runtime exports (open, fork, execve) is as much a function of Linux, where
+		// the rules use it too, and is left to the lists for Linux.
+		for _, n := range s.capa {
+			for _, form := range []string{n, n + "A", n + "W"} {
+				if s.metadata[form] || s.exports[form] {
+					set[form] = true
+				}
+			}
+		}
 	}
 	var names []string
 	for n := range set {
@@ -167,8 +197,12 @@ func (s sources) readExports(dir string) error {
 				if err != nil {
 					return fmt.Errorf("%s: %w", f, err)
 				}
+				into := s.exports
+				if isRuntime(filepath.Base(f)) {
+					into = s.runtime
+				}
 				for _, name := range names {
-					s.exports[name] = true
+					into[name] = true
 				}
 				n++
 			}
@@ -216,6 +250,77 @@ func parseDef(r io.Reader) ([]string, error) {
 		}
 	}
 	return names, sc.Err()
+}
+
+// isRuntime reports whether a .def file is of the C runtime (msvcrt, ucrtbase and the
+// rest), whose exports are the functions of C and not of Windows.
+func isRuntime(file string) bool {
+	file = strings.ToLower(file)
+	for _, p := range []string{"api-ms-win-crt-", "crtdll", "msvcirt", "msvcp", "msvcr", "ntdllcrt", "ucrt", "vcruntime"} {
+		if strings.HasPrefix(file, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// readCapa returns the name of every api feature in the rules under a directory: the
+// lines "- api: kernel32.CreateFile" of its .yml files, without the library a rule may put
+// in front, and without the features of .NET (System.IO.File::Delete).
+func readCapa(dir string) ([]string, error) {
+	set := map[string]bool{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".yml") {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, line := range strings.Split(string(raw), "\n") {
+			if n := capaName(line); n != "" {
+				set[n] = true
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(set) == 0 {
+		return nil, fmt.Errorf("no api features in the rules under %s", dir)
+	}
+	var names []string
+	for n := range set {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// capaName returns the function a line of a rule names, or "" if it names none.
+func capaName(line string) string {
+	n, ok := strings.CutPrefix(strings.TrimSpace(line), "- api: ")
+	if !ok {
+		return ""
+	}
+	if i := strings.Index(n, " = "); i >= 0 { // a description after the name
+		n = n[:i]
+	}
+	if i := strings.Index(n, " #"); i >= 0 {
+		n = n[:i]
+	}
+	n = strings.Trim(strings.TrimSpace(n), `"'`)
+	if strings.Contains(n, "::") || strings.HasPrefix(n, "System.") || strings.HasPrefix(n, "Microsoft.") {
+		return ""
+	}
+	if i := strings.IndexByte(n, '.'); i >= 0 {
+		n = n[i+1:]
+	}
+	if !isIdentifier(n) {
+		return ""
+	}
+	return n
 }
 
 // isMacro reports whether s is the name of a macro of the .def files: capitals, digits
