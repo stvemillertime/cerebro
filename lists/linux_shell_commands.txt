@@ -1,0 +1,87 @@
+wget -O
+wget -q
+wget -qO-
+wget -c
+wget http://
+wget https://
+curl -O
+curl -o
+curl -s
+curl -k
+curl -fsSL
+curl http://
+tftp -g -r
+tftp -g -l
+tftp -p -l
+ftpget -u
+chmod 777
+chmod 755
+chmod +x
+chmod u+s
+chown root
+rm -rf
+rm -f
+cd /tmp
+cd /var/tmp
+cd /var/run
+cd /dev/shm
+cd /mnt
+cd /root
+kill -9
+killall -9
+pkill -9
+pkill -f
+nohup
+setsid
+sh -c
+/bin/sh -c
+bash -c
+bash -i
+echo -e
+echo -ne
+echo -n
+cat /proc/cpuinfo
+cat /proc/mounts
+cat /etc/passwd
+uname -a
+uname -m
+iptables -A INPUT
+iptables -I INPUT
+iptables -F
+iptables -D INPUT
+crontab -l
+crontab -r
+history -c
+unset HISTFILE
+export HISTFILE=/dev/null
+export PATH=
+ulimit -n
+mount -o remount,rw
+mount -t tmpfs
+dd if=
+dd bs=
+base64 -d
+nc -e
+nc -l -p
+telnetd -l /bin/sh
+telnetd -p
+ps -ef
+netstat -an
+netstat -tnlp
+mkdir -p
+cp -f
+touch -r
+chattr +i
+chattr -i
+insmod
+rmmod
+sysctl -w
+ln -sf
+tar -xzf
+gunzip -c
+sleep 1
+reboot -f
+id -u
+whoami
+>/dev/null 2>&1
+2>/dev/null

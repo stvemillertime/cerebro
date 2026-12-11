@@ -50,6 +50,8 @@ Input
   -s, -f, --list and --hex give strings. With none of them, lines are read from standard
   input, unless it is a terminal. Lines are bytes as they are: a UTF-8 byte order mark is
   dropped, UTF-16 text or a line with a NUL is refused (give bytes with --hex).
+  --preset edge is --elf --min-quality good, for the short strings of Linux malware on
+  network devices (the linux_ and busybox_ lists); a flag given beside it wins.
 
 Discover
   cerebro list --json          version, transforms, sets, alphabets, keySets,

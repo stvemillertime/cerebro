@@ -87,6 +87,9 @@ Rules:
   --max-filesize SIZE          e.g. 10MB
   --author TEXT  --description TEXT  --date YYYY-MM-DD  --tag TAG  --meta KEY=VALUE
   --min-quality Q  drop patterns scored below weak|ok|good
+  --preset NAME    flags for a kind of hunt, which a flag given beside it overrides.
+                   edge: --elf --min-quality good, for the short, common strings of
+                   Linux malware on network devices (see the linux_ and busybox_ lists)
   --max-patterns N stop with an error above N patterns (default 2000; 0 = no limit;
                    --set all has no limit unless one is given)
   --max-atoms N    YARA-X compiles at most 16,777,215 atoms (the short literals it searches
@@ -116,6 +119,7 @@ Examples:
   cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
   cerebro gen -s VirtualAlloc -s VirtualProtect --set hash      API hashes, 2 names
   cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
+  cerebro gen --list linux_system_paths -t 'xor,base64' --preset edge -o paths.yar
 
   Pipelines of your own
   cerebro gen -s VirtualAlloc -t 'reverse|wide|base64'          reversed, UTF-16, base64
@@ -289,7 +293,11 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.StringVar(&g.archs, "arch", "", "")
 	fl.BoolVar(&g.o.ArchGate, "arch-gate", false, "")
 	fl.BoolVar(&g.o.NoXorCase, "no-xor-case", false, "")
+	preset := fl.String("preset", "", "")
 	if err := fl.Parse(args); err != nil {
+		return g, err
+	}
+	if err := applyPreset(fl, *preset, &g.o); err != nil {
 		return g, err
 	}
 	if fl.NArg() > 0 {
@@ -477,6 +485,40 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		g.o.Pipelines = append(g.o.Pipelines, list...)
 	}
 	return g, nil
+}
+
+// presets are named groups of flag values for a kind of hunt. edge is for Linux malware
+// on network devices: its strings are short and common (wget, /bin/sh), so the rules
+// match only ELF files and keep only patterns scored good.
+var presets = map[string]string{
+	"edge": "--elf --min-quality good",
+}
+
+// applyPreset sets what a preset stands for, except where the command line gave a value
+// itself: a flag that was given wins, and so does a file format other than the preset's.
+func applyPreset(fl *flag.FlagSet, name string, o *gen.Options) error {
+	if name == "" {
+		return nil
+	}
+	given := map[string]bool{}
+	fl.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	switch name {
+	case "edge":
+		if !given["elf"] && !given["pe"] && !given["macho"] {
+			o.ELF = true
+		}
+		if !given["min-quality"] {
+			o.MinQuality = "good"
+		}
+	default:
+		names := make([]string, 0, len(presets))
+		for n := range presets {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		return fmt.Errorf("--preset must be one of %s, got %q", strings.Join(names, ", "), name)
+	}
+	return nil
 }
 
 // uniqueInputs drops an input given twice (the same bytes, the same way), and gives a hex

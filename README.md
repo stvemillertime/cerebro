@@ -85,6 +85,7 @@ The rules go to standard output and the summary line to standard error. More:
 cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 133 patterns
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
+cerebro gen --list linux_system_paths -t 'xor,base64' --preset edge -o paths.yar
 cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
 cerebro estimate -s kernel32.dll --set decoded,layered # count patterns without generating
 cerebro gen -s kernel32.dll -t 'xorkey(keys=common)'    # repeating XOR under hexspeak constants and textbook keys
@@ -240,10 +241,23 @@ Without YARA-X nothing checks the files, so a file may still be refused later; l
 `--max-atoms` if that happens. Files from an earlier run (`rules.yar`, or higher numbers)
 are not removed. Dividing is reported as a warning, so `--strict` fails on it.
 
-**Wordlists.** `--list NAME` reads a built-in list of Windows DLL and API names (see
-`cerebro list`), or a path to your own file with one string per line. The built-in lists
-are the files in [`lists/`](lists/). Mind the budget: patterns multiply by the number of
-inputs.
+**Wordlists.** `--list NAME` reads a built-in list (see `cerebro list`), or a path to
+your own file with one string per line. The built-in lists are the files in
+[`lists/`](lists/): Windows DLL and API names, and for Linux and network devices
+`linux_system_paths` (129 paths under `/proc`, `/sys`, `/dev`, `/etc` and `/var`),
+`linux_shell_commands` (87 command fragments such as `wget -O`, `chmod 777` and
+`tftp -g -r`) and `busybox_applets` (the 343 BusyBox applet names of four characters or
+more). Mind the budget: patterns multiply by the number of inputs.
+
+**Presets.** `--preset edge` stands for `--elf --min-quality good`. The Linux lists hold
+short strings that clean files hold too, and under the default set most of their patterns
+score below good: the preset keeps the rules to ELF files and to the patterns long enough
+to be told from chance. A flag given beside a preset wins: `--preset edge --min-quality ok`
+keeps more, and `--preset edge --pe` gates on PE.
+
+```
+cerebro gen --list linux_shell_commands --set default --preset edge --max-patterns 0 -o shell.yar
+```
 
 ## For agents
 
