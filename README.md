@@ -154,10 +154,11 @@ A decoding loop that XORs each byte with 0A and then adds 6B:
 cerebro gen -s VirtualAlloc -t 'xorb(0x0A) | add(0x6B)'                   # that key pair: 1 pattern
 cerebro gen -s VirtualAlloc -t 'xorb(1-127) | add(0x6B) | xor(0-255)'     # any XOR key, then add 6B: about 120
 cerebro estimate -s VirtualAlloc -t 'xorb(1-127) | add(1-127) | xor(0-255)' # any XOR, any add or subtract: about 2,100
+cerebro estimate -s VirtualAlloc -t 'add(1-127) | rol(1-7) | xor(0-255)'    # any add, then any rotation: about 810
 ```
 
-The `decoded` set already holds that last pipeline, with add then XOR and the other
-schemes of decoding loops.
+The `decoded` set already holds the third pipeline, with add then XOR and the other
+schemes of decoding loops. The fourth is in no set: steps chain in any order with `-t`.
 
 A loop whose key rises by a fixed amount for each byte takes that amount as `step`, which
 can be a range when it is not known. No set holds a range of steps:
@@ -186,8 +187,8 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
 | `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 43 for x64 |
-| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 32,400 for all 27, so use `--arch` |
-| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 38,400 for all 27 architectures, most of them stack and tight strings |
+| `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, or rotated by 1 to 7 bits, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 33,000 for all 27, so use `--arch` |
+| `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 39,000 for all 27 architectures, most of them stack and tight strings |
 
 Stack, tight and decoded strings are the categories of hidden string that
 [FLARE FLOSS](https://github.com/mandiant/flare-floss) recovers. Stack strings are hex

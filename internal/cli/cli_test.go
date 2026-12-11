@@ -465,8 +465,8 @@ func TestArchFlags(t *testing.T) {
 	var est struct {
 		Patterns     int
 		WithinBudget bool
-	} // 6 pipelines x 255 keys, less the few keys whose bytes coincide
-	if err := json.Unmarshal([]byte(out), &est); err != nil || code != 0 || est.Patterns < 1500 || est.Patterns > 1530 || !est.WithinBudget {
+	} // 6 pipelines x 255 keys, less the few keys whose bytes coincide, and 4 pipelines x 7 rotations
+	if err := json.Unmarshal([]byte(out), &est); err != nil || code != 0 || est.Patterns < 1528 || est.Patterns > 1558 || !est.WithinBudget {
 		t.Errorf("estimate tight x64: %d\n%s", code, out)
 	}
 	if code, _, _ = run("", "gen", "-s", "kernel32.dll", "--set", "tight", "--validate", "none", "-q"); code != ExitInvalid {

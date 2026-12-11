@@ -399,8 +399,9 @@ func contains(list []string, v string) bool {
 }
 
 // tightForms lists the encoded stack strings of one architecture: single-byte XOR and add
-// under every key, over the byte-wise form and the 4-byte form, the latter in both
-// orders: optimised code writes four bytes at a time, as often last chunk first.
+// under every key, and every rotation, over the byte-wise form and the 4-byte form, the
+// latter in both orders: optimised code writes four bytes at a time, as often last chunk
+// first.
 func tightForms(a *arch.Arch) []string {
 	id, main := "stack_"+a.ID, "load"
 	if has(a.Sizes("store"), 1) {
@@ -419,6 +420,19 @@ func tightForms(a *arch.Arch) []string {
 		if has(a.Sizes("rebase"), 1) {
 			out = append(out, fmt.Sprintf("%s | %s(rebase,size=1)", enc, id))
 		}
+	}
+	// Every byte rotated, which a loop of ror or rol undoes in place. There are seven
+	// rotations where XOR and add have 255 keys, so the two-byte form is held too.
+	for _, n := range []int{1, 2, 4} {
+		if has(a.Sizes(main), n) && a.General(n) {
+			out = append(out, fmt.Sprintf("rol(1-7) | %s(%s,size=%d)", id, main, n))
+			if n == 4 {
+				out = append(out, fmt.Sprintf("rol(1-7) | %s(%s,size=%d,order=rev)", id, main, n))
+			}
+		}
+	}
+	if has(a.Sizes("rebase"), 1) {
+		out = append(out, fmt.Sprintf("rol(1-7) | %s(rebase,size=1)", id))
 	}
 	return out
 }
@@ -463,7 +477,7 @@ var all = []Set{
 	{"stack", "Stack strings for every architecture (narrow with --arch): each form at each chunk size, first chunk first and last chunk first, with a gap of up to 8 bytes between instructions for the chunk sizes optimised code uses, the same over UTF-16, " +
 		"and the parts form for code whose loads are scheduled out of order. The string is built on the stack by code, so these are hex patterns over instructions. Other gaps, a fixed base register and terminators beyond these go in -t: see `cerebro describe stack_x64`. " +
 		"Not found by any of it: a string copied from data or loaded from a literal pool (the plain-text pattern finds that), and a 64-bit value built with shifts (MIPS64, PowerPC64).", perArch(stackForms)},
-	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Over the byte-wise form and the 4-byte form in both orders: up to 1,530 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
+	{"tight", "Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, or rotated by 1 to 7 bits, to be decoded in place. Over the byte-wise form and the 4-byte form in both orders, and for the rotations the 2-byte form too: up to 1,560 patterns per architecture and input: narrow with --arch and raise --max-patterns.", perArch(tightForms)},
 }
 
 // The set all is every pipeline of every other set, each once, in the order of the sets.
@@ -479,7 +493,7 @@ func init() {
 		}
 	}
 	all = append(all, Set{"all", "Everything: every pipeline of every other set, the opt-in hash set and tight strings included. " +
-		"About 38,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
+		"About 39,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. " +
 		"The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o.", ps})
 }
 

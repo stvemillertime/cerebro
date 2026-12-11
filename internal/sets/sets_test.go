@@ -175,3 +175,40 @@ func TestStackShort(t *testing.T) {
 		t.Errorf("mips: %v, want %v", got, want)
 	}
 }
+
+// The tight set holds the rotations beside XOR and add: seven of them, over the byte-wise
+// form, the 2-byte form and the 4-byte form in both orders, where the architecture has a
+// chunk of that size. Each resolves, and gives seven patterns for a string.
+func TestTightSetHoldsRotations(t *testing.T) {
+	ps, err := Expand("tight")
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, p := range ps {
+		have[p] = true
+	}
+	for _, want := range []string{
+		"rol(1-7) | stack_x64(store,size=1)", "rol(1-7) | stack_x64(store,size=2)", "rol(1-7) | stack_x64(store,size=4)", "rol(1-7) | stack_x64(store,size=4,order=rev)",
+		"rol(1-7) | stack_arm64(load,size=1)", "rol(1-7) | stack_arm64(load,size=2)", "rol(1-7) | stack_arm64(load,size=4)",
+		"rol(1-7) | stack_mips(load,size=1)", "rol(1-7) | stack_mips(load,size=4,order=rev)",
+		"rol(1-7) | stack_sh4(load,size=1)", "rol(1-7) | stack_sh4(rebase,size=1)",
+	} {
+		if !have[want] {
+			t.Errorf("tight does not hold %s", want)
+			continue
+		}
+		pl, err := pipeline.Resolve(want)
+		if err != nil {
+			t.Errorf("%s: %v", want, err)
+			continue
+		}
+		if outs, _ := pl.Run([]byte("kernel32.dll")); len(outs) != 7 {
+			t.Errorf("%s: %d patterns, want one for each rotation", want, len(outs))
+		}
+	}
+	// SuperH loads one byte at a time: it has no wider rotated form.
+	if have["rol(1-7) | stack_sh4(load,size=4)"] || have["rol(1-7) | stack_sh4(load,size=2)"] {
+		t.Errorf("tight holds a rotated form SuperH cannot build")
+	}
+}
