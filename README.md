@@ -198,6 +198,15 @@ default is there for what
 was not asked for by name: `--set all` is always over it, so naming that set runs without a
 budget unless `--max-patterns` is given, and then that number holds.
 
+**A rule of more than 2,000 patterns is written in parts.** YARA-X takes time that grows
+with the square of the patterns in one rule to compile it: 100,000 patterns in five rules
+take about eight seconds, and the same patterns in rules of 2,000 under one. So a rule
+that fires on any of its patterns is written as `name_001`, `name_002` and so on, of at
+most 2,000 patterns each, in the same file. Together they fire on what the one rule would;
+a note (`rule/parts`) says so, and it is not a warning. A rule whose condition counts
+patterns across it is left whole: `--condition all` or `N`, a rule of 4-byte hash values,
+and the parts of one stack string.
+
 **Very large outputs are divided into files.** YARA-X finds patterns by searching for short
 literal pieces of them, called atoms, and one compilation holds at most 16,777,215 atoms
 across all its rules; past that it stops with "too many atoms". A masked stack-string
@@ -335,7 +344,8 @@ the binary, with every diagnostic code and its meaning.
   `pattern/empty`, `pattern/low-quality`, `pattern/render`, `pattern/short`,
   `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,
   `pipeline/unchanged`, `pipeline/variants-skipped`, `pipeline/wide-fullword`,
-  `pipeline/xor-case`, `rule/none`, `rule/split`, `rule/split-count`, `selftest/miss`,
+  `pipeline/xor-case`, `rule/none`, `rule/parts`, `rule/split`, `rule/split-count`,
+  `selftest/miss`,
   `selftest/untested`, `stack/partial`, `stack/partial-set`, `stack/parts-condition`,
   `stack/parts-incomplete`, `usage/invalid`, `validate/failed` and `validate/skipped`.
 - **Validation status.** `validation.status` is `ok`, `failed` or `skipped`. `skipped`

@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/stvemillertime/cerebro/internal/gen"
 )
 
 const earlier = "rule good { condition: true }\n"
@@ -299,7 +301,10 @@ func TestWorkflowSplitStep(t *testing.T) {
 	}
 }
 
-// Q5: YARA-X takes at most 100,000 patterns in a rule; a larger rule is divided.
+// Q5: YARA-X takes at most 100,000 patterns in a rule; a larger rule is divided. A rule
+// that fires on any of its patterns never gets there: it is written in parts of 2,000,
+// which YARA-X compiles much faster, and that is a note. A rule whose condition counts
+// its patterns is divided at the limit, with the warning, and cannot be written.
 func TestRuleOverThePatternLimitIsDivided(t *testing.T) {
 	t.Parallel()
 	var list strings.Builder
@@ -322,22 +327,31 @@ func TestRuleOverThePatternLimitIsDivided(t *testing.T) {
 	total := 0
 	for name, n := range perRule {
 		total += n
-		if n > 100000 {
+		if n > gen.RulePatterns {
 			t.Errorf("rule %s holds %d patterns", name, n)
 		}
 	}
-	if total != 102400 || len(perRule) != 2 {
-		t.Errorf("%d patterns in %d rules, want 102400 in 2", total, len(perRule))
+	if total != 102400 || len(perRule) != 52 {
+		t.Errorf("%d patterns in %d rules, want 102400 in 52", total, len(perRule))
 	}
-	if !strings.Contains(out, "rule/split") {
-		t.Error("no rule/split warning")
+	if !strings.Contains(out, `"code":"rule/parts"`) || strings.Contains(out, "rule/split") || strings.Contains(out, `"severity":"warning"`) {
+		t.Error("want the note rule/parts and no warning")
+	}
+	if code, _, errOut := run(list.String(), append(args, "--validate", "none", "--strict", "-o", filepath.Join(t.TempDir(), "strict.yar"))...); code != ExitOK {
+		t.Errorf("--strict: exit %d\n%s", code, errOut)
+	}
+	// --condition 2 counts across the rule: one rule up to the limit, then the warning,
+	// and the error that no part can count for the whole.
+	code, _, errOut := run(list.String(), append(args, "--validate", "none", "--condition", "2", "-o", filepath.Join(t.TempDir(), "two.yar"))...)
+	if code != ExitInvalid || !strings.Contains(errOut, "warning[rule/split]") || !strings.Contains(errOut, "error[rule/split-count]") || strings.Contains(errOut, "rule/parts") {
+		t.Errorf("--condition 2: exit %d\n%s", code, errOut)
 	}
 	if !fullTests(t) {
 		return
 	}
 	needEngine(t)
 	path := filepath.Join(t.TempDir(), "many.yar")
-	code, _, errOut := run(list.String(), append(args, "-o", path)...)
+	code, _, errOut = run(list.String(), append(args, "-o", path)...)
 	if code != ExitOK || strings.Contains(errOut, "E035") {
 		t.Errorf("exit %d:\n%s", code, errOut)
 	}

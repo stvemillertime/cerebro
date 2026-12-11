@@ -327,6 +327,15 @@ func setHash(inputs []Input) string {
 // rule", E035, above it).
 const MaxRulePatterns = 100_000
 
+// RulePatterns is the most patterns one rule holds when it fires on any one of them.
+// YARA-X takes time that grows with the square of the patterns in one rule to compile
+// it: 100,000 patterns compile in under a second as rules of 2,000 and in eight as five
+// rules of 20,000. A rule that fires on any of its patterns is the same as several that
+// each fire on any of theirs, so such a rule is written as parts of this size. A rule
+// whose condition counts patterns across the whole rule is not: --condition all or N,
+// the two-of-one-algorithm condition of 4-byte hash values, and the parts of one string.
+const RulePatterns = 2000
+
 func contains(list []string, v string) bool {
 	for _, x := range list {
 		if x == v {

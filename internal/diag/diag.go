@@ -91,6 +91,7 @@ var Codes = []Code{
 	{"pipeline/wide-fullword", Warning, "fullword on non-ASCII UTF-16LE text checks only the character after the text"},
 	{"pipeline/xor-case", Info, "XOR key 0x20 only swaps the case of letters, and --no-xor-case asked to leave it out of a range"},
 	{"rule/none", Error, "no patterns were generated for these inputs and pipelines; nothing written"},
+	{"rule/parts", Info, "a rule that fires on any of its patterns held more than 2,000 and was written as several rules, which YARA-X compiles much faster"},
 	{"rule/split", Warning, "a rule held too many atoms or patterns and was divided into several rules"},
 	{"rule/split-count", Error, "a divided rule cannot keep --condition N; use --condition any, raise --max-atoms or narrow the run"},
 	{"selftest/miss", Error, "a pattern did not match a sample built from its own bytes"},
