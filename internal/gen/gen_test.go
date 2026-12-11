@@ -50,7 +50,9 @@ func TestParityWithTypeScript(t *testing.T) {
 		{"encodings", Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "IsDebuggerPresent"), Grouping: PerPipeline,
 			Pipelines: []string{"hex", "hex(style=xesc)", "hex(style=0xs, case=upper)", "decimal(sep=comma)", "octal", "fromcharcode", "vbachr | nocase",
 				"pschar | nocase", "bytearray", "url", "percentu", "htmlent", "uesc", "base64x", "base32", "ascii85", "base58", "reverse | hex"}}},
-		{"stairwell-classic", Options{Inputs: inputs(append(listInputs(t, "../../lists/windows_pipe_functions.txt"), "kernel32.dll", "VirtualAlloc")...),
+		// The input is the list windows_pipe_functions as it was when the fixture was
+		// captured: 16 names without their A and W.
+		{"stairwell-classic", Options{Inputs: inputs(append(listInputs(t, "../../testdata/parity/stairwell-classic.input.txt"), "kernel32.dll", "VirtualAlloc")...),
 			Grouping: PerPipeline, Pipelines: []string{"flipflop(mode=whole)", "reverse", "fallchill", "rot13", "swap4(mode=whole)", "wide | base64"}}},
 	}
 	for _, c := range cases {

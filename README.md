@@ -280,7 +280,11 @@ your own file with one string per line. The built-in lists are the files in
 `linux_system_paths` (129 paths under `/proc`, `/sys`, `/dev`, `/etc` and `/var`),
 `linux_shell_commands` (87 command fragments such as `wget -O`, `chmod 777` and
 `tftp -g -r`) and `busybox_applets` (the 343 BusyBox applet names of four characters or
-more). Mind the budget: patterns multiply by the number of inputs.
+more). The lists of Windows functions (`windows_pipe_functions`, `windows_registry_functions`
+and the rest) hold each name as its library exports it, `CreateServiceA` and
+`CreateServiceW` and not `CreateService`, so that a hash of a name is the value a program
+holds; they are written from Microsoft's Win32 metadata by `go run ./lists/gen` (see
+[CREDITS.md](CREDITS.md)). Mind the budget: patterns multiply by the number of inputs.
 
 **Presets.** `--preset edge` stands for `--elf --min-quality good`. The Linux lists hold
 short strings that clean files hold too, and under the default set most of their patterns

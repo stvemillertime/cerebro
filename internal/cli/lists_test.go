@@ -96,6 +96,29 @@ func TestBuiltInListsAreClean(t *testing.T) {
 	}
 }
 
+// The lists of Windows functions hold names as libraries export them, LoadLibraryA and not
+// LoadLibrary, so that a hash of a name is the value that code which resolves functions
+// by hash holds. The values are the constants of Stephen Fewer's ReflectiveLoader.h
+// (LOADLIBRARYA_HASH 0xEC0E4E8E, GETPROCADDRESS_HASH 0x7C0DFCAA, with HASH_KEY 13),
+// https://github.com/stephenfewer/ReflectiveDLLInjection/blob/master/dll/src/ReflectiveLoader.h
+func TestWindowsListsHoldExportNames(t *testing.T) {
+	code, out, errOut := run("", "gen", "--list", "windows_dll_functions", "-t", "hash(ror13)", "--validate", "none", "-q")
+	if code != ExitOK {
+		t.Fatalf("exit %d\n%s", code, errOut)
+	}
+	for _, want := range []string{
+		"$LoadLibraryA_hash_ror13 = { 8e 4e 0e ec }",
+		"$GetProcAddress_hash_ror13 = { aa fc 0d 7c }",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("--list windows_dll_functions -t hash(ror13) lacks %s", want)
+		}
+	}
+	if strings.Contains(out, "$LoadLibrary_hash") {
+		t.Error("windows_dll_functions holds LoadLibrary, which no library exports")
+	}
+}
+
 // The lists for Linux and network devices are built in and hold 40 strings or more.
 func TestLinuxLists(t *testing.T) {
 	_, listed, _ := run("", "list", "--json")

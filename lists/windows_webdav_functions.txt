@@ -1,9 +1,7 @@
 DavAddConnection
-PFNDAVAUTHCALLBACK
 DavCancelConnectionsToServer
 DavDeleteConnection
 DavFlushFile
-PFNDAVAUTHCALLBACK_FREECRED
 DavGetExtendedError
 DavGetHTTPFromUNCPath
 DavGetTheLockOwnerOfTheFile

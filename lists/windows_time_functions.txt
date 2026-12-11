@@ -1,11 +1,3 @@
-AlertSamplesAvailFunc
-GetTimeSysInfoFunc
-LogTimeProvEventFunc
-SetProviderStatusFunc
-SetProviderStatusInfoFreeFunc
-TimeProvClose
-TimeProvCommand
-TimeProvOpen
 CompareFileTime
 ConvertAuxiliaryCounterToPerformanceCounter
 ConvertPerformanceCounterToAuxiliaryCounter
@@ -29,6 +21,8 @@ GetTickCount64
 GetTimeZoneInformation
 GetTimeZoneInformationForYear
 LocalFileTimeToFileTime
+LocalFileTimeToLocalSystemTime
+LocalSystemTimeToLocalFileTime
 NtQuerySystemTime
 QueryAuxiliaryCounterFrequency
 QueryInterruptTime
@@ -47,5 +41,8 @@ SetTimeZoneInformation
 SystemTimeToFileTime
 SystemTimeToTzSpecificLocalTime
 SystemTimeToTzSpecificLocalTimeEx
+TimeProvClose
+TimeProvCommand
+TimeProvOpen
 TzSpecificLocalTimeToSystemTime
 TzSpecificLocalTimeToSystemTimeEx

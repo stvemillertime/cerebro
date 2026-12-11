@@ -19,10 +19,10 @@ OpenResourceManager
 OpenTransaction
 OpenTransactionManager
 OpenTransactionManagerById
-PrepareComplete
-PrepareEnlistment
 PrePrepareComplete
 PrePrepareEnlistment
+PrepareComplete
+PrepareEnlistment
 ReadOnlyEnlistment
 RecoverEnlistment
 RecoverResourceManager

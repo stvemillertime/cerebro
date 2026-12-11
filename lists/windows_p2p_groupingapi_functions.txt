@@ -23,10 +23,11 @@ PeerGroupIssueCredentials
 PeerGroupJoin
 PeerGroupOpen
 PeerGroupOpenDirectConnection
-PeerGroupPasswordJoin
 PeerGroupParseInvitation
+PeerGroupPasswordJoin
 PeerGroupPeerTimeToUniversalTime
 PeerGroupRegisterEvent
+PeerGroupResumePasswordAuthentication
 PeerGroupSearchRecords
 PeerGroupSendData
 PeerGroupSetProperties
