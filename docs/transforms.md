@@ -13,21 +13,21 @@ A mutation is used as a step of a pipeline (`-t 'reverse|base64'`). A parameter 
 
 | Set | Pipelines | What it holds |
 |---|---|---|
-| `default` | 72 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm (with --arch, for the architectures it names). |
+| `default` | 79 | A compact everyday set: native YARA-X modifiers, rearrangements, letter substitutions and other ciphers with no key, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm (with --arch, for the architectures it names). |
 | `modifiers` | 5 | Only what YARA-X does natively: base64 in its alignments and single-byte XOR, plain and wide. One pattern each. |
 | `rearrange` | 5 | The same bytes in a different order. |
 | `substitute` | 5 | Letter-substitution ciphers. |
-| `encodings` | 84 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
+| `encodings` | 86 | Every encoding: hex, decimal, octal, binary, URL and escape forms; base32, base45, base58, base62, base85 and base91 with their alphabets; base64 under each named alphabet; uuencode, quoted-printable, UTF-7, UTF-32, EBCDIC; and encodings inside encodings. |
 | `ciphers` | 21 | Classical ciphers: the letter substitutions, keyboard shift, rail fence, and the affine cipher under every key. Vigenère and a custom substitution alphabet need a key: use -t with vigenere(key) or subst(alphabet). |
 | `layered` | 15 | One scheme inside another, as loaders stack them: every single-byte XOR or add key under base64 or hex, base64 or hex text under every single-byte XOR key, reversal around base64 and ROT13, and an encoding inside an encoding. About 1,000 patterns per input. A byte-wise key under base64 is one pattern per key, because YARA-X does not combine its xor and base64 modifiers. |
 | `decoded` | 25 | Decoded strings: byte-wise schemes a decoding loop undoes, under every key: add or subtract then xor and xor then add or subtract under every pair of single-byte keys, rising and falling keys, chained xor, negation, bit reversal, rotation, every two-byte XOR key, XOR that skips zero and the key, keys that add up the bytes they decode or read, delta encoding and running sums, add-and-XOR by position, and repeating XOR under the common keys, hexspeak constants such as DEADBEEF and the counting sequences, at every position of the key. About 3,700 patterns for a 12-character input, after the keys that give the same pattern are merged; a longer input merges fewer. That is more than the default --max-patterns allows: raise it (--max-patterns 5000). A known multi-byte key goes in -t as xorkey(key). |
 | `compress` | 1 | Compressed strings: the string as a run of literals inside a DEFLATE block with fixed Huffman codes (zlib, gzip, zip), one pattern for each of the 8 bit positions it can start at. LZ4, Snappy, LZO and stored DEFLATE blocks copy literals unchanged, so the plain string already matches there. Narrow by nature: only short compressed data uses the fixed codes, and a compressor writes a string as literals only where nothing in it repeats earlier data. 8 patterns per input. |
 | `layout` | 9 | Stored strings: the string with its length in front, as a one-byte, 2- or 4-byte or base-128 count, a COM BSTR, a .NET #US heap string and a Java class-file constant. Each matches only when the input is the whole stored string. 9 patterns per input, 8 below 128 bytes. |
 | `hash` | 55 | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1 and FNV-1a in 32 and 64 bits, CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, each over the name as it is, in lower case and in upper case; and the block_api hash of Metasploit and Cobalt Strike for 12 common libraries. Each pattern is the bare value, which also matches where an instruction holds it; -t 'hash(ror13) \| imm_x86' asks for the instruction itself. Narrow by nature: a pattern is 4 or 8 bytes, and a 4-byte value alone turns up by chance about once in every 4 GB, so a rule that one of them would set off is not written. Give several names: their hash rule then counts a 4-byte value only with another name's under the same algorithm, and each name gives about 66 (51 for one in a single case, whose lower- or upper-case form is the name as it is). A name alone gives only its 8-byte values, 5 to 7 patterns per input, unless --condition is 2 or more. The last eight are variants with a seed or a final XOR that public sources give from samples: SUNBURST (FNV-1a, 64 bits, XOR), the Amatera Stealer loader (times 31, seed 0x6C6C6A62) and six djb2 seeds in OALabs HashDB. |
-| `script` | 9 | Script-language obfuscation: character-code calls, concatenation, escape characters. |
+| `script` | 15 | Script-language obfuscation: character-code calls (JavaScript, VBA, PowerShell, PHP, Perl, Python), concatenation, escape characters, and a shell word split by empty quotes. |
 | `stack` | 644 | Stack strings for every architecture (narrow with --arch): each form at each chunk size, first chunk first and last chunk first, with a gap of up to 8 bytes between instructions for the chunk sizes optimised code uses, the same over UTF-16, and the parts form for code whose loads are scheduled out of order. The string is built on the stack by code, so these are hex patterns over instructions. Other gaps, a fixed base register and terminators beyond these go in -t: see `cerebro describe stack_x64`. Not found by any of it: a string copied from data or loaded from a literal pool (the plain-text pattern finds that), and a 64-bit value built with shifts (MIPS64, PowerPC64). |
 | `tight` | 146 | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, to be decoded in place. Over the byte-wise form and the 4-byte form in both orders: up to 1,530 patterns per architecture and input: narrow with --arch and raise --max-patterns. |
-| `all` | 1013 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 35,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
+| `all` | 1021 | Everything: every pipeline of every other set, the opt-in hash set and tight strings included. About 35,000 patterns per input for every architecture, most of them stack and tight strings, so the default --max-patterns does not apply to it, though one that is given does: narrow with --arch. The rules are divided over several files when they pass --max-atoms, as they do for more than one input, so write them with -o. |
 
 The pipeline count is for every architecture; `--arch` narrows the stack-string sets. `cerebro describe SET` lists a set's pipelines.
 
@@ -44,7 +44,7 @@ Stack-string mutations exist once per architecture, as `stack_ARCH`: `x86`, `x64
 - **compress**: [`deflatefixed`](#deflatefixed)
 - **decoded**: [`xorinc`](#xorinc) [`xordec`](#xordec) [`addinc`](#addinc) [`subinc`](#subinc) [`xorprev`](#xorprev) [`xorchain`](#xorchain) [`xorkey`](#xorkey) [`xorskip`](#xorskip) [`xoralt`](#xoralt) [`xorsum`](#xorsum) [`seedadd`](#seedadd) [`subprev`](#subprev) [`addchain`](#addchain) [`addxorinc`](#addxorinc)
 - **encoding**: [`hex`](#hex) [`xesc`](#xesc) [`decimal`](#decimal) [`octal`](#octal) [`binary`](#binary) [`bytearray`](#bytearray) [`url`](#url) [`percentu`](#percentu) [`htmlent`](#htmlent) [`uesc`](#uesc) [`qp`](#qp) [`utf7`](#utf7) [`ebcdic`](#ebcdic) [`bcd`](#bcd) [`nibbles`](#nibbles)
-- **script**: [`fromcharcode`](#fromcharcode) [`vbachr`](#vbachr) [`pschar`](#pschar) [`split`](#split) [`caret`](#caret) [`backtick`](#backtick)
+- **script**: [`fromcharcode`](#fromcharcode) [`vbachr`](#vbachr) [`pschar`](#pschar) [`chr`](#chr) [`shquote`](#shquote) [`split`](#split) [`caret`](#caret) [`backtick`](#backtick)
 - **hash**: [`hash`](#hash) [`imm_x86`](#imm_x86)
 - **layout**: [`lenprefix`](#lenprefix)
 - **modifier**: [`ascii`](#ascii) [`wide`](#wide) [`nocase`](#nocase) [`fullword`](#fullword) [`private`](#private) [`xor`](#xor) [`base64`](#base64) [`base64wide`](#base64wide)
@@ -1316,19 +1316,26 @@ Examples:
 
 `url(mode?,case?)` — URL percent-encoding
 
-Percent-encoded bytes. mode all encodes every byte; reserved leaves letters, digits and -._~ alone.
+Percent-encoded bytes. mode all encodes every byte. reserved encodes what a URL must have encoded and leaves the unreserved characters of RFC 3986 (letters, digits and -._~) alone, as curl --data-urlencode, PHP rawurlencode() and Python quote(s, safe='') write a value: /bin/sh is %2Fbin%2Fsh. component is JavaScript's encodeURIComponent(), which also leaves !*'() alone.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `mode` | enum | `all` | all or reserved One of: `all`, `reserved`. |
+| `mode` | enum | `all` | all, reserved or component One of: `all`, `reserved`, `component`. |
 | `case` | enum | `upper` | Hex digit case One of: `lower`, `upper`. |
 
 Examples:
 
 - `url`: `"a b/"` → `"%61%20%62%2F"`
 - `url(mode=reserved,case=lower)`: `"a b/"` → `"a%20b%2f"`
+- `url(mode=reserved)`: `"/bin/sh -c 'id'"` → `"%2Fbin%2Fsh%20-c%20%27id%27"`
+- `url(mode=component)`: `"/bin/sh -c 'id'"` → `"%2Fbin%2Fsh%20-c%20'id'"`
+
+References:
+
+- <https://www.rfc-editor.org/rfc/rfc3986#section-2.3>
+- <https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent>
 
 ### percentu
 
@@ -1544,6 +1551,55 @@ Examples:
 
 - `pschar`: `"Hi"` → `"[char]72+[char]105"`
 - `pschar(spaces=true)`: `"Hi"` → `"[char]72 + [char]105"`
+
+### chr
+
+`chr(op?,spaces?)` — chr() concatenation (PHP, Perl, Python)
+
+chr(47).chr(98) …, as PHP and Perl join characters, or with op=plus chr(47)+chr(98) …, as Python does. PHP's chr() takes a byte and its names are read in any case (add nocase): op=dot writes each byte of the string. Python's takes a character: op=plus writes text outside ASCII by its characters (é is chr(233)).
+
+- Kind: `bytes` · Align: `any`
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `op` | enum | `dot` | The operator that joins: dot (`.`, PHP and Perl) or plus (`+`, Python) One of: `dot`, `plus`. |
+| `spaces` | bool | `false` | Spaces around the concatenation operator |
+
+Examples:
+
+- `chr`: `"Hi"` → `"chr(72).chr(105)"`
+- `chr(spaces=true)`: `"Hi"` → `"chr(72) . chr(105)"`
+- `chr(op=plus)`: `"Hi"` → `"chr(72)+chr(105)"`
+- `chr(op=plus,spaces=true)`: `"Hi"` → `"chr(72) + chr(105)"`
+
+References:
+
+- <https://www.php.net/manual/en/function.chr.php>
+- <https://perldoc.perl.org/functions/chr>
+- <https://docs.python.org/3/library/functions.html#chr>
+
+### shquote
+
+`shquote(quote?,at?)` — shell empty-quote split
+
+The string with an empty pair of quotes inside it, which a POSIX shell removes before it runs the word: bus''ybox runs busybox. at=half puts the quotes in the middle, where the split of a word is found only when it was cut there. at=every writes one pattern for each place between two characters, and finds the split wherever it is.
+
+- Kind: `bytes` · Align: `any` · Needs at least 2 bytes of input
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `quote` | enum | `sq` | sq ('') or dq ("") One of: `sq`, `dq`. |
+| `at` | enum | `half` | Where the quotes go: half (the middle) or every (a pattern for each place) One of: `half`, `every`. |
+
+Examples:
+
+- `shquote`: `"busybox"` → `"bus''ybox"`
+- `shquote(quote=dq)`: `"busybox"` → `"bus\"\"ybox"`
+- `shquote(at=every)`: `"wget"` → `"w''get"`
+
+References:
+
+- <https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02>
 
 ### split
 

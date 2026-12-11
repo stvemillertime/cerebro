@@ -220,6 +220,8 @@ rule cerebro_set_2113e959_encoding {
     date = "2026-10-26"
     reference = "https://stairwell.com/news/hunting-with-weak-signals/"
     reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://www.rfc-editor.org/rfc/rfc3986#section-2.3"
+    reference = "https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "hex | nocase; hex(style=space) | nocase; hex(style=xesc) | nocase; hex(style=0x) | nocase; hex(style=0xs) | nocase; reverse | hex | nocase; decimal; decimal(sep=comma); decimal(sep=commaspace); octal; octal(style=space); binary; and 9 more"
   strings:
@@ -318,18 +320,28 @@ rule cerebro_set_2113e959_script {
     description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://www.php.net/manual/en/function.chr.php"
+    reference = "https://perldoc.perl.org/functions/chr"
+    reference = "https://docs.python.org/3/library/functions.html#chr"
+    reference = "https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02"
     reference = "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_special_characters"
     reference = "https://github.com/danielbohannon/Invoke-Obfuscation"
     cerebro_version = "0.1.0-dev"
-    cerebro_pipeline = "fromcharcode; fromcharcode(sep=commaspace); vbachr | nocase; vbachr(spaces=false) | nocase; pschar | nocase; split; split(quote=sq); caret; backtick"
+    cerebro_pipeline = "fromcharcode; fromcharcode(sep=commaspace); vbachr | nocase; vbachr(spaces=false) | nocase; pschar | nocase; chr | nocase; chr(spaces=true) | nocase; chr(op=plus); chr(op=plus,spaces=true); split; split(quote=sq); shquote; and 3 more"
   strings:
     $VirtualAlloc_fromcharcode = "String.fromCharCode(86,105,114,116,117,97,108,65,108,108,111,99" // VirtualAlloc | fromcharcode [good]
     $VirtualAlloc_fromcharcode_59de = "String.fromCharCode(86, 105, 114, 116, 117, 97, 108, 65, 108, 108, 111, 99" // VirtualAlloc | fromcharcode(sep=commaspace) [good]
     $VirtualAlloc_vbachr_nocase = "Chr(86) & Chr(105) & Chr(114) & Chr(116) & Chr(117) & Chr(97) & Chr(108) & Chr(65) & Chr(108) & Chr(108) & Chr(111) & Chr(99)" nocase // VirtualAlloc | vbachr | nocase [good]
     $VirtualAlloc_vbachrfalse_nocase = "Chr(86)&Chr(105)&Chr(114)&Chr(116)&Chr(117)&Chr(97)&Chr(108)&Chr(65)&Chr(108)&Chr(108)&Chr(111)&Chr(99)" nocase // VirtualAlloc | vbachr(spaces=false) | nocase [good]
     $VirtualAlloc_pschar_nocase = "[char]86+[char]105+[char]114+[char]116+[char]117+[char]97+[char]108+[char]65+[char]108+[char]108+[char]111+[char]99" nocase // VirtualAlloc | pschar | nocase [good]
+    $VirtualAlloc_chr_nocase = "chr(86).chr(105).chr(114).chr(116).chr(117).chr(97).chr(108).chr(65).chr(108).chr(108).chr(111).chr(99)" nocase // VirtualAlloc | chr | nocase [good]
+    $VirtualAlloc_chrtrue_nocase = "chr(86) . chr(105) . chr(114) . chr(116) . chr(117) . chr(97) . chr(108) . chr(65) . chr(108) . chr(108) . chr(111) . chr(99)" nocase // VirtualAlloc | chr(spaces=true) | nocase [good]
+    $VirtualAlloc_chr_plus = "chr(86)+chr(105)+chr(114)+chr(116)+chr(117)+chr(97)+chr(108)+chr(65)+chr(108)+chr(108)+chr(111)+chr(99)" // VirtualAlloc | chr(op=plus) [good]
+    $VirtualAlloc_chr_plustrue = "chr(86) + chr(105) + chr(114) + chr(116) + chr(117) + chr(97) + chr(108) + chr(65) + chr(108) + chr(108) + chr(111) + chr(99)" // VirtualAlloc | chr(op=plus,spaces=true) [good]
     $VirtualAlloc_split = "Virtua\"+\"lAlloc" // VirtualAlloc | split [good]
     $VirtualAlloc_split_sq = "Virtua'+'lAlloc" // VirtualAlloc | split(quote=sq) [good]
+    $VirtualAlloc_shquote = "Virtua''lAlloc" // VirtualAlloc | shquote [good]
+    $VirtualAlloc_shquote_dq = "Virtua\"\"lAlloc" // VirtualAlloc | shquote(quote=dq) [good]
     $VirtualAlloc_caret = "V^i^r^t^u^a^l^A^l^l^o^c" // VirtualAlloc | caret [good]
     $VirtualAlloc_backtick = "V`irt`ua`l`A`l`l`o`c" // VirtualAlloc | backtick [good]
     $kernel32_dll_fromcharcode = "String.fromCharCode(107,101,114,110,101,108,51,50,46,100,108,108" // kernel32.dll | fromcharcode [good]
@@ -337,8 +349,14 @@ rule cerebro_set_2113e959_script {
     $kernel32_dll_vbachr_nocase = "Chr(107) & Chr(101) & Chr(114) & Chr(110) & Chr(101) & Chr(108) & Chr(51) & Chr(50) & Chr(46) & Chr(100) & Chr(108) & Chr(108)" nocase // kernel32.dll | vbachr | nocase [good]
     $kernel32_dll_vbachrfalse_nocase = "Chr(107)&Chr(101)&Chr(114)&Chr(110)&Chr(101)&Chr(108)&Chr(51)&Chr(50)&Chr(46)&Chr(100)&Chr(108)&Chr(108)" nocase // kernel32.dll | vbachr(spaces=false) | nocase [good]
     $kernel32_dll_pschar_nocase = "[char]107+[char]101+[char]114+[char]110+[char]101+[char]108+[char]51+[char]50+[char]46+[char]100+[char]108+[char]108" nocase // kernel32.dll | pschar | nocase [good]
+    $kernel32_dll_chr_nocase = "chr(107).chr(101).chr(114).chr(110).chr(101).chr(108).chr(51).chr(50).chr(46).chr(100).chr(108).chr(108)" nocase // kernel32.dll | chr | nocase [good]
+    $kernel32_dll_chrtrue_nocase = "chr(107) . chr(101) . chr(114) . chr(110) . chr(101) . chr(108) . chr(51) . chr(50) . chr(46) . chr(100) . chr(108) . chr(108)" nocase // kernel32.dll | chr(spaces=true) | nocase [good]
+    $kernel32_dll_chr_plus = "chr(107)+chr(101)+chr(114)+chr(110)+chr(101)+chr(108)+chr(51)+chr(50)+chr(46)+chr(100)+chr(108)+chr(108)" // kernel32.dll | chr(op=plus) [good]
+    $kernel32_dll_chr_plustrue = "chr(107) + chr(101) + chr(114) + chr(110) + chr(101) + chr(108) + chr(51) + chr(50) + chr(46) + chr(100) + chr(108) + chr(108)" // kernel32.dll | chr(op=plus,spaces=true) [good]
     $kernel32_dll_split = "kernel\"+\"32.dll" // kernel32.dll | split [good]
     $kernel32_dll_split_sq = "kernel'+'32.dll" // kernel32.dll | split(quote=sq) [good]
+    $kernel32_dll_shquote = "kernel''32.dll" // kernel32.dll | shquote [good]
+    $kernel32_dll_shquote_dq = "kernel\"\"32.dll" // kernel32.dll | shquote(quote=dq) [good]
     $kernel32_dll_caret = "k^e^r^n^e^l^3^2^.^d^l^l" // kernel32.dll | caret [good]
     $kernel32_dll_backtick = "k`ern`e`l`3`2`.`d`l`l" // kernel32.dll | backtick [good]
   condition:
