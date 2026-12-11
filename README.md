@@ -159,6 +159,13 @@ cerebro estimate -s VirtualAlloc -t 'xorb(1-127) | add(1-127) | xor(0-255)' # an
 The `decoded` set already holds that last pipeline, with add then XOR and the other
 schemes of decoding loops.
 
+A loop whose key rises by a fixed amount for each byte takes that amount as `step`, which
+can be a range when it is not known. No set holds a range of steps:
+
+```sh
+cerebro estimate -s /bin/busybox -t 'xorinc(k=0-127,step=1-255) | xor(0-255)' # every starting key and step: about 9,900
+```
+
 ## Sets
 
 A set is a named list of pipelines for `--set`. Counts are for one 12-character input

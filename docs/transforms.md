@@ -904,14 +904,14 @@ References:
 
 `xorinc(k,step?)` — XOR with a rising key
 
-Byte i XORed with k+i (mod 256): the key goes up by one for each byte. A string further into the buffer just has a different k, so the full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
+Byte i XORed with k+i (mod 256): the key goes up by one for each byte. A string further into the buffer just has a different k, so the full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it. A step that is not known takes a range (step=1-255): one pattern for each key and step. That is thousands for one input (about 10,000 for xorinc(k=0-127,step=1-255) | xor(0-255), about 32,000 for addinc in its place), so no set holds a range of steps.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
-| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
+| `step` | range | `1` | How far the key moves from one byte to the next, 1-255, or a range of steps |
 
 Examples:
 
@@ -927,14 +927,14 @@ References:
 
 `xordec(k,step?)` — XOR with a falling key
 
-Byte i XORed with k-i (mod 256): the key goes down by one for each byte. The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
+Byte i XORed with k-i (mod 256): the key goes down by one for each byte. The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it. A step that is not known takes a range (step=1-255): one pattern for each key and step. That is thousands for one input (about 10,000 for xorinc(k=0-127,step=1-255) | xor(0-255), about 32,000 for addinc in its place), so no set holds a range of steps.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
-| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
+| `step` | range | `1` | How far the key moves from one byte to the next, 1-255, or a range of steps |
 
 Examples:
 
@@ -950,14 +950,14 @@ References:
 
 `addinc(k,step?)` — add a rising key
 
-k+i added to byte i (mod 256). The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
+k+i added to byte i (mod 256). The full range matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it. A step that is not known takes a range (step=1-255): one pattern for each key and step. That is thousands for one input (about 10,000 for xorinc(k=0-127,step=1-255) | xor(0-255), about 32,000 for addinc in its place), so no set holds a range of steps.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
-| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
+| `step` | range | `1` | How far the key moves from one byte to the next, 1-255, or a range of steps |
 
 Examples:
 
@@ -973,14 +973,14 @@ References:
 
 `subinc(k,step?)` — subtract a rising key
 
-k+i subtracted from byte i (mod 256); with the full range this also covers adding a falling key. Matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it.
+k+i subtracted from byte i (mod 256); with the full range this also covers adding a falling key. Matches at any offset. Keys k and k+128 differ by XOR 0x80, so k=0-127 followed by the modifier xor(0-255) covers every key in half the patterns. step=n moves the key by n for each byte in place of 1; the same holds for it. A step that is not known takes a range (step=1-255): one pattern for each key and step. That is thousands for one input (about 10,000 for xorinc(k=0-127,step=1-255) | xor(0-255), about 32,000 for addinc in its place), so no set holds a range of steps.
 
 - Kind: `bytes` · Align: `any`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `k` | range | required | Starting key or range of keys, 0-255 |
-| `step` | int | `1` | How far the key moves from one byte to the next, 1-255 |
+| `step` | range | `1` | How far the key moves from one byte to the next, 1-255, or a range of steps |
 
 Examples:
 
