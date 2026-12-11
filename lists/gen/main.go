@@ -25,7 +25,12 @@
 // files are written by hand; -verify fetches the pages and says which strings they do
 // not hold.
 //
-//	go run ./lists/gen -win32json DIR -mingw DIR -capa DIR
+// The two lists of Linux functions come from the Linux manual pages,
+// https://www.kernel.org/doc/man-pages/ : the system calls are the names of the table of
+// syscalls(2), and a function of the C library goes in only if section 2 or 3 has a page
+// of its name.
+//
+//	go run ./lists/gen -win32json DIR -mingw DIR -capa DIR -manpages DIR
 //	go run ./lists/gen -verify
 package main
 
@@ -62,6 +67,8 @@ type list struct {
 	constName  string   // the values of the string constants whose name matches this (SE_*_NAME)
 	constValue string   // and, of those, only the values that match this regular expression
 	sourced    bool     // the strings of lists/sources/NAME.tsv
+	syscalls   bool     // the system calls of Linux: the names of the table of syscalls(2)
+	manual     bool     // a list for Linux: its names (also, capa) are those with a page in section 2 or 3
 }
 
 // A constant is a string constant of the metadata: SE_DEBUG_NAME is "SeDebugPrivilege".
@@ -77,12 +84,15 @@ type sources struct {
 	capa       []string            // the names of the api features of the rules of capa
 	constants  []constant          // every string constant of the metadata
 	sourced    map[string][]string // list -> the strings of its file in lists/sources
+	syscalls   []string            // the names of the table of syscalls(2)
+	pages      map[string]bool     // every name with a page in section 2 or 3 of the Linux manual
 }
 
 func main() {
 	win32json := flag.String("win32json", "", "a checkout of marlersoft/win32json")
 	mingw := flag.String("mingw", "", "a checkout of mingw-w64/mingw-w64")
 	capa := flag.String("capa", "", "a checkout of mandiant/capa-rules")
+	manpages := flag.String("manpages", "", "a release of the Linux man-pages, unpacked")
 	out := flag.String("out", "lists", "the directory the lists are written to")
 	srcDir := flag.String("sources", filepath.Join("lists", "sources"), "the directory of the files that give strings with their pages")
 	check := flag.Bool("verify", false, "fetch the pages of the files in -sources and report the strings they do not hold")
@@ -94,11 +104,11 @@ func main() {
 		}
 		return
 	}
-	if *win32json == "" || *mingw == "" || *capa == "" || flag.NArg() > 0 {
-		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR -capa DIR [-out DIR] [-sources DIR]\n       go run ./lists/gen -verify [-sources DIR]")
+	if *win32json == "" || *mingw == "" || *capa == "" || *manpages == "" || flag.NArg() > 0 {
+		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR -capa DIR -manpages DIR [-out DIR] [-sources DIR]\n       go run ./lists/gen -verify [-sources DIR]")
 		os.Exit(2)
 	}
-	if err := run(*win32json, *mingw, *capa, *srcDir, *out); err != nil {
+	if err := run(*win32json, *mingw, *capa, *manpages, *srcDir, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "gen:", err)
 		os.Exit(1)
 	}
@@ -106,10 +116,10 @@ func main() {
 
 func newSources() sources {
 	return sources{namespaces: map[string][]string{}, metadata: map[string]bool{}, exports: map[string]bool{},
-		libraries: map[string][]string{}, runtime: map[string]bool{}, sourced: map[string][]string{}}
+		libraries: map[string][]string{}, runtime: map[string]bool{}, sourced: map[string][]string{}, pages: map[string]bool{}}
 }
 
-func run(win32json, mingw, capa, srcDir, out string) error {
+func run(win32json, mingw, capa, manpages, srcDir, out string) error {
 	src := newSources()
 	if err := src.readMetadata(filepath.Join(win32json, "api")); err != nil {
 		return err
@@ -121,7 +131,10 @@ func run(win32json, mingw, capa, srcDir, out string) error {
 	if src.capa, err = readCapa(capa); err != nil {
 		return err
 	}
-	for _, l := range windowsLists {
+	if err := src.readManual(manpages); err != nil {
+		return err
+	}
+	for _, l := range allLists() {
 		if l.sourced {
 			rows, err := readSourced(filepath.Join(srcDir, l.name+".tsv"))
 			if err != nil {
@@ -174,12 +187,32 @@ func (s sources) build(l list) ([]string, error) {
 		}
 	}
 	for _, n := range strings.Fields(l.also) {
-		if !s.metadata[n] && !s.exports[n] {
+		switch {
+		case l.manual && !s.pages[n]:
+			return nil, fmt.Errorf("%s: %s has no page in section 2 or 3 of the manual", l.name, n)
+		case !l.manual && !s.metadata[n] && !s.exports[n]:
 			return nil, fmt.Errorf("%s: %s is in neither source", l.name, n)
 		}
 		set[n] = true
 	}
-	if l.capa {
+	if l.syscalls {
+		if len(s.syscalls) == 0 {
+			return nil, fmt.Errorf("%s: no names from syscalls(2)", l.name)
+		}
+		for _, n := range s.syscalls {
+			set[n] = true
+		}
+	}
+	if l.capa && l.manual {
+		// The rules of capa name the functions of Linux beside those of Windows, with
+		// nothing to tell them apart: the ones of Linux are those the manual has.
+		for _, n := range s.capa {
+			if s.pages[n] {
+				set[n] = true
+			}
+		}
+	}
+	if l.capa && !l.manual {
 		if len(s.capa) == 0 {
 			return nil, fmt.Errorf("%s: no names from the rules of capa", l.name)
 		}
@@ -292,6 +325,44 @@ func (s *sources) readMetadata(dir string) error {
 				s.constants = append(s.constants, constant{c.Name, value})
 			}
 		}
+	}
+	return nil
+}
+
+// A row of the table of syscalls(2): the name in bold, its section, a tab, and the kernel
+// it came with.
+var syscallRow = regexp.MustCompile(`^\\fB([A-Za-z0-9_]+)\\fP\(2\)(\t|$)`)
+
+// readManual reads the Linux manual pages: the names of the table of syscalls(2), and the
+// name of every page of sections 2 and 3 (execve.2, dlsym.3). dir is a release as it
+// unpacks, with the sections in dir/man or, before version 6.6, in dir itself.
+func (s *sources) readManual(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "man", "man2")); err == nil {
+		dir = filepath.Join(dir, "man")
+	}
+	for _, section := range []string{"2", "3"} {
+		files, err := filepath.Glob(filepath.Join(dir, "man"+section, "*."+section))
+		if err != nil {
+			return err
+		}
+		if len(files) == 0 {
+			return fmt.Errorf("no pages of section %s in %s", section, dir)
+		}
+		for _, f := range files {
+			s.pages[strings.TrimSuffix(filepath.Base(f), "."+section)] = true
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "man2", "syscalls.2"))
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if m := syscallRow.FindStringSubmatch(line); m != nil {
+			s.syscalls = append(s.syscalls, m[1])
+		}
+	}
+	if len(s.syscalls) == 0 {
+		return fmt.Errorf("no system calls in the table of %s", filepath.Join(dir, "man2", "syscalls.2"))
 	}
 	return nil
 }

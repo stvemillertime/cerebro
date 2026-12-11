@@ -279,8 +279,13 @@ your own file with one string per line. The built-in lists are the files in
 [`lists/`](lists/): Windows DLL and API names, and for Linux and network devices
 `linux_system_paths` (129 paths under `/proc`, `/sys`, `/dev`, `/etc` and `/var`),
 `linux_shell_commands` (87 command fragments such as `wget -O`, `chmod 777` and
-`tftp -g -r`) and `busybox_applets` (the 343 BusyBox applet names of four characters or
-more). The lists of Windows functions (`windows_pipe_functions`, `windows_registry_functions`
+`tftp -g -r`), `busybox_applets` (the 343 BusyBox applet names of four characters or
+more), `linux_syscalls` (the 463 system calls the Linux manual names, of every processor
+and kernel: `memfd_create`, `process_vm_writev`, `init_module`) and `linux_libc_functions`
+(335 functions of the C library that a program does something to a system with: `dlsym`,
+`mprotect`, `ptrace`, `pthread_create`). Most of the names of these two are short, and
+every Linux program holds some of them as they are: use them with `--preset edge`, which
+keeps the ones long enough to be told from chance. The lists of Windows functions (`windows_pipe_functions`, `windows_registry_functions`
 and the rest) hold each name as its library exports it, `CreateServiceA` and
 `CreateServiceW` and not `CreateService`, so that a hash of a name is the value a program
 holds; they are written from Microsoft's Win32 metadata by `go run ./lists/gen` (see

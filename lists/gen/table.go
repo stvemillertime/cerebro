@@ -162,3 +162,60 @@ var windowsLists = []list{
 	// Across the areas: the functions the rules of capa look for.
 	{name: "windows_capability_functions", capa: true},
 }
+
+// linuxLists are the lists of Linux functions, from the Linux manual pages.
+var linuxLists = []list{
+	// Every name of the table of syscalls(2), of every processor and every version
+	// of the kernel.
+	{name: "linux_syscalls", syscalls: true},
+
+	// What a program calls in the C library to do something to a system. The selection
+	// is ours, with every function that the rules of capa name; each name has a page in
+	// section 2 or 3. The functions for strings, numbers and buffered files are not
+	// here unless capa names them: every program has those.
+	{name: "linux_libc_functions", manual: true, capa: true, also: `
+		fork vfork clone clone3 execve execveat execv execvp execvpe execl execlp execle fexecve
+		system popen pclose posix_spawn posix_spawnp daemon setsid setpgid getpgid
+		kill tgkill killpg waitpid wait4 waitid prctl ptrace personality
+		unshare setns chroot pivot_root nice setpriority sched_setaffinity
+		setuid setgid seteuid setegid setreuid setregid setresuid setresgid setgroups initgroups
+		getuid geteuid getgid getegid capset capget
+		mmap mprotect munmap mremap madvise mlock mlockall memfd_create
+		process_vm_readv process_vm_writev shm_open shm_unlink shmget shmat
+		dlopen dlsym dlclose dladdr dl_iterate_phdr dlvsym
+		init_module finit_module delete_module kexec_load
+		perf_event_open seccomp userfaultfd keyctl add_key request_key
+		open openat creat unlink unlinkat rename renameat renameat2 remove rmdir mkdir
+		chmod fchmod fchmodat chown fchown lchown truncate ftruncate
+		readlink readlinkat symlink link mknod mkfifo mount umount umount2
+		opendir readdir readdir_r scandir closedir getdents64 nftw
+		stat lstat fstat statfs statvfs access faccessat utime utimes utimensat futimens
+		inotify_init inotify_init1 inotify_add_watch fanotify_init fanotify_mark
+		flock fcntl ioctl dup2 dup3 pipe pipe2 sendfile splice
+		setxattr getxattr listxattr removexattr
+		name_to_handle_at open_by_handle_at
+		socket connect bind listen accept accept4 send sendto sendmsg recv recvfrom recvmsg
+		setsockopt getsockopt getsockname getpeername shutdown socketpair
+		gethostbyname gethostbyname_r gethostbyaddr getaddrinfo getnameinfo freeaddrinfo
+		inet_addr inet_aton inet_ntoa inet_pton inet_ntop getifaddrs if_nametoindex
+		res_init res_query getservbyname
+		openpty forkpty login_tty posix_openpt grantpt unlockpt ptsname ptsname_r
+		tcgetattr tcsetattr isatty ttyname
+		sleep usleep nanosleep alarm setitimer timerfd_create clock_gettime gettimeofday
+		getenv setenv putenv unsetenv clearenv secure_getenv
+		uname sysinfo gethostname sethostname getdomainname getpid getppid gettid
+		getpwnam getpwuid getpwent getspnam getgrnam getgrgid getlogin getlogin_r
+		sysconf getrlimit setrlimit prlimit
+		signal sigaction sigprocmask raise
+		crypt crypt_r getrandom getentropy srand srandom
+		pthread_create pthread_join pthread_detach pthread_kill pthread_setname_np
+		select poll epoll_create epoll_create1 epoll_ctl epoll_wait eventfd signalfd
+		pidfd_open pidfd_getfd pidfd_send_signal process_madvise kcmp
+		syscall reboot sync syslog openlog klogctl acct swapon swapoff quotactl
+		iopl ioperm modify_ldt atexit abort _exit`},
+}
+
+// allLists is every list the generator writes.
+func allLists() []list {
+	return append(append([]list{}, windowsLists...), linuxLists...)
+}

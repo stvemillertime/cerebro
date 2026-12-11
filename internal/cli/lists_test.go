@@ -175,7 +175,7 @@ func TestWindowsStringLists(t *testing.T) {
 // The lists for Linux and network devices are built in and hold 40 strings or more.
 func TestLinuxLists(t *testing.T) {
 	_, listed, _ := run("", "list", "--json")
-	for _, name := range []string{"linux_system_paths", "linux_shell_commands", "busybox_applets"} {
+	for _, name := range []string{"linux_system_paths", "linux_shell_commands", "busybox_applets", "linux_syscalls", "linux_libc_functions"} {
 		if !strings.Contains(listed, `"`+name+`"`) {
 			t.Errorf("cerebro list --json does not name %s", name)
 		}
@@ -199,5 +199,25 @@ func TestLinuxLists(t *testing.T) {
 	}
 	if _, out, _ := run("", "gen", "--list", "busybox_applets", "-t", "xor", "--validate", "none", "-q"); !strings.Contains(out, `"wget" xor`) {
 		t.Error("--list busybox_applets without the preset drops wget")
+	}
+	// The lists of functions hold the names the Linux manual has: the system calls of
+	// syscalls(2), and in the C library the calls that load, map, trace and run.
+	for name, want := range map[string][]string{
+		"linux_syscalls":       {"execve", "ptrace", "memfd_create", "process_vm_writev", "init_module", "io_uring_setup"},
+		"linux_libc_functions": {"dlsym", "dlopen", "mprotect", "ptrace", "prctl", "memfd_create", "execve", "getaddrinfo"},
+	} {
+		raw, err := lists.FS.ReadFile(name + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !bytes.Contains(raw, []byte("\n"+w+"\n")) {
+				t.Errorf("%s does not hold %s", name, w)
+			}
+		}
+	}
+	code, out, errOut = run("", "gen", "--list", "linux_syscalls", "-t", "xor", "--preset", "edge", "--validate", "none", "-q")
+	if code != ExitOK || !strings.Contains(out, `"process_vm_writev" xor`) || strings.Contains(out, `"fork" xor`) {
+		t.Errorf("--list linux_syscalls --preset edge: exit %d\n%s", code, errOut)
 	}
 }

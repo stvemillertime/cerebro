@@ -113,12 +113,13 @@ The lists of Windows functions are not edited by hand. Each is an entry in
 `lists/gen/table.go`: the namespaces of Microsoft's Win32 metadata whose functions it
 holds, and the further names it adds. With a checkout of
 [win32json](https://github.com/marlersoft/win32json), of
-[mingw-w64](https://github.com/mingw-w64/mingw-w64) and, for
-`windows_capability_functions`, of [capa-rules](https://github.com/mandiant/capa-rules),
-this writes them:
+[mingw-w64](https://github.com/mingw-w64/mingw-w64), of
+[capa-rules](https://github.com/mandiant/capa-rules) for the lists that take names from
+its rules, and a release of the [Linux man-pages](https://www.kernel.org/doc/man-pages/)
+unpacked, this writes them:
 
 ```sh
-go run ./lists/gen -win32json DIR -mingw DIR -capa DIR
+go run ./lists/gen -win32json DIR -mingw DIR -capa DIR -manpages DIR
 ```
 
 A name goes in as its library exports it (`CreateServiceA`, not `CreateService`), and
@@ -139,6 +140,10 @@ when its text has it, in either case; a command of several words (`taskkill /f /
 when the page has each word on its own. A string that no page holds stays out, however
 well known it is: write in the pull request which ones you looked for. One spelling of a
 string is enough, since Windows reads these in either case.
+
+The two lists of Linux functions are entries of the same table. `linux_syscalls` is the
+table of syscalls(2) as it stands. A name added to `linux_libc_functions` must have a page
+in section 2 or 3 of the manual, or the command refuses it.
 
 ## Pull requests
 
