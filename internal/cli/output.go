@@ -79,6 +79,15 @@ func (e env) produce(g *genFlags, before map[[16]byte]bool) *produced {
 		// it: a run over it makes no rules. What is held is no more than the budget.
 		take = func(f *gen.File) bool { held = append(held, f); return true }
 	}
+	// What reading the input said is said first, and in text output even when there are
+	// rules: it is of strings the user gave, which the rules then hold as they were read.
+	for _, d := range g.notes {
+		if p.keep {
+			p.res.Diagnostics = append(p.res.Diagnostics, d)
+		} else if !g.quiet {
+			p.print(d)
+		}
+	}
 	p.over = gen.Stream(g.o, p.say, take)
 	if !p.over {
 		for i, f := range held {
