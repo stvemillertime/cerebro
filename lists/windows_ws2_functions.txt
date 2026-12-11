@@ -134,7 +134,7 @@ WSARecv
 WSARecvDisconnect
 WSARecvEx
 WSARecvFrom
-LPFN_WSARECVMSG (WSARecvMsg)
+WSARecvMsg
 WSARemoveServiceClass
 WSAResetEvent
 WSARevertImpersonation

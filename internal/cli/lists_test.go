@@ -41,8 +41,62 @@ func TestBuiltInListsHoldNoShortNames(t *testing.T) {
 	}
 }
 
-// The lists for Linux and network devices are built in, hold each string once as --list
-// reads it, and hold no line that starts with #, which a list file reads as a comment.
+// isIdentifier reports whether s can be the name of a function: letters, digits and
+// underscores, not starting with a digit.
+func isIdentifier(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '_', 'A' <= c && c <= 'Z', 'a' <= c && c <= 'z':
+		case '0' <= c && c <= '9' && i > 0:
+		default:
+			return false
+		}
+	}
+	return s != ""
+}
+
+// Every built-in list is a file of one string a line that --list reads as it is written:
+// it ends with a newline, no line is blank, starts with # (a comment in a built-in list)
+// or has white space at its ends, and no string is there twice. A list of function names
+// holds only what can be one: a name with its library in front (ntdll.dll!NtClose), a note
+// of the documentation after it or a type in brackets is not a string that a file holds.
+func TestBuiltInListsAreClean(t *testing.T) {
+	t.Parallel()
+	for _, name := range listNames() {
+		raw, err := lists.FS.ReadFile(name + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.HasSuffix(raw, []byte("\n")) || bytes.HasSuffix(raw, []byte("\n\n")) {
+			t.Errorf("%s does not end with one newline", name)
+		}
+		lines := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+		names, _, err := readLines(bytes.NewReader(raw), true) // as a built-in list is read: a line that starts with # is a comment
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(names) != len(lines) {
+			t.Errorf("%s: %d of its %d lines are read (a blank line, or one that starts with #)", name, len(names), len(lines))
+		}
+		functions := strings.Contains(name, "_functions") || name == "z_all_custom_apis"
+		seen := map[string]bool{}
+		for i, n := range names {
+			if seen[n] {
+				t.Errorf("%s holds %q twice", name, n)
+			}
+			seen[n] = true
+			if i < len(lines) && lines[i] != n {
+				t.Errorf("%s line %d is %q and is read as %q", name, i+1, lines[i], n)
+			}
+			if functions && !isIdentifier(n) {
+				t.Errorf("%s line %d, %q, is not the name of a function", name, i+1, n)
+			}
+		}
+	}
+}
+
+// The lists for Linux and network devices are built in and hold 40 strings or more.
 func TestLinuxLists(t *testing.T) {
 	_, listed, _ := run("", "list", "--json")
 	for _, name := range []string{"linux_system_paths", "linux_shell_commands", "busybox_applets"} {
@@ -53,23 +107,9 @@ func TestLinuxLists(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lines := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
-		names, _, err := readLines(bytes.NewReader(raw), true) // as a built-in list is read: a line that starts with # is a comment
+		names, _, err := readLines(bytes.NewReader(raw), true)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
-		}
-		if len(names) != len(lines) {
-			t.Errorf("%s: %d of its %d lines are read (a blank line, or one that starts with #)", name, len(names), len(lines))
-		}
-		seen := map[string]bool{}
-		for i, n := range names {
-			if seen[n] {
-				t.Errorf("%s holds %q twice", name, n)
-			}
-			seen[n] = true
-			if i < len(lines) && lines[i] != n {
-				t.Errorf("%s line %d is %q and is read as %q", name, i+1, lines[i], n)
-			}
 		}
 		if len(names) < 40 {
 			t.Errorf("%s holds only %d strings", name, len(names))
