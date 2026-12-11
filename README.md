@@ -453,6 +453,9 @@ mutation's limit, and rule comments repeat it per pattern.
   of a text pattern counted as 6, less a bit per letter under `nocase` and the bits of the
   key under an `xor` range. Under 36 (four bytes of any kind, five letters, six letters
   under `xor`) a pattern is `weak`; from 64 with eight fixed bytes in a row it is `good`.
+  Text that is nothing but hex digits counts 4 bits a byte, because files are full of
+  such runs: `3132333435`, the hex of `12345`, is `ok` and not `good`, and under `xor` it
+  is `weak`. A pattern that is one unit repeated (`abcabcabcabc`) counts the unit once.
   A pattern that is itself a common word (`"windows" wide`) is `weak` too, while a long
   encoding of one is not. `--min-quality` drops the low ones. The thresholds were set on a
   scan of 2,150 system binaries, where every pattern that matched a file was under 36; the

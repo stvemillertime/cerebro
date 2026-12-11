@@ -47,13 +47,49 @@ const minCodeBits = 128
 // fourteen strings of 4 to 12 bytes. Every pattern that matched a file had under 36 bits by
 // this count: four bytes of any kind, five letters ("hconn"), and four- and five-byte text
 // under xor. No pattern of six letters or more matched anything.
+//
+// Text that is nothing but hex digits counts 4 bits a byte: it is one of sixteen
+// characters at each place, and files are full of such runs (hashes, addresses, tables of
+// numbers), so "3132333435", the hex of 12345, is found in them far more often than ten
+// arbitrary bytes. In either case costs such text nothing more. And a pattern that is one
+// short unit repeated (abcabcabcabc, or the encoding of a repeated string) counts its unit
+// once: a file that repeats the unit at all tends to repeat it many times.
 const (
 	letterBits   = 6
+	hexDigitBits = 4
 	minEvidence  = 36 // below this a pattern is weak: six letters, or five bytes that are not letters
 	goodEvidence = 64 // and from here, with eight fixed bytes in a row, it is good
 )
 
 func isLetter(b byte) bool { return b|0x20 >= 'a' && b|0x20 <= 'z' }
+
+func isHexDigit(b byte) bool { return b >= '0' && b <= '9' || b|0x20 >= 'a' && b|0x20 <= 'f' }
+
+// allHexDigits reports whether b is text made only of hex digits, which text made only of
+// digits is too.
+func allHexDigits(b []byte) bool {
+	for _, c := range b {
+		if !isHexDigit(c) {
+			return false
+		}
+	}
+	return len(b) > 0
+}
+
+// period is the length of the unit b is a repetition of, when it holds the unit at least
+// twice over (a last copy may be cut short); otherwise len(b).
+func period(b []byte) int {
+next:
+	for p := 1; p <= len(b)/2; p++ {
+		for i := p; i < len(b); i++ {
+			if b[i] != b[i-p] {
+				continue next
+			}
+		}
+		return p
+	}
+	return len(b)
+}
 
 var commonTokens = map[string]bool{}
 
@@ -167,20 +203,33 @@ func Score(p ir.Pattern) Noise {
 	}
 	n.Evidence = n.FixedBits
 	var short []string // what the evidence was counted down for, for the reason
+	// A unit repeated is counted once, whatever kind of bytes it is made of.
+	unit := len(fixed)
+	if p.Kind == ir.Text || n.Atom == n.Length {
+		if unit = period(fixed); unit < len(fixed) {
+			n.Evidence = 8 * unit
+			short = append(short, fmt.Sprintf("the same %d byte(s) repeated", unit))
+		}
+	}
 	if p.Kind == ir.Text {
 		letters := 0
-		for _, b := range p.Value {
+		for _, b := range p.Value[:unit] {
 			if isLetter(b) {
 				letters++
 			}
 		}
-		n.Evidence -= (8 - letterBits) * letters
-		if letters == len(p.Value) && letters > 0 {
-			short = append(short, "all letters")
-		}
-		if p.Has(ir.Nocase) && letters > 0 {
-			n.Evidence -= letters
-			short = append(short, "in either case")
+		if allHexDigits(p.Value) {
+			n.Evidence = hexDigitBits * unit
+			short = append(short, "all hex digits")
+		} else {
+			n.Evidence -= (8 - letterBits) * letters
+			if letters == unit && letters > 0 {
+				short = append(short, "all letters")
+			}
+			if p.Has(ir.Nocase) && letters > 0 {
+				n.Evidence -= letters
+				short = append(short, "in either case")
+			}
 		}
 		if m, ok := p.Mod(ir.Xor); ok && m.Max > m.Min {
 			keys := m.Max - m.Min + 1

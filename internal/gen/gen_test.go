@@ -154,6 +154,14 @@ func TestConditionGatesBudget(t *testing.T) {
 	}
 }
 
+func fixedTokens(bs ...byte) []ir.HexToken {
+	out := make([]ir.HexToken, len(bs))
+	for i, b := range bs {
+		out[i] = ir.HexToken{T: ir.TByte, V: b}
+	}
+	return out
+}
+
 func TestScore(t *testing.T) {
 	q := func(v string) string {
 		return Generate(Options{Inputs: inputs(v), Pipelines: []string{"ascii"}}).Patterns[0].Noise.Quality
@@ -183,6 +191,26 @@ func TestScore(t *testing.T) {
 		{"an xor range of one key takes nothing", text("socket", ir.Modifier{Kind: ir.Xor, Min: 7, Max: 7}), 36, "ok"},
 		{"a common word encoded by a modifier", text("windows", ir.Modifier{Kind: ir.Base64}), 42, "ok"},
 		{"a common word as it reads", text("Windows", ir.Modifier{Kind: ir.Wide}), 42, "weak"},
+		// Text of hex digits and nothing else is 4 bits a byte: the hex of 12345, which
+		// hit 92 of 1,087 benign programs when it counted 80.
+		{"ten hex digits", text("3132333435"), 40, "ok"},
+		{"ten hex digits in either case", text("3132333435", ir.Modifier{Kind: ir.Nocase}), 40, "ok"},
+		{"ten hex digits under xor", text("3132333435", xor), 32, "weak"},
+		{"eight hex digits", text("77676574"), 32, "weak"},
+		{"sixteen hex digits", text("6b65726e656c3332"), 64, "good"},
+		{"five digits", text("12345"), 20, "weak"},
+		{"a word of the letters a to f", text("decade"), 24, "weak"},
+		{"hex digits with anything else among them are not hex text", text("31 32 33 34"), 88, "good"},
+		// One unit repeated counts the unit once.
+		{"three letters four times", text("xyzxyzxyzxyz"), 18, "weak"},
+		{"three letters four times under xor", text("xyzxyzxyzxyz", xor), 10, "weak"},
+		{"the last copy cut short", text("xyzwxyzwxy"), 24, "weak"},
+		{"eight bytes twice", text("kernel32kernel32"), 52, "ok"},
+		{"the base64 of a repeated string", text("eHl6eHl6eHl6"), 26, "weak"}, // eHl6 is three letters and a digit
+		{"hex digits repeated", text("41414141"), 8, "weak"},
+		{"all but the last byte a repetition", text("xyzxyzxyzxyw"), 72, "good"},
+		{"bytes that are not text, repeated", ir.Pattern{Kind: ir.Hex, Tokens: fixedTokens(0x90, 0x01, 0xfe, 0x90, 0x01, 0xfe, 0x90, 0x01, 0xfe)}, 24, "weak"},
+		{"bytes that are not text", ir.Pattern{Kind: ir.Hex, Tokens: fixedTokens(0x90, 0x01, 0xfe, 0x7f, 0x02, 0xfd, 0x80, 0x03, 0xfc)}, 72, "good"},
 	} {
 		n := Score(c.p)
 		if n.Evidence != c.evidence || n.Quality != c.quality || (n.Quality == "weak") != (len(n.Reasons) > 0) {
