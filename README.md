@@ -284,7 +284,16 @@ more). The lists of Windows functions (`windows_pipe_functions`, `windows_regist
 and the rest) hold each name as its library exports it, `CreateServiceA` and
 `CreateServiceW` and not `CreateService`, so that a hash of a name is the value a program
 holds; they are written from Microsoft's Win32 metadata by `go run ./lists/gen` (see
-[CREDITS.md](CREDITS.md)). Mind the budget: patterns multiply by the number of inputs.
+[CREDITS.md](CREDITS.md)). There is a list for each area of what a program does to a
+system: files, the registry, services, processes and threads, memory, tokens
+(`windows_security_token_functions`), credentials (`windows_credential_lsa_functions`),
+cryptography, debugging, process listing (`windows_toolhelp_psapi_functions`), AMSI and
+event tracing (`windows_amsi_etw_functions`), the keyboard, the clipboard, windows and
+hooks, the screen (`windows_gdi_functions`), the shell, COM, the event log, the network.
+`windows_capability_functions` cuts across them: the 1,228 exports that the rules of
+[capa](https://github.com/mandiant/capa-rules) name as what shows that a program can do
+something. Mind the budget: patterns multiply by the number of inputs, and a list of
+several hundred names is for a pipeline or two (`-t`), not for a whole set.
 
 **Presets.** `--preset edge` stands for `--elf --min-quality good`. The Linux lists hold
 short strings that clean files hold too, and under the default set most of their patterns

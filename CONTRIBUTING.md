@@ -112,11 +112,13 @@ A built-in list is a file in `lists/` of one string a line, each once, with a so
 The lists of Windows functions are not edited by hand. Each is an entry in
 `lists/gen/table.go`: the namespaces of Microsoft's Win32 metadata whose functions it
 holds, and the further names it adds. With a checkout of
-[win32json](https://github.com/marlersoft/win32json) and of
-[mingw-w64](https://github.com/mingw-w64/mingw-w64), this writes them:
+[win32json](https://github.com/marlersoft/win32json), of
+[mingw-w64](https://github.com/mingw-w64/mingw-w64) and, for
+`windows_capability_functions`, of [capa-rules](https://github.com/mandiant/capa-rules),
+this writes them:
 
 ```sh
-go run ./lists/gen -win32json DIR -mingw DIR
+go run ./lists/gen -win32json DIR -mingw DIR -capa DIR
 ```
 
 A name goes in as its library exports it (`CreateServiceA`, not `CreateService`), and

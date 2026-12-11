@@ -98,4 +98,45 @@ var windowsLists = []list{
 	{name: "windows_wnet_functions", namespaces: []string{"NetworkManagement.WNet"},
 		also: "WNetRestoreConnectionW"},
 	{name: "windows_ws2_functions", namespaces: []string{"Networking.WinSock"}},
+
+	// What a program does to a system, by area.
+	{name: "windows_activedirectory_functions", namespaces: []string{"Networking.ActiveDirectory", "Networking.Ldap"}},
+	// The functions of ntdll that the others end in, which is where a program that
+	// silences tracing patches.
+	{name: "windows_amsi_etw_functions", namespaces: []string{"System.Antimalware", "System.Diagnostics.Etw"},
+		also: `EtwEventActivityIdControl EtwEventEnabled EtwEventProviderEnabled EtwEventRegister
+			EtwEventSetInformation EtwEventUnregister EtwEventWrite EtwEventWriteEndScenario
+			EtwEventWriteEx EtwEventWriteFull EtwEventWriteNoRegistration EtwEventWriteStartScenario
+			EtwEventWriteString EtwEventWriteTransfer EtwNotificationRegister EtwRegisterTraceGuidsA
+			EtwRegisterTraceGuidsW NtTraceControl NtTraceEvent`},
+	{name: "windows_clipboard_dde_functions", namespaces: []string{"System.DataExchange"}},
+	{name: "windows_com_urlmon_functions", namespaces: []string{"System.Com", "System.Com.StructuredStorage", "System.Com.Urlmon"}},
+	{name: "windows_credential_lsa_functions", namespaces: []string{"Security.Authentication.Identity", "Security.Credentials"}},
+	{name: "windows_cryptography_functions", namespaces: []string{"Security.Cryptography", "Security.Cryptography.Catalog", "Security.Cryptography.Sip", "Security.WinTrust"}},
+	{name: "windows_debug_functions", namespaces: []string{"System.Diagnostics.Debug", "System.Diagnostics.ProcessSnapshotting"}},
+	{name: "windows_device_setup_functions", namespaces: []string{"Devices.DeviceAndDriverInstallation"}},
+	{name: "windows_eventlog_functions", namespaces: []string{"System.EventLog"}},
+	{name: "windows_file_functions", namespaces: []string{"Storage.FileSystem", "System.IO"}},
+	{name: "windows_gdi_functions", namespaces: []string{"Graphics.Gdi"}},
+	{name: "windows_keyboard_mouse_functions", namespaces: []string{"UI.Input", "UI.Input.KeyboardAndMouse"}},
+	{name: "windows_multimedia_functions", namespaces: []string{"Media.Audio", "Media.Multimedia"}},
+	{name: "windows_netmanagement_functions", namespaces: []string{"NetworkManagement.NetManagement"}},
+	{name: "windows_remotedesktop_functions", namespaces: []string{"System.RemoteDesktop"}},
+	{name: "windows_security_token_functions", namespaces: []string{"Security", "Security.Authorization"}},
+	{name: "windows_shell_functions", namespaces: []string{"UI.Shell"}},
+	{name: "windows_shutdown_restart_functions", namespaces: []string{"System.RestartManager", "System.Shutdown"}},
+	// The metadata has these as kernel32 exports them (K32EnumProcesses); psapi exports
+	// them under the names without K32.
+	{name: "windows_toolhelp_psapi_functions", namespaces: []string{"System.Diagnostics.ToolHelp", "System.ProcessStatus"},
+		also: `EmptyWorkingSet EnumDeviceDrivers EnumPageFilesA EnumPageFilesW EnumProcessModules
+			EnumProcessModulesEx EnumProcesses GetDeviceDriverBaseNameA GetDeviceDriverBaseNameW
+			GetDeviceDriverFileNameA GetDeviceDriverFileNameW GetMappedFileNameA GetMappedFileNameW
+			GetModuleBaseNameA GetModuleBaseNameW GetModuleFileNameExA GetModuleFileNameExW
+			GetModuleInformation GetPerformanceInfo GetProcessImageFileNameA GetProcessImageFileNameW
+			GetProcessMemoryInfo GetWsChanges GetWsChangesEx InitializeProcessForWsWatch
+			QueryWorkingSet QueryWorkingSetEx`},
+	{name: "windows_window_message_functions", namespaces: []string{"System.StationsAndDesktops", "UI.WindowsAndMessaging"}},
+
+	// Across the areas: the functions the rules of capa look for.
+	{name: "windows_capability_functions", capa: true},
 }
