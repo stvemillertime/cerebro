@@ -70,6 +70,11 @@ func TestASignalStopsYRAndRemovesTheSamples(t *testing.T) {
 		if code := cmd.ProcessState.ExitCode(); code != c.code || !strings.Contains(stderr.String(), "cerebro: stopped by") {
 			t.Errorf("%v: exit %d, stderr %q", c.sig, code, stderr.String())
 		}
+		// The run sees yr fail when it is stopped. That is not reported as a failure of
+		// the rules, and its exit code (2) is not the process's.
+		if strings.Contains(stderr.String(), "validate/failed") || strings.Contains(stderr.String(), "FAILED") {
+			t.Errorf("%v: the stopped run reported a validation failure: %q", c.sig, stderr.String())
+		}
 		for _, e := range running() {
 			pid, _ := strconv.Atoi(e.Name())
 			deadline := time.Now().Add(3 * time.Second)
