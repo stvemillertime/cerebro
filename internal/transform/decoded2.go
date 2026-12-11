@@ -1,7 +1,10 @@
 package transform
 
-// More decoded strings: byte-wise schemes with no key or a one-byte key, each here because
-// no YARA-X modifier and no chain of the simpler steps can express it.
+import "fmt"
+
+// More decoded strings: byte-wise schemes with no key or a one-byte key, and RC4 under a
+// known key, each here because no YARA-X modifier and no chain of the simpler steps can
+// express it.
 
 // perKey gives one variant for each value of a key parameter. f returns nil for a key
 // that needs no pattern.
@@ -138,7 +141,82 @@ func init() {
 					return b
 				}), nil
 			}}),
+		dec(&Transform{ID: "rc4", Label: "RC4 under a known key", Align: AlignStart, Refs: []string{refRC4},
+			Desc: "The input XORed with the RC4 keystream of a key that is known, from the first byte of the stream: a string the sample encrypts on its own, with the key set up afresh for it " +
+				"(an entry of a table of encrypted strings, a configuration value). offset=n starts n bytes into the stream, for a string at a known place in a longer encrypted buffer, " +
+				"and takes a range, with one pattern for each offset. A cipher that throws away the first n bytes of the stream (RC4-drop[n]) is offset=n. " +
+				"In no set: the key is one sample's or one family's, read from it.",
+			Limits: "Matches only when the string starts at the stated byte of the keystream, the first unless offset says another: RC4 is a stream cipher, so the same string further into an encrypted buffer is other bytes. " +
+				"Give offset=N, or a range of offsets, for a string inside a buffer.",
+			Params: []ParamSpec{{Name: "key", Type: "string", Desc: "The key, 1 to 256 bytes: text, or hex digits after hex: (hex:0102030405)", Required: true},
+				{Name: "offset", Type: "range", Desc: "How many bytes of the keystream come before the string, 0-65535, or a range of offsets", Default: 0, Bounded: true, Min: 0, Max: 65535, Named: true}},
+			Check: func(p Params) error {
+				_, err := rc4Key(p)
+				return err
+			},
+			Examples: []Example{{"rc4(Key)", "Plaintext", "\xbb\xf3\x16\xe8\xd9\x40\xaf\x0a\xd3"}, {"rc4(key=hex:0102030405,offset=16)", "\x00\x00\x00\x00", "\x69\x82\x94\x4f"}},
+			Apply: func(in []byte, p Params) ([]Variant, error) {
+				key, err := rc4Key(p)
+				if err != nil {
+					return nil, err
+				}
+				offsets := p.Expand("offset")
+				stream := rc4Stream(key, offsets[len(offsets)-1].V+len(in))
+				out := make([]Variant, 0, len(offsets))
+				for _, o := range offsets {
+					b := make([]byte, len(in))
+					for i, c := range in {
+						b[i] = c ^ stream[o.V+i]
+					}
+					// The offset is named in decimal, as it is written: a range's own names are in hex, which suits a key.
+					v := Variant{Bytes: b, Limit: "only at the start of the RC4 stream"}
+					if o.V > 0 {
+						v.Limit = fmt.Sprintf("only at offset %d of the RC4 stream", o.V)
+					}
+					if len(offsets) > 1 {
+						v.Name = fmt.Sprintf("offset%d", o.V)
+					}
+					out = append(out, v)
+				}
+				return out, nil
+			}}),
 	)
+}
+
+// rc4Key reads the key of rc4, which the cipher takes at 1 to 256 bytes.
+func rc4Key(p Params) ([]byte, error) {
+	key, err := ParseKey(p.Str("key"))
+	if err != nil {
+		return nil, err
+	}
+	if len(key) > 256 {
+		return nil, fmt.Errorf("key is %d bytes: RC4 takes at most 256", len(key))
+	}
+	return key, nil
+}
+
+// rc4Stream is the first n bytes of the RC4 keystream of key: the key schedule, then the
+// output of the generator.
+func rc4Stream(key []byte, n int) []byte {
+	var s [256]byte
+	for i := range s {
+		s[i] = byte(i)
+	}
+	j := byte(0)
+	for i := range s {
+		j += s[i] + key[i%len(key)]
+		s[i], s[j] = s[j], s[i]
+	}
+	out := make([]byte, n)
+	var i byte
+	j = 0
+	for k := range out {
+		i++
+		j += s[i]
+		s[i], s[j] = s[j], s[i]
+		out[k] = s[s[i]+s[j]]
+	}
+	return out
 }
 
 // Sources of the schemes above.
@@ -150,4 +228,5 @@ const (
 	refKe3chang   = "https://www.welivesecurity.com/wp-content/uploads/2019/07/ESET_Okrum_and_Ketrican.pdf"
 	refKeyStep    = "https://intezer.com/blog/unraveling-malware-encryption-secrets"
 	refMachete    = "https://www.welivesecurity.com/wp-content/uploads/2019/08/ESET_Machete.pdf"
+	refRC4        = "https://www.rfc-editor.org/rfc/rfc6229"
 )

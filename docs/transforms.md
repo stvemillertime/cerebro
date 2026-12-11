@@ -42,7 +42,7 @@ Stack-string mutations exist once per architecture, as `stack_ARCH`: `x86`, `x64
 - **substitute**: [`rot5`](#rot5) [`rot18`](#rot18) [`affine`](#affine) [`vigenere`](#vigenere) [`subst`](#subst) [`kbshift`](#kbshift) [`rot13`](#rot13) [`rot47`](#rot47) [`atbash`](#atbash) [`fallchill`](#fallchill) [`caesar`](#caesar)
 - **rearrange**: [`railfence`](#railfence) [`utf32be`](#utf32be) [`reverse`](#reverse) [`flipflop`](#flipflop) [`swap4`](#swap4) [`swap8`](#swap8) [`halves`](#halves) [`utf16be`](#utf16be) [`utf16le`](#utf16le) [`utf16swap`](#utf16swap) [`utf32le`](#utf32le)
 - **compress**: [`deflatefixed`](#deflatefixed)
-- **decoded**: [`xorinc`](#xorinc) [`xordec`](#xordec) [`addinc`](#addinc) [`subinc`](#subinc) [`xorprev`](#xorprev) [`xorchain`](#xorchain) [`xorkey`](#xorkey) [`xorskip`](#xorskip) [`xoralt`](#xoralt) [`xorsum`](#xorsum) [`seedadd`](#seedadd) [`subprev`](#subprev) [`addchain`](#addchain) [`addxorinc`](#addxorinc)
+- **decoded**: [`xorinc`](#xorinc) [`xordec`](#xordec) [`addinc`](#addinc) [`subinc`](#subinc) [`xorprev`](#xorprev) [`xorchain`](#xorchain) [`xorkey`](#xorkey) [`xorskip`](#xorskip) [`xoralt`](#xoralt) [`xorsum`](#xorsum) [`seedadd`](#seedadd) [`subprev`](#subprev) [`addchain`](#addchain) [`addxorinc`](#addxorinc) [`rc4`](#rc4)
 - **encoding**: [`hex`](#hex) [`xesc`](#xesc) [`decimal`](#decimal) [`octal`](#octal) [`binary`](#binary) [`bytearray`](#bytearray) [`url`](#url) [`percentu`](#percentu) [`htmlent`](#htmlent) [`uesc`](#uesc) [`qp`](#qp) [`utf7`](#utf7) [`ebcdic`](#ebcdic) [`bcd`](#bcd) [`nibbles`](#nibbles)
 - **script**: [`fromcharcode`](#fromcharcode) [`vbachr`](#vbachr) [`pschar`](#pschar) [`split`](#split) [`caret`](#caret) [`backtick`](#backtick)
 - **hash**: [`hash`](#hash) [`imm_x86`](#imm_x86)
@@ -1183,6 +1183,30 @@ References:
 
 - <https://github.com/mandiant/flare-floss>
 - <https://www.welivesecurity.com/wp-content/uploads/2019/07/ESET_Okrum_and_Ketrican.pdf>
+
+### rc4
+
+`rc4(key,offset?)` — RC4 under a known key
+
+The input XORed with the RC4 keystream of a key that is known, from the first byte of the stream: a string the sample encrypts on its own, with the key set up afresh for it (an entry of a table of encrypted strings, a configuration value). offset=n starts n bytes into the stream, for a string at a known place in a longer encrypted buffer, and takes a range, with one pattern for each offset. A cipher that throws away the first n bytes of the stream (RC4-drop[n]) is offset=n. In no set: the key is one sample's or one family's, read from it.
+
+- Kind: `bytes` · Align: `start`
+- Limit: Matches only when the string starts at the stated byte of the keystream, the first unless offset says another: RC4 is a stream cipher, so the same string further into an encrypted buffer is other bytes. Give offset=N, or a range of offsets, for a string inside a buffer.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `key` | string | required | The key, 1 to 256 bytes: text, or hex digits after hex: (hex:0102030405) |
+| `offset` | range | `0` | How many bytes of the keystream come before the string, 0-65535, or a range of offsets |
+
+Examples:
+
+- `rc4(Key)`: `"Plaintext"` → `"\xbb\xf3\x16\xe8\xd9@\xaf\n\xd3"`
+- `rc4(key=hex:0102030405,offset=16)`: `"\x00\x00\x00\x00"` → `"i\x82\x94O"`
+
+References:
+
+- <https://github.com/mandiant/flare-floss>
+- <https://www.rfc-editor.org/rfc/rfc6229>
 
 ## Family: encoding
 

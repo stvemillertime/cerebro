@@ -112,7 +112,13 @@ cerebro gen -s VirtualAlloc -t 'reverse|wide|base64'       # reversed, UTF-16, t
 cerebro gen -s VirtualAlloc -t 'add(1-8)|xor'              # (byte + n) ^ k for n = 1..8 and every k
 cerebro gen -s VirtualAlloc -t 'xorb(1-255)|stack_x64(form=store)'   # a tight string
 cerebro gen -s VirtualAlloc -t 'xorkey(key=s3cr3t)'       # repeating XOR under a known key, at every position of it
+cerebro gen -s VirtualAlloc -t 'rc4(key=s3cr3t)'          # RC4 under a known key, for a string encrypted on its own
 ```
+
+`rc4` is for a key you have read from a sample. Its pattern matches only where the string
+starts the keystream: a string the sample encrypts on its own, as an entry of a string
+table is. For a string at a known place in a longer encrypted buffer, `offset=N` starts N
+bytes into the stream, and `offset=0-63` gives one pattern for each of those places.
 
 Cerebro lets YARA-X do the fan-out wherever a modifier can. Single-byte XOR is the `xor`
 modifier, case variants are `nocase`, base64 at its three alignments is the `base64`
@@ -370,13 +376,14 @@ mutation's limit, and rule comments repeat it per pattern.
 - **Alignment.** Most patterns match the string anywhere in a file. Some match only at the
   start of the encoded data (base58, base62 and a few others). The `align` field says
   which: `any` or `start`.
-- **No real encryption.** RC4, AES and the other ciphers are not covered. A pattern for an
-  encrypted string matches only when the plaintext, the key and where the string sits in
-  what was encrypted are all guessed right at once; most samples use keys nobody can guess
-  and encrypt strings inside larger buffers. The cipher sets that tried it cost about
-  200,000 patterns per input for that narrow chance, and were removed. Repeating XOR under
-  common and counting keys (`xorkey`, the `decoded` set) stays: it is a decoding loop, not
-  a cipher.
+- **No guessed encryption.** AES and the other ciphers are not covered, and no set guesses
+  an RC4 key. A pattern for an encrypted string matches only when the plaintext, the key
+  and where the string sits in what was encrypted are all right at once; most samples use
+  keys nobody can guess and encrypt strings inside larger buffers. The cipher sets that
+  tried it cost about 200,000 patterns per input for that narrow chance, and were removed.
+  Repeating XOR under common and counting keys (`xorkey`, the `decoded` set) stays: it is a
+  decoding loop, not a cipher. The one cipher step is `rc4(key=…)`, for a key already read
+  from a sample: one pattern, no key lists, no key derivation, and in no set.
 - **Stack strings.** Compilers reorder and interleave stores; the `gap` and `order` options
   cover the usual cases, not all of them. SuperH has one form for optimised code (`load`)
   and one for what GCC emits without optimisation (`rebase`), and matches nothing in between
@@ -471,7 +478,7 @@ mutation's limit, and rule comments repeat it per pattern.
   final XOR goes in `-t`: `hash(djb2,seed=0,case=upper)`, `hash(fnv1a,xor=0x67f)`. The
   seeds that public sources give are part of the `hash` set. A hash routine
   that is none of the listed algorithms (many families have their own) gives no pattern.
-- **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, real ciphers (see above), and plain
+- **Not included:** the flag-byte formats LZNT1, LZSS and aPLib, real ciphers other than RC4 under a known key (see above), and plain
   single-byte XOR or case variants as separate patterns (use the `xor` and `nocase`
   modifiers).
 - **What a pattern would match beyond its mutation is left out.** A step that leaves the

@@ -41,12 +41,18 @@ func TestAlphabetListAndXorKeys(t *testing.T) {
 	}
 }
 
-// Real ciphers are gone: no cipher steps, no sets of them, no --keys-file, and list shows
-// no key derivations, shapes or IVs. Repeating XOR under the common keys stays.
+// Real ciphers are gone: no cipher steps but RC4 under a key that is given, no sets of
+// them, no --keys-file, and list shows no key derivations, shapes or IVs. Repeating XOR
+// under the common keys stays.
 func TestNoCiphers(t *testing.T) {
 	t.Parallel()
 	for _, gone := range [][]string{
-		{"describe", "aes"}, {"describe", "rc4"}, {"describe", "chacha20"}, {"describe", "xxtea"},
+		{"describe", "aes"}, {"describe", "chacha20"}, {"describe", "xxtea"},
+		// rc4 takes one key, given: no key sets, derivations, shapes or drop, as the removed step had.
+		{"gen", "-s", "VirtualAlloc", "-t", "rc4", "--validate", "none"},
+		{"gen", "-s", "VirtualAlloc", "-t", "rc4(keys=common)", "--validate", "none"},
+		{"gen", "-s", "VirtualAlloc", "-t", "rc4(key=Key,kdf=md5)", "--validate", "none"},
+		{"gen", "-s", "VirtualAlloc", "-t", "rc4(key=Key,shape=repeat)", "--validate", "none"},
 		{"gen", "-s", "VirtualAlloc", "--set", "encrypted", "--validate", "none"},
 		{"gen", "-s", "VirtualAlloc", "--set", "crypto", "--validate", "none"},
 		{"gen", "-s", "VirtualAlloc", "-t", "xorkey(keys=file)", "--validate", "none"},
