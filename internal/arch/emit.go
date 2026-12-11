@@ -243,7 +243,7 @@ func (a *Arch) rebase(chunks []chunk, o Options) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		load, err := a.seq(a.Load[o.Size], val, known, o.Base, off)
+		load, err := a.seq(a.load(o.Size, o), val, known, o.Base, off)
 		if err != nil {
 			return nil, err
 		}
@@ -277,12 +277,21 @@ func (a *Arch) rebase(chunks []chunk, o Options) (*Result, error) {
 	return result(out)
 }
 
+// load is the load of n bytes for a pattern with o's gap: under a gap with a wide range,
+// without the encodings that cannot stand beside one (see Alt.Narrow).
+func (a *Arch) load(n int, o Options) Seq {
+	if s := a.Load[n]; s != nil && o.GapMax-o.GapMin > a.MaxGapRange() {
+		return s.wide()
+	}
+	return a.Load[n]
+}
+
 // loadSave encodes a chunk's load and its store. The store comes split after its first
 // part (on x86, the opcode) so that an optional load can be written as one flat
 // alternation in front of what every case shares.
 func (a *Arch) loadSave(c []byte, o Options, off uint64) (l, head, tail piece, err error) {
 	val, known := a.value(c, len(c))
-	load, save := a.Load[len(c)], a.Save[len(c)]
+	load, save := a.load(len(c), o), a.Save[len(c)]
 	if load == nil || save == nil {
 		return l, head, tail, fmt.Errorf("%s has no %d-byte load form", a.ID, len(c))
 	}
