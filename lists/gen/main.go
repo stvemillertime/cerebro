@@ -1,6 +1,7 @@
-// Command gen writes the lists of Windows function names (lists/windows_*_functions.txt)
-// from two sources that anybody can fetch, so that every name in them is one a library
-// exports, spelt as it is exported: CreateServiceA and CreateServiceW, not CreateService.
+// Command gen writes the lists for Windows (lists/windows_*.txt) from sources that
+// anybody can fetch, so that every name in them is one a library exports, spelt as it is
+// exported (CreateServiceA and CreateServiceW, not CreateService), and every other string
+// one that a header or a page of the documentation holds.
 //
 // The sources, which a maintainer downloads (the build fetches nothing):
 //
@@ -18,7 +19,14 @@
 // shows that a program can do something. CREDITS.md names the versions the lists in the
 // repository were made from.
 //
+// A list of strings that are not names of functions takes them from the string constants
+// of the metadata (the privilege names, the registry paths of regstr.h), or from a file of
+// lists/sources, which gives each string with the address of a page that holds it. Those
+// files are written by hand; -verify fetches the pages and says which strings they do
+// not hold.
+//
 //	go run ./lists/gen -win32json DIR -mingw DIR -capa DIR
+//	go run ./lists/gen -verify
 package main
 
 import (
@@ -29,8 +37,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -48,7 +59,13 @@ type list struct {
 	also       string   // further names, separated by white space
 	not        string   // names left out: misprints of a source
 	capa       bool     // the functions of Windows that the rules of capa name
+	constName  string   // the values of the string constants whose name matches this (SE_*_NAME)
+	constValue string   // and, of those, only the values that match this regular expression
+	sourced    bool     // the strings of lists/sources/NAME.tsv
 }
+
+// A constant is a string constant of the metadata: SE_DEBUG_NAME is "SeDebugPrivilege".
+type constant struct{ name, value string }
 
 // sources is what the lists are made from.
 type sources struct {
@@ -58,6 +75,8 @@ type sources struct {
 	libraries  map[string][]string // library (ntdll) -> the names its .def files export
 	runtime    map[string]bool     // every name a .def file of the C runtime exports
 	capa       []string            // the names of the api features of the rules of capa
+	constants  []constant          // every string constant of the metadata
+	sourced    map[string][]string // list -> the strings of its file in lists/sources
 }
 
 func main() {
@@ -65,12 +84,21 @@ func main() {
 	mingw := flag.String("mingw", "", "a checkout of mingw-w64/mingw-w64")
 	capa := flag.String("capa", "", "a checkout of mandiant/capa-rules")
 	out := flag.String("out", "lists", "the directory the lists are written to")
+	srcDir := flag.String("sources", filepath.Join("lists", "sources"), "the directory of the files that give strings with their pages")
+	check := flag.Bool("verify", false, "fetch the pages of the files in -sources and report the strings they do not hold")
 	flag.Parse()
+	if *check && flag.NArg() == 0 {
+		if err := verify(*srcDir, http.DefaultClient, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "gen:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *win32json == "" || *mingw == "" || *capa == "" || flag.NArg() > 0 {
-		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR -capa DIR [-out DIR]")
+		fmt.Fprintln(os.Stderr, "usage: go run ./lists/gen -win32json DIR -mingw DIR -capa DIR [-out DIR] [-sources DIR]\n       go run ./lists/gen -verify [-sources DIR]")
 		os.Exit(2)
 	}
-	if err := run(*win32json, *mingw, *capa, *out); err != nil {
+	if err := run(*win32json, *mingw, *capa, *srcDir, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "gen:", err)
 		os.Exit(1)
 	}
@@ -78,10 +106,10 @@ func main() {
 
 func newSources() sources {
 	return sources{namespaces: map[string][]string{}, metadata: map[string]bool{}, exports: map[string]bool{},
-		libraries: map[string][]string{}, runtime: map[string]bool{}}
+		libraries: map[string][]string{}, runtime: map[string]bool{}, sourced: map[string][]string{}}
 }
 
-func run(win32json, mingw, capa, out string) error {
+func run(win32json, mingw, capa, srcDir, out string) error {
 	src := newSources()
 	if err := src.readMetadata(filepath.Join(win32json, "api")); err != nil {
 		return err
@@ -94,6 +122,15 @@ func run(win32json, mingw, capa, out string) error {
 		return err
 	}
 	for _, l := range windowsLists {
+		if l.sourced {
+			rows, err := readSourced(filepath.Join(srcDir, l.name+".tsv"))
+			if err != nil {
+				return err
+			}
+			for _, r := range rows {
+				src.sourced[l.name] = append(src.sourced[l.name], r.text)
+			}
+		}
 		names, err := src.build(l)
 		if err != nil {
 			return err
@@ -157,6 +194,49 @@ func (s sources) build(l list) ([]string, error) {
 			}
 		}
 	}
+	// Strings that are not names of functions. Windows reads a registry path, a class of
+	// WMI or a command in either case, and a list holds one spelling of each: of two
+	// constants that differ in case only, the first in byte order, which is the one in
+	// capitals; a string of a file of sources that is there in another case is refused.
+	folded := map[string]string{}
+	if l.constName != "" || l.constValue != "" {
+		var value *regexp.Regexp
+		if l.constValue != "" {
+			var err error
+			if value, err = regexp.Compile(l.constValue); err != nil {
+				return nil, fmt.Errorf("%s: %w", l.name, err)
+			}
+		}
+		for _, c := range s.constants {
+			byName, err := path.Match(l.constName, c.name)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", l.name, err)
+			}
+			if l.constName != "" && !byName || value != nil && !value.MatchString(c.value) {
+				continue
+			}
+			if have, ok := folded[strings.ToLower(c.value)]; !ok || c.value < have {
+				folded[strings.ToLower(c.value)] = c.value
+			}
+		}
+		if len(folded) == 0 {
+			return nil, fmt.Errorf("%s: no constant of the metadata matches", l.name)
+		}
+	}
+	if l.sourced {
+		if len(s.sourced[l.name]) == 0 {
+			return nil, fmt.Errorf("%s: no strings in its file of sources", l.name)
+		}
+		for _, text := range s.sourced[l.name] {
+			if have, ok := folded[strings.ToLower(text)]; ok && have != text {
+				return nil, fmt.Errorf("%s: %q of its file of sources is there as %q", l.name, text, have)
+			}
+			folded[strings.ToLower(text)] = text
+		}
+	}
+	for _, text := range folded {
+		set[text] = true
+	}
 	for _, n := range strings.Fields(l.not) {
 		if !set[n] {
 			return nil, fmt.Errorf("%s: %s, which it leaves out, is not there", l.name, n)
@@ -177,7 +257,7 @@ func (s sources) build(l list) ([]string, error) {
 }
 
 // readMetadata reads every namespace file (System.Pipes.json) of a directory.
-func (s sources) readMetadata(dir string) error {
+func (s *sources) readMetadata(dir string) error {
 	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
 	if err != nil {
 		return err
@@ -192,6 +272,11 @@ func (s sources) readMetadata(dir string) error {
 		}
 		var doc struct {
 			Functions []struct{ Name string }
+			Constants []struct {
+				Name      string
+				ValueType string
+				Value     json.RawMessage
+			}
 		}
 		if err := json.Unmarshal(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")), &doc); err != nil {
 			return fmt.Errorf("%s: %w", f, err)
@@ -200,6 +285,12 @@ func (s sources) readMetadata(dir string) error {
 		for _, fn := range doc.Functions {
 			s.namespaces[ns] = append(s.namespaces[ns], fn.Name)
 			s.metadata[fn.Name] = true
+		}
+		for _, c := range doc.Constants {
+			var value string
+			if c.ValueType == "String" && json.Unmarshal(c.Value, &value) == nil && value != "" {
+				s.constants = append(s.constants, constant{c.Name, value})
+			}
 		}
 	}
 	return nil

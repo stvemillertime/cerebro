@@ -119,6 +119,59 @@ func TestWindowsListsHoldExportNames(t *testing.T) {
 	}
 }
 
+// The lists of Windows strings that are not names of functions hold the strings that the
+// documentation of Microsoft names, as it writes them: SE_DEBUG_NAME is "SeDebugPrivilege"
+// (Privilege Constants), the Run key is Software\Microsoft\Windows\CurrentVersion\Run
+// (Run and RunOnce Registry Keys), a pipe is \\.\pipe\name (Pipe Names). A string of
+// such a list is text that a rule can hold as it is: printable ASCII with no tab.
+func TestWindowsStringLists(t *testing.T) {
+	_, listed, _ := run("", "list", "--json")
+	for name, want := range map[string][]string{
+		"windows_privilege_names": {"SeDebugPrivilege", "SeLoadDriverPrivilege", "SeImpersonatePrivilege", "SeTcbPrivilege"},
+		"windows_registry_keys": {`Software\Microsoft\Windows\CurrentVersion\Run`, `Software\Microsoft\Windows\CurrentVersion\RunOnce`,
+			`System\CurrentControlSet\Services`, "HKEY_LOCAL_MACHINE", "AppInit_DLLs"},
+		"windows_system_paths":   {`\\.\pipe\`, `\\.\PhysicalDrive0`, "%APPDATA%", "%USERPROFILE%"},
+		"windows_shell_commands": {"vssadmin delete shadows", "schtasks /create", "reg add", "wevtutil cl"},
+		"windows_wmi_classes":    {"Win32_Process", "Win32_ShadowCopy", `root\cimv2`, "__EventFilter"},
+		"windows_com_progids":    {"WScript.Shell", "Schedule.Service", "MSXML2.XMLHTTP", "Scripting.FileSystemObject"},
+	} {
+		if !strings.Contains(listed, `"`+name+`"`) {
+			t.Errorf("cerebro list --json does not name %s", name)
+		}
+		raw, err := lists.FS.ReadFile(name + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines, _, err := readLines(bytes.NewReader(raw), true)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(lines) < 30 {
+			t.Errorf("%s holds only %d strings", name, len(lines))
+		}
+		have := map[string]bool{}
+		for _, line := range lines {
+			have[line] = true
+			for i := 0; i < len(line); i++ {
+				if line[i] < ' ' || line[i] > '~' {
+					t.Errorf("%s: %q is not printable ASCII", name, line)
+					break
+				}
+			}
+		}
+		for _, w := range want {
+			if !have[w] {
+				t.Errorf("%s does not hold %s", name, w)
+			}
+		}
+	}
+	// A path goes into a rule with each backslash doubled, as YARA writes one.
+	code, out, errOut := run("", "gen", "--list", "windows_system_paths", "-t", "xor", "--validate", "none", "-q")
+	if want := `"\\\\.\\pipe\\" xor(1-255)`; code != ExitOK || !strings.Contains(out, want) {
+		t.Errorf("--list windows_system_paths -t xor: exit %d, no %s\n%s", code, want, errOut)
+	}
+}
+
 // The lists for Linux and network devices are built in and hold 40 strings or more.
 func TestLinuxLists(t *testing.T) {
 	_, listed, _ := run("", "list", "--json")

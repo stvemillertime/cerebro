@@ -1,0 +1,86 @@
+%ALLUSERSPROFILE%
+%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\StartUp
+%APPDATA%
+%APPDATA%\Microsoft\Internet Explorer\Quick Launch
+%APPDATA%\Microsoft\Windows\Cookies
+%APPDATA%\Microsoft\Windows\Recent
+%APPDATA%\Microsoft\Windows\SendTo
+%APPDATA%\Microsoft\Windows\Start Menu\Programs\StartUp
+%APPDATA%\Microsoft\Windows\Templates
+%CommonProgramFiles%
+%CommonProgramFiles(x86)%
+%DEFAULTUSERPROFILE%
+%HOMEPATH%
+%LOCALAPPDATA%
+%LOCALAPPDATA%\Microsoft\Windows\History
+%LOCALAPPDATA%\Microsoft\Windows\Temporary Internet Files
+%LOCALAPPDATA%\Programs
+%PATH%
+%PROCESSOR_ARCHITECTURE%
+%PROFILESFOLDER%
+%PUBLIC%
+%PUBLIC%\Desktop
+%PUBLIC%\Documents
+%PUBLIC%\Downloads
+%ProgramData%
+%ProgramFiles%
+%ProgramFiles%\Common Files
+%ProgramFiles(x86)%
+%SYSTEMROOT%
+%SystemDrive%
+%SystemDrive%\Users
+%SystemRoot%\System32\Config
+%SystemRoot%\System32\LogFiles\Firewall\pfirewall.log
+%SystemRoot%\System32\svchost.exe -k
+%SystemRoot%\system32\winevt\logs
+%TEMP%
+%USERNAME%
+%USERPROFILE%
+%USERPROFILE%\AppData\LocalLow
+%USERPROFILE%\Desktop
+%USERPROFILE%\Documents
+%USERPROFILE%\Downloads
+%USERPROFILE%\Favorites
+%USERPROFILE%\OneDrive
+%USERPROFILE%\Pictures
+%windir%
+%windir%\Fonts
+%windir%\SysWOW64
+%windir%\Sysnative
+%windir%\System32
+%windir%\regedit.exe
+%windir%\system32\catroot
+%windir%\system32\drivers\etc
+%windir%\system32\spool
+::$DATA
+Autorun.inf
+C:\Documents and Settings\All Users
+C:\Windows\System32
+C:\windows\system32\userinit.exe
+CONIN$
+CONOUT$
+Desktop.ini
+Global\
+Microsoft\Windows\Start Menu\Programs\StartUp
+Ntuser.dat
+System Volume Information
+Zone.Identifier
+ZoneId=3
+[ZoneTransfer]
+\Device\
+\Device\PhysicalMemory
+\DosDevices\
+\DosDevices\C:
+\DosDevices\Global\
+\KernelObjects
+\KnownDLLs
+\\.\A:
+\\.\C:
+\\.\COM
+\\.\CdRom
+\\.\PhysicalDrive
+\\.\PhysicalDrive0
+\\.\mailslot\
+\\.\pipe\
+\\?\GLOBALROOT
+\\?\Volume{

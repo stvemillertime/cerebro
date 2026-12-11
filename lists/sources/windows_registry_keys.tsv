@@ -1,0 +1,91 @@
+AlwaysInstallElevated	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+AppInit_DLLs	https://learn.microsoft.com/en-us/windows/win32/win7appqual/appinit-dlls-in-windows-7-and-windows-server-2008-r2
+AutoAdminLogon	https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/turn-on-automatic-logon
+AutoConfigURL	https://learn.microsoft.com/en-us/troubleshoot/developer/browsers/connectivity-navigation/use-proxy-servers-with-ie
+ConsentPromptBehaviorAdmin	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+Control\Lsa\Security Packages	https://learn.microsoft.com/en-us/windows/win32/secauthn/registering-ssp-ap-dlls
+DefaultPassword	https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/turn-on-automatic-logon
+DefaultUserName	https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/turn-on-automatic-logon
+DisableAntiSpyware	https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/security-malware-windows-defender-disableantispyware
+DisableBehaviorMonitoring	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+DisableCurrentUserRun	https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-logon
+DisableLocalMachineRun	https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-logon
+DllSurrogate	https://learn.microsoft.com/en-us/windows/win32/com/appid-key
+EnableFirewall	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+EnableLUA	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+EnableScriptBlockLogging	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+FilterAdministratorToken	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+GlobalFlag	https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/gflags-details
+HKEY_CLASSES_ROOT	https://learn.microsoft.com/en-us/windows/win32/sysinfo/predefined-keys
+HKEY_CURRENT_CONFIG	https://learn.microsoft.com/en-us/windows/win32/sysinfo/predefined-keys
+HKEY_CURRENT_USER	https://learn.microsoft.com/en-us/windows/win32/sysinfo/predefined-keys
+HKEY_LOCAL_MACHINE	https://learn.microsoft.com/en-us/windows/win32/sysinfo/predefined-keys
+HKEY_USERS	https://learn.microsoft.com/en-us/windows/win32/sysinfo/predefined-keys
+HKLM\	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-add
+ImagePath	https://learn.microsoft.com/en-us/windows-hardware/drivers/install/hklm-system-currentcontrolset-services-registry-tree
+InprocHandler32	https://learn.microsoft.com/en-us/windows/win32/com/clsid-key-hklm
+InprocServer32	https://learn.microsoft.com/en-us/windows/win32/com/clsid-key-hklm
+LmCompatibilityLevel	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+LoadAppInit_DLLs	https://learn.microsoft.com/en-us/windows/win32/win7appqual/appinit-dlls-in-windows-7-and-windows-server-2008-r2
+LocalAccountTokenFilterPolicy	https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/user-account-control-and-remote-restriction
+LocalServer32	https://learn.microsoft.com/en-us/windows/win32/com/clsid-key-hklm
+NoDriveTypeAutoRun	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+NoLMHash	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+Notification Packages	https://learn.microsoft.com/en-us/windows/win32/secmgmt/installing-and-registering-a-password-filter-dll
+PendingFileRenameOperations	https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw
+ProcessCreationIncludeCmdLine_Enabled	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+PromptOnSecureDesktop	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+ProxyEnable	https://learn.microsoft.com/en-us/windows/win32/wininet/enabling-internet-functionality
+ProxyOverride	https://learn.microsoft.com/en-us/windows/win32/wininet/enabling-internet-functionality
+ProxyServer	https://learn.microsoft.com/en-us/windows/win32/wininet/enabling-internet-functionality
+RequireSignedAppInit_DLLs	https://learn.microsoft.com/en-us/windows/win32/win7appqual/appinit-dlls-in-windows-7-and-windows-server-2008-r2
+RestrictAnonymousSAM	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+RunAsPPL	https://learn.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/configuring-additional-lsa-protection
+SOFTWARE\Classes\AppID	https://learn.microsoft.com/en-us/windows/win32/com/appid-key
+SOFTWARE\Classes\CLSID	https://learn.microsoft.com/en-us/windows/win32/com/clsid-key-hklm
+SOFTWARE\Microsoft\AMSI\Providers	https://learn.microsoft.com/en-us/windows/win32/amsi/dev-audience
+SOFTWARE\Microsoft\Active Setup\Installed Components	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+SOFTWARE\Microsoft\Windows Defender	https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options	https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/gflags-details
+SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\Notify	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\Windows Defender	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\WindowsFirewall	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\Windows\EventLog	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\Windows\Installer	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Policies\Microsoft\Windows\WinRM	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Run	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+SYSTEM\CurrentControlSet\Control\Lsa	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SYSTEM\CurrentControlSet\Control\SecurePipeServers\Winreg	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SYSTEM\CurrentControlSet\Control\Session Manager	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+SYSTEM\CurrentControlSet\Control\Terminal Server	https://learn.microsoft.com/en-us/troubleshoot/windows-server/remote/rdp-error-general-troubleshooting
+SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp	https://learn.microsoft.com/en-us/troubleshoot/windows-server/remote/rdp-error-general-troubleshooting
+SafeDllSearchMode	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+Security Packages	https://learn.microsoft.com/en-us/windows/win32/secauthn/registering-ssp-ap-dlls
+Software\Classes	https://learn.microsoft.com/en-us/windows/win32/sysinfo/hkey-classes-root-key
+Software\Classes\Directory\ShellEx\ContextMenuHandlers	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Classes\Directory\Shellex\CopyHookHandlers	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Microsoft\Internet Explorer\Extensions	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Microsoft\Windows NT\CurrentVersion\Drivers32	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Microsoft\Windows NT\CurrentVersion\Winlogon	https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/cannot-log-on-windows
+Software\Microsoft\Windows\CurrentVersion\Explorer\Browser Helper Objects	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Microsoft\Windows\CurrentVersion\Group Policy\Scripts\Shutdown	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Microsoft\Windows\CurrentVersion\Group Policy\Scripts\Startup	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+Software\Microsoft\Windows\CurrentVersion\Internet Settings	https://learn.microsoft.com/en-us/windows/win32/wininet/enabling-internet-functionality
+Software\Microsoft\Windows\CurrentVersion\Policies\Explorer	https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-logon
+Software\Wow6432Node	https://learn.microsoft.com/en-us/windows/win32/winprog64/registry-redirector
+System\CurrentControlSet\Control\Session Manager\Environment	https://learn.microsoft.com/en-us/windows/win32/procthread/environment-variables
+System\CurrentControlSet\Control\Session Manager\KnownDlls	https://learn.microsoft.com/en-us/azure/azure-change-tracking-inventory/overview-monitoring-agent
+System\CurrentControlSet\Services\LanManServer\Parameters	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+System\CurrentControlSet\Services\WinSock2\Parameters	https://learn.microsoft.com/en-us/windows/win32/winsock/name-space-service-providers-2
+TreatAs	https://learn.microsoft.com/en-us/windows/win32/com/clsid-key-hklm
+UseLogonCredential	https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows
+Userinit	https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/cannot-log-on-windows
+fDenyTSConnections	https://learn.microsoft.com/en-us/troubleshoot/windows-server/remote/rdp-error-general-troubleshooting
+shell\Open\Command	https://learn.microsoft.com/en-us/visualstudio/extensibility/registering-verbs-for-file-name-extensions?view=vs-2022

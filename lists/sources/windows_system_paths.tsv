@@ -1,0 +1,86 @@
+%ALLUSERSPROFILE%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\StartUp	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%APPDATA%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%APPDATA%\Microsoft\Internet Explorer\Quick Launch	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%APPDATA%\Microsoft\Windows\Cookies	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%APPDATA%\Microsoft\Windows\Recent	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%APPDATA%\Microsoft\Windows\SendTo	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%APPDATA%\Microsoft\Windows\Start Menu\Programs\StartUp	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%APPDATA%\Microsoft\Windows\Templates	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%CommonProgramFiles%	https://learn.microsoft.com/en-us/windows/win32/winprog64/wow64-implementation-details
+%CommonProgramFiles(x86)%	https://learn.microsoft.com/en-us/windows/win32/winprog64/wow64-implementation-details
+%DEFAULTUSERPROFILE%	https://learn.microsoft.com/en-us/windows/deployment/usmt/usmt-recognized-environment-variables
+%HOMEPATH%	https://learn.microsoft.com/en-us/windows/win32/sysinfo/getting-system-information
+%LOCALAPPDATA%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%LOCALAPPDATA%\Microsoft\Windows\History	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%LOCALAPPDATA%\Microsoft\Windows\Temporary Internet Files	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%LOCALAPPDATA%\Programs	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%PATH%	https://learn.microsoft.com/en-us/windows/win32/sysinfo/getting-system-information
+%PROCESSOR_ARCHITECTURE%	https://learn.microsoft.com/en-us/windows/win32/winprog64/wow64-implementation-details
+%PROFILESFOLDER%	https://learn.microsoft.com/en-us/windows/deployment/usmt/usmt-recognized-environment-variables
+%PUBLIC%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%PUBLIC%\Desktop	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%PUBLIC%\Documents	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%PUBLIC%\Downloads	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%ProgramData%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%ProgramFiles%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%ProgramFiles%\Common Files	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%ProgramFiles(x86)%	https://learn.microsoft.com/en-us/windows/win32/winprog64/wow64-implementation-details
+%SYSTEMROOT%	https://learn.microsoft.com/en-us/windows/deployment/usmt/usmt-recognized-environment-variables
+%SystemDrive%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%SystemDrive%\Users	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%SystemRoot%\System32\Config	https://learn.microsoft.com/en-us/windows/win32/sysinfo/registry-hives
+%SystemRoot%\System32\LogFiles\Firewall\pfirewall.log	https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line
+%SystemRoot%\System32\svchost.exe -k	https://learn.microsoft.com/en-us/windows-hardware/drivers/image/wia-minidriver-debugging
+%SystemRoot%\system32\winevt\logs	https://learn.microsoft.com/en-us/windows/win32/eventlog/eventlog-key
+%TEMP%	https://learn.microsoft.com/en-us/windows/win32/sysinfo/getting-system-information
+%USERNAME%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%\AppData\LocalLow	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%\Desktop	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%\Documents	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%\Downloads	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%\Favorites	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%\OneDrive	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%USERPROFILE%\Pictures	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%windir%	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%windir%\Fonts	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+%windir%\SysWOW64	https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector
+%windir%\Sysnative	https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector
+%windir%\System32	https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector
+%windir%\regedit.exe	https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector
+%windir%\system32\catroot	https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector
+%windir%\system32\drivers\etc	https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector
+%windir%\system32\spool	https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector
+::$DATA	https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams
+Autorun.inf	https://learn.microsoft.com/en-us/windows/win32/shell/autorun-cmds
+C:\Documents and Settings\All Users	https://learn.microsoft.com/en-us/windows/win32/shell/csidl
+C:\Windows\System32	https://learn.microsoft.com/en-us/windows/win32/shell/csidl
+C:\windows\system32\userinit.exe	https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/cannot-log-on-windows
+CONIN$	https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+CONOUT$	https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+Desktop.ini	https://learn.microsoft.com/en-us/windows/win32/shell/how-to-customize-folders-with-desktop-ini
+Global\	https://learn.microsoft.com/en-us/windows/win32/termserv/kernel-object-namespaces
+Microsoft\Windows\Start Menu\Programs\StartUp	https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid
+Ntuser.dat	https://learn.microsoft.com/en-us/windows/win32/sysinfo/registry-hives
+System Volume Information	https://learn.microsoft.com/en-us/windows-server/storage/file-server/volume-shadow-copy-service
+Zone.Identifier	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fscc/6e3f7352-d11c-4d76-8c39-2516a9df36e8
+ZoneId=3	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fscc/6e3f7352-d11c-4d76-8c39-2516a9df36e8
+[ZoneTransfer]	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fscc/6e3f7352-d11c-4d76-8c39-2516a9df36e8
+\Device\	https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+\Device\PhysicalMemory	https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/security-issues-for-section-objects-and-views
+\DosDevices\	https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/introduction-to-ms-dos-device-names
+\DosDevices\C:	https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/introduction-to-ms-dos-device-names
+\DosDevices\Global\	https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/local-and-global-ms-dos-device-names
+\KernelObjects	https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/object-directories
+\KnownDLLs	https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order
+\\.\A:	https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+\\.\C:	https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+\\.\COM	https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+\\.\CdRom	https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+\\.\PhysicalDrive	https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+\\.\PhysicalDrive0	https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+\\.\mailslot\	https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
+\\.\pipe\	https://learn.microsoft.com/en-us/windows/win32/ipc/pipe-names
+\\?\GLOBALROOT	https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+\\?\Volume{	https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-volume

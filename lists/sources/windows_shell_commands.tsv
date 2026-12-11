@@ -1,0 +1,219 @@
+-ExecutionPolicy Bypass	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1
+-ExecutionPolicy Unrestricted	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1
+/rl highest	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+/ru system	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+/sc minute	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+/sc onidle	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+/sc onlogon	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+/sc onstart	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+/t REG_BINARY	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-add
+/t REG_DWORD	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-add
+/t REG_EXPAND_SZ	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-add
+/t REG_SZ	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-add
+@echo off	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/echo
+arp -a	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/arp
+auditpol /clear	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-clear
+auditpol /set	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-set
+bcdedit /deletevalue	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bcdedit
+bcdedit /set	https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set
+bcdedit /set {default} bootmenupolicy legacy	https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/windows-boot-issues-troubleshooting
+bcdedit /set {default} recoveryenabled no	https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/windows-boot-issues-troubleshooting
+binpath=	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-create
+bitsadmin /addfile	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bitsadmin-addfile
+bitsadmin /create	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bitsadmin-create
+bitsadmin /resume	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bitsadmin-resume
+bitsadmin /setnotifycmdline	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bitsadmin-setnotifycmdline
+bitsadmin /transfer	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bitsadmin-transfer
+bootstatuspolicy ignoreallfailures	https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set
+certutil -addstore	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil
+certutil -decode	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil
+certutil -decodehex	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil
+certutil -encode	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil
+certutil -urlcache -split -f	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil
+certutil -verifyctl	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil
+certutil.exe	https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-windows-machines
+choice /c y /n /d y /t	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/choice
+cipher /w	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cipher
+cmd /c	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd
+cmd /k	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd
+cmd.exe /c	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd
+cmd.exe /k	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd
+cmd.exe /q /c	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd
+cmdkey /add	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmdkey
+cmdkey /list	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmdkey
+cmstp /s	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmstp
+cscript.exe	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cscript
+del /f /q	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/del
+del /f /s /q	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/del
+dir /s /b	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/dir
+dism /online /disable-feature	https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/enable-or-disable-windows-features-using-dism
+driverquery /v	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/driverquery
+expand -f:	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/expand
+expand -r	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/expand
+findstr /s /i	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/findstr
+forfiles /p /m /c	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/forfiles
+format /q	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/format
+fsutil behavior set	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior
+fsutil usn deletejournal	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-usn
+ftp -n -s:	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ftp
+ftp -s:	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ftp
+getmac /v	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/getmac
+gpresult /r	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/gpresult
+gpresult /z	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/gpresult
+icacls /deny	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls
+icacls /grant	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls
+icacls /reset	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls
+installutil /u	https://learn.microsoft.com/en-us/dotnet/framework/tools/installutil-exe-installer-tool
+installutil.exe	https://learn.microsoft.com/en-us/dotnet/framework/tools/installutil-exe-installer-tool
+ipconfig /all	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig
+ipconfig /displaydns	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig
+klist purge	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/klist
+klist tickets	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/klist
+logman delete	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/logman
+logman stop	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/logman
+manage-bde -lock	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/manage-bde-lock
+manage-bde -off	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/manage-bde-off
+manage-bde -on	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/manage-bde-on
+manage-bde -protectors -add	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/manage-bde-protectors
+manage-bde -protectors -delete	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/manage-bde-protectors
+mklink /d	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mklink
+mklink /h	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mklink
+mklink /j	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mklink
+mofcomp.exe	https://learn.microsoft.com/en-us/windows/win32/wmisdk/mofcomp
+mshta.exe	https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-windows-machines
+msiexec /i	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec
+msiexec /q /i	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec
+msiexec /quiet	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec
+msiexec /x	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec
+mstsc /restrictedadmin	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mstsc
+mstsc /v:	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mstsc
+net group	https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc754051(v=ws.11)
+net localgroup	https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc725622(v=ws.11)
+net localgroup administrators /add	https://learn.microsoft.com/en-us/windows-server/administration/server-core/server-core-administer
+net start	https://learn.microsoft.com/en-us/windows-server/administration/server-core/server-core-administer
+net stop	https://learn.microsoft.com/en-us/windows-server/administration/server-core/server-core-administer
+net user	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/net-user
+netdom query	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netdom
+netdom trust	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netdom
+netsh advfirewall firewall add rule	https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line
+netsh advfirewall firewall delete rule	https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line
+netsh advfirewall firewall set rule	https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line
+netsh advfirewall set allprofiles state off	https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line
+netsh firewall add allowedprogram	https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/netsh-advfirewall-firewall-control-firewall-behavior
+netsh firewall set opmode	https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/netsh-advfirewall-firewall-control-firewall-behavior
+netsh interface portproxy add v4tov4	https://learn.microsoft.com/en-us/windows-server/networking/technologies/netsh/netsh-interface-portproxy
+netsh wlan export profile	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-wlan
+netsh wlan show profiles	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-wlan
+netsh.exe	https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-windows-machines
+netstat -an	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netstat
+netstat -ano	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netstat
+nltest /dclist:	https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731935(v=ws.11)
+nltest /domain_trusts	https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731935(v=ws.11)
+nltest /dsgetdc:	https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731935(v=ws.11)
+nointegritychecks on	https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set
+odbcconf /a {regsvr	https://learn.microsoft.com/en-us/sql/odbc/odbcconf-exe
+odbcconf /s /a	https://learn.microsoft.com/en-us/sql/odbc/odbcconf-exe
+odbcconf.exe	https://learn.microsoft.com/en-us/sql/odbc/odbcconf-exe
+pcalua.exe	https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-windows-machines
+powercfg /h off	https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options
+powercfg /hibernate off	https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options
+powershell -Command	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+powershell -EncodedCommand	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+powershell -ExecutionPolicy Bypass	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1
+powershell -File	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+powershell -NoLogo	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+powershell -NoProfile	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+powershell -NonInteractive	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+powershell -WindowStyle Hidden	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+powershell -noni	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pwsh
+powershell -nop	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pwsh
+powershell -w hidden	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pwsh
+powershell.exe -ExecutionPolicy Bypass	https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1
+query session	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/query-session
+query user	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/query-user
+rd /s /q	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/rd
+reagentc /disable	https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/reagentc-command-line-options
+reg add	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-add
+reg delete	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-delete
+reg export	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-export
+reg import	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-import
+reg load	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-load
+reg query	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-query
+reg save	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-save
+regasm /u	https://learn.microsoft.com/en-us/dotnet/framework/tools/regasm-exe-assembly-registration-tool
+regasm.exe	https://learn.microsoft.com/en-us/dotnet/framework/tools/regasm-exe-assembly-registration-tool
+regsvcs.exe	https://learn.microsoft.com/en-us/dotnet/framework/tools/regsvcs-exe-net-services-installation-tool
+regsvr32 /i	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/regsvr32
+regsvr32 /s	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/regsvr32
+regsvr32 /s /n /u /i:	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/regsvr32
+regsvr32 /u	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/regsvr32
+rmdir /s /q	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/rd
+robocopy /mir	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/robocopy
+route print	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/route_ws2008
+rundll32.exe	https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-windows-machines
+sc config	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-config
+sc create	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-create
+sc delete	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-delete
+sc query	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-query
+sc start	https://learn.microsoft.com/en-us/windows-server/administration/server-core/server-core-administer
+sc stop	https://learn.microsoft.com/en-us/windows-server/administration/server-core/server-core-administer
+schtasks /change	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-change
+schtasks /create	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+schtasks /delete	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-delete
+schtasks /query	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-query
+schtasks /run	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-run
+secedit /export	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/secedit
+setlocal enabledelayedexpansion	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/setlocal
+setspn -q	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/setspn
+setspn -t	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/setspn
+setx /m	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/setx
+shutdown /r /f	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/shutdown
+shutdown /r /t 0	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/shutdown
+shutdown /s /f /t 0	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/shutdown
+start /b	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/start
+start /min	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/start
+start= auto	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-create
+start= demand	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-create
+start= disabled	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-config
+takeown /f	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/takeown
+taskkill /f /im	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/taskkill
+taskkill /f /pid	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/taskkill
+taskkill /im	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/taskkill
+tasklist /fi	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tasklist
+tasklist /svc	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tasklist
+tasklist /v	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tasklist
+testsigning on	https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set
+tftp -i	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tftp
+timeout /t	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/timeout
+tscon /dest:	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tscon
+tscon.exe	https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-windows-machines
+type= kernel	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-create
+type= own	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-create
+type= share	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sc-create
+vssadmin delete shadows	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/vssadmin-delete-shadows
+vssadmin delete shadows /all /quiet	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/vssadmin-delete-shadows
+vssadmin list shadows	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/vssadmin-list-shadows
+vssadmin resize shadowstorage	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/vssadmin-resize-shadowstorage
+wbadmin delete catalog	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wbadmin-delete-catalog
+wbadmin delete catalog -quiet	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wbadmin-delete-catalog
+wbadmin delete systemstatebackup	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wbadmin-delete-systemstatebackup
+wbadmin disable backup	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wbadmin-disable-backup
+wevtutil cl	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil
+wevtutil clear-log	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil
+wevtutil el	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil
+wevtutil sl	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil
+whoami /all	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami
+whoami /groups	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami
+whoami /priv	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami
+winrm quickconfig	https://learn.microsoft.com/en-us/windows/win32/winrm/installation-and-configuration-for-windows-remote-management
+winrm set winrm/config	https://learn.microsoft.com/en-us/windows/win32/winrm/installation-and-configuration-for-windows-remote-management
+winrs /r:	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/winrs
+wmic /node	https://learn.microsoft.com/en-us/windows/win32/wmisdk/wmic
+wmic /output:	https://learn.microsoft.com/en-us/windows/win32/wmisdk/wmic
+wmic os get	https://learn.microsoft.com/en-us/windows/win32/wmisdk/wmic
+wmic process call create	https://learn.microsoft.com/en-us/windows/win32/wmisdk/wmic
+wmic process get	https://learn.microsoft.com/en-us/windows/win32/wmisdk/wmic
+wmic process where	https://learn.microsoft.com/en-us/windows/win32/wmisdk/wmic
+wmic service where	https://learn.microsoft.com/en-us/windows/win32/wmisdk/wmic
+wscript.exe	https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-windows-machines
+xcopy /s /e /h	https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/xcopy
