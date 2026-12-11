@@ -138,37 +138,74 @@ func TestWindowsStringLists(t *testing.T) {
 		if !strings.Contains(listed, `"`+name+`"`) {
 			t.Errorf("cerebro list --json does not name %s", name)
 		}
-		raw, err := lists.FS.ReadFile(name + ".txt")
-		if err != nil {
-			t.Fatal(err)
-		}
-		lines, _, err := readLines(bytes.NewReader(raw), true)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if len(lines) < 30 {
-			t.Errorf("%s holds only %d strings", name, len(lines))
-		}
-		have := map[string]bool{}
-		for _, line := range lines {
-			have[line] = true
-			for i := 0; i < len(line); i++ {
-				if line[i] < ' ' || line[i] > '~' {
-					t.Errorf("%s: %q is not printable ASCII", name, line)
-					break
-				}
-			}
-		}
-		for _, w := range want {
-			if !have[w] {
-				t.Errorf("%s does not hold %s", name, w)
-			}
-		}
+		listHolds(t, name, want)
 	}
 	// A path goes into a rule with each backslash doubled, as YARA writes one.
 	code, out, errOut := run("", "gen", "--list", "windows_system_paths", "-t", "xor", "--validate", "none", "-q")
 	if want := `"\\\\.\\pipe\\" xor(1-255)`; code != ExitOK || !strings.Contains(out, want) {
 		t.Errorf("--list windows_system_paths -t xor: exit %d, no %s\n%s", code, want, errOut)
+	}
+}
+
+// listHolds checks a built-in list of strings: 30 or more, printable ASCII, and with the
+// strings given among them.
+func listHolds(t *testing.T, name string, want []string) {
+	t.Helper()
+	raw, err := lists.FS.ReadFile(name + ".txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, _, err := readLines(bytes.NewReader(raw), true)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	if len(lines) < 30 {
+		t.Errorf("%s holds only %d strings", name, len(lines))
+	}
+	have := map[string]bool{}
+	for _, line := range lines {
+		have[line] = true
+		for i := 0; i < len(line); i++ {
+			if line[i] < ' ' || line[i] > '~' {
+				t.Errorf("%s: %q is not printable ASCII", name, line)
+				break
+			}
+		}
+	}
+	for _, w := range want {
+		if !have[w] {
+			t.Errorf("%s does not hold %s", name, w)
+		}
+	}
+}
+
+// The lists for macOS hold what Apple's documentation names: the functions that load
+// code, reach another process, read the keychain and watch the keyboard; the paths a
+// program is started from; the commands that start, sign and hide one.
+func TestMacosLists(t *testing.T) {
+	_, listed, _ := run("", "list", "--json")
+	for name, want := range map[string][]string{
+		"macos_api_functions": {"task_for_pid", "mach_vm_write", "thread_create_running", "NSCreateObjectFileImageFromMemory",
+			"_dyld_get_image_name", "dlsym", "ptrace", "posix_spawn", "sysctlbyname", "SecKeychainFindGenericPassword",
+			"SecItemCopyMatching", "AuthorizationExecuteWithPrivileges", "CGEventTapCreate", "CGWindowListCreateImage",
+			"AXIsProcessTrusted", "SMLoginItemSetEnabled", "method_exchangeImplementations", "IOServiceGetMatchingService",
+			"execvp", "execvP"},
+		"macos_system_paths": {"/Library/LaunchDaemons", "/Library/LaunchAgents", "~/Library/LaunchAgents", "DYLD_INSERT_LIBRARIES",
+			"@executable_path", "com.apple.quarantine", "/Library/Keychains/System.keychain", "/etc/sudoers", "Contents/MacOS"},
+		"macos_shell_commands": {"launchctl load", "osascript -e", "do shell script", "with administrator privileges",
+			"security find-generic-password", "security dump-keychain", "xattr -d", "spctl --global-disable", "csrutil disable",
+			"defaults write", "dscl . -create", "tmutil deletelocalsnapshots", "chflags hidden", "codesign --force"},
+	} {
+		if !strings.Contains(listed, `"`+name+`"`) {
+			t.Errorf("cerebro list --json does not name %s", name)
+		}
+		listHolds(t, name, want)
+	}
+	// With --macho a rule of a list asks for a Mach-O file, thin or universal.
+	code, out, errOut := run("", "gen", "--list", "macos_system_paths", "-t", "xor", "--macho", "--validate", "none", "-q")
+	if code != ExitOK || !strings.Contains(out, `"DYLD_INSERT_LIBRARIES" xor(1-255)`) ||
+		!strings.Contains(out, "uint32be(0) == 0xfeedfacf") || !strings.Contains(out, "uint32be(0) == 0xcafebabe") {
+		t.Errorf("--list macos_system_paths -t xor --macho: exit %d\n%s", code, errOut)
 	}
 }
 

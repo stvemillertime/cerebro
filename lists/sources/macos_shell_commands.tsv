@@ -1,0 +1,481 @@
+PlistBuddy -c	usr/share/man/man8/PlistBuddy.8
+PlistBuddy -x	usr/share/man/man8/PlistBuddy.8
+caffeinate -d	usr/share/man/man8/caffeinate.8
+caffeinate -i	usr/share/man/man8/caffeinate.8
+caffeinate -s	usr/share/man/man8/caffeinate.8
+caffeinate -t	usr/share/man/man8/caffeinate.8
+caffeinate -u	usr/share/man/man8/caffeinate.8
+caffeinate -w	usr/share/man/man8/caffeinate.8
+chflags -R	usr/share/man/man1/chflags.1
+chflags hidden	usr/share/man/man1/chflags.1
+chflags nouchg	usr/share/man/man1/chflags.1
+chflags schg	usr/share/man/man1/chflags.1
+chflags uappnd	usr/share/man/man1/chflags.1
+chflags uchg	usr/share/man/man1/chflags.1
+codesign --deep	usr/share/man/man1/codesign.1
+codesign --display	usr/share/man/man1/codesign.1
+codesign --entitlements	usr/share/man/man1/codesign.1
+codesign --force	usr/share/man/man1/codesign.1
+codesign --force --deep --sign	usr/share/man/man1/codesign.1
+codesign --force --deep --sign -	usr/share/man/man1/codesign.1
+codesign --generate-entitlement-der	usr/share/man/man1/codesign.1
+codesign --options runtime	usr/share/man/man1/codesign.1
+codesign --preserve-metadata	usr/share/man/man1/codesign.1
+codesign --remove-signature	usr/share/man/man1/codesign.1
+codesign --sign	usr/share/man/man1/codesign.1
+codesign --timestamp	usr/share/man/man1/codesign.1
+codesign --verify	usr/share/man/man1/codesign.1
+codesign --verify --deep --strict	usr/share/man/man1/codesign.1
+codesign -d	usr/share/man/man1/codesign.1
+codesign -d --entitlements	usr/share/man/man1/codesign.1
+codesign -f -s	usr/share/man/man1/codesign.1
+codesign -o runtime	usr/share/man/man1/codesign.1
+codesign -s	usr/share/man/man1/codesign.1
+codesign -s -	usr/share/man/man1/codesign.1
+codesign -v	usr/share/man/man1/codesign.1
+createhomedir -c	usr/share/man/man1/createhomedir.1
+createhomedir -c -u	usr/share/man/man1/createhomedir.1
+createhomedir -u	usr/share/man/man1/createhomedir.1
+csrutil disable	https://developer.apple.com/tutorials/data/documentation/security/disabling-and-enabling-system-integrity-protection.json
+csrutil enable	https://developer.apple.com/tutorials/data/documentation/security/disabling-and-enabling-system-integrity-protection.json
+csrutil status	https://developer.apple.com/library/archive/documentation/Security/Conceptual/System_Integrity_Protection_Guide/ConfiguringSystemIntegrityProtection/ConfiguringSystemIntegrityProtection.html
+default answer	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+defaults -currentHost read	usr/share/man/man1/defaults.1
+defaults -currentHost write	usr/share/man/man1/defaults.1
+defaults delete	usr/share/man/man1/defaults.1
+defaults domains	usr/share/man/man1/defaults.1
+defaults export	usr/share/man/man1/defaults.1
+defaults find	usr/share/man/man1/defaults.1
+defaults import	usr/share/man/man1/defaults.1
+defaults read	usr/share/man/man1/defaults.1
+defaults read-type	usr/share/man/man1/defaults.1
+defaults write	usr/share/man/man1/defaults.1
+defaults write com.apple.loginwindow LoginHook	https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CustomLogin.html
+diskutil apfs addVolume	usr/share/man/man8/diskutil.8
+diskutil apfs decryptVolume	usr/share/man/man8/diskutil.8
+diskutil apfs deleteContainer	usr/share/man/man8/diskutil.8
+diskutil apfs deleteSnapshot	usr/share/man/man8/diskutil.8
+diskutil apfs deleteVolume	usr/share/man/man8/diskutil.8
+diskutil apfs encryptVolume	usr/share/man/man8/diskutil.8
+diskutil apfs eraseVolume	usr/share/man/man8/diskutil.8
+diskutil apfs list	usr/share/man/man8/diskutil.8
+diskutil apfs listCryptoUsers	usr/share/man/man8/diskutil.8
+diskutil apfs listSnapshots	usr/share/man/man8/diskutil.8
+diskutil apfs unlockVolume	usr/share/man/man8/diskutil.8
+diskutil cs delete	usr/share/man/man8/diskutil.8
+diskutil cs list	usr/share/man/man8/diskutil.8
+diskutil disableJournal	usr/share/man/man8/diskutil.8
+diskutil eject	usr/share/man/man8/diskutil.8
+diskutil enableOwnership	usr/share/man/man8/diskutil.8
+diskutil eraseDisk	usr/share/man/man8/diskutil.8
+diskutil eraseVolume	usr/share/man/man8/diskutil.8
+diskutil info	usr/share/man/man8/diskutil.8
+diskutil list	usr/share/man/man8/diskutil.8
+diskutil mount	usr/share/man/man8/diskutil.8
+diskutil partitionDisk	usr/share/man/man8/diskutil.8
+diskutil randomDisk	usr/share/man/man8/diskutil.8
+diskutil reformat	usr/share/man/man8/diskutil.8
+diskutil secureErase	usr/share/man/man8/diskutil.8
+diskutil unmount	usr/share/man/man8/diskutil.8
+diskutil unmount force	usr/share/man/man8/diskutil.8
+diskutil unmountDisk	usr/share/man/man8/diskutil.8
+diskutil zeroDisk	usr/share/man/man8/diskutil.8
+display alert	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+display dialog	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+display notification	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+ditto --keepParent	usr/share/man/man1/ditto.1
+ditto --noqtn	usr/share/man/man1/ditto.1
+ditto --norsrc	usr/share/man/man1/ditto.1
+ditto --rsrc	usr/share/man/man1/ditto.1
+ditto -V	usr/share/man/man1/ditto.1
+ditto -c -k	usr/share/man/man1/ditto.1
+ditto -c -k --sequesterRsrc --keepParent	usr/share/man/man1/ditto.1
+ditto -x -k	usr/share/man/man1/ditto.1
+do shell script	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+dscacheutil -flushcache	usr/share/man/man1/dscacheutil.1
+dscacheutil -q group	usr/share/man/man1/dscacheutil.1
+dscacheutil -q host	usr/share/man/man1/dscacheutil.1
+dscacheutil -q user	usr/share/man/man1/dscacheutil.1
+dscl -plist	usr/share/man/man1/dscl.1
+dscl . -append	usr/share/man/man1/dscl.1
+dscl . -authonly	usr/share/man/man1/dscl.1
+dscl . -change	usr/share/man/man1/dscl.1
+dscl . -create	usr/share/man/man1/dscl.1
+dscl . -delete	usr/share/man/man1/dscl.1
+dscl . -list	usr/share/man/man1/dscl.1
+dscl . -list /Users	usr/share/man/man1/dscl.1
+dscl . -merge	usr/share/man/man1/dscl.1
+dscl . -passwd	usr/share/man/man1/dscl.1
+dscl . -read	usr/share/man/man1/dscl.1
+dscl . -readall	usr/share/man/man1/dscl.1
+dscl . -search	usr/share/man/man1/dscl.1
+dscl . list /Users	usr/share/man/man1/dscl.1
+dscl . read /Users	usr/share/man/man1/dscl.1
+dscl localhost	usr/share/man/man1/dscl.1
+dsconfigad -add	usr/share/man/man8/dsconfigad.8
+dsconfigad -show	usr/share/man/man8/dsconfigad.8
+dseditgroup -o checkmember	usr/share/man/man8/dseditgroup.8
+dseditgroup -o create	usr/share/man/man8/dseditgroup.8
+dseditgroup -o delete	usr/share/man/man8/dseditgroup.8
+dseditgroup -o edit	usr/share/man/man8/dseditgroup.8
+dseditgroup -o edit -a	usr/share/man/man8/dseditgroup.8
+dsenableroot -d	usr/share/man/man8/dsenableroot.8
+dsmemberutil checkmembership	usr/share/man/man1/dsmemberutil.1
+fdesetup authrestart	usr/share/man/man8/fdesetup.8
+fdesetup disable	usr/share/man/man8/fdesetup.8
+fdesetup isactive	usr/share/man/man8/fdesetup.8
+fdesetup list	usr/share/man/man8/fdesetup.8
+fdesetup status	usr/share/man/man8/fdesetup.8
+hdiutil attach	usr/share/man/man1/hdiutil.1
+hdiutil attach -mountpoint	usr/share/man/man1/hdiutil.1
+hdiutil attach -noautoopen	usr/share/man/man1/hdiutil.1
+hdiutil attach -nobrowse	usr/share/man/man1/hdiutil.1
+hdiutil attach -nomount	usr/share/man/man1/hdiutil.1
+hdiutil attach -quiet	usr/share/man/man1/hdiutil.1
+hdiutil convert	usr/share/man/man1/hdiutil.1
+hdiutil convert -format	usr/share/man/man1/hdiutil.1
+hdiutil create	usr/share/man/man1/hdiutil.1
+hdiutil create -encryption	usr/share/man/man1/hdiutil.1
+hdiutil create -srcfolder	usr/share/man/man1/hdiutil.1
+hdiutil detach	usr/share/man/man1/hdiutil.1
+hdiutil detach -force	usr/share/man/man1/hdiutil.1
+hdiutil eject	usr/share/man/man1/hdiutil.1
+hdiutil imageinfo	usr/share/man/man1/hdiutil.1
+hdiutil info	usr/share/man/man1/hdiutil.1
+hdiutil mount	usr/share/man/man1/hdiutil.1
+hdiutil mountvol	usr/share/man/man1/hdiutil.1
+hdiutil verify	usr/share/man/man1/hdiutil.1
+installer -allowUntrusted	usr/share/man/man8/installer.8
+installer -dumplog	usr/share/man/man8/installer.8
+installer -pkg	usr/share/man/man8/installer.8
+installer -pkg -target /	usr/share/man/man8/installer.8
+installer -store	usr/share/man/man8/installer.8
+installer -target	usr/share/man/man8/installer.8
+installer -target /	usr/share/man/man8/installer.8
+installer -verboseR	usr/share/man/man8/installer.8
+installer -volinfo	usr/share/man/man8/installer.8
+ioreg -a	usr/share/man/man8/ioreg.8
+ioreg -c	usr/share/man/man8/ioreg.8
+ioreg -k	usr/share/man/man8/ioreg.8
+ioreg -l	usr/share/man/man8/ioreg.8
+ioreg -n	usr/share/man/man8/ioreg.8
+ipconfig getifaddr	usr/share/man/man8/ipconfig.8
+ipconfig getifaddr en0	usr/share/man/man8/ipconfig.8
+ipconfig getoption	usr/share/man/man8/ipconfig.8
+ipconfig getpacket	usr/share/man/man8/ipconfig.8
+ipconfig getpacket en0	usr/share/man/man8/ipconfig.8
+ipconfig getsummary	usr/share/man/man8/ipconfig.8
+ipconfig set	usr/share/man/man8/ipconfig.8
+ipconfig waitall	usr/share/man/man8/ipconfig.8
+kextload -b	usr/share/man/man8/kextload.8
+kextstat -b	usr/share/man/man8/kextstat.8
+kextstat -l	usr/share/man/man8/kextstat.8
+kextunload -b	usr/share/man/man8/kextunload.8
+kextunload -c	usr/share/man/man8/kextunload.8
+kmutil inspect	usr/share/man/man8/kmutil.8
+kmutil load	usr/share/man/man8/kmutil.8
+kmutil load -b	usr/share/man/man8/kmutil.8
+kmutil load -p	usr/share/man/man8/kmutil.8
+kmutil showloaded	usr/share/man/man8/kmutil.8
+kmutil unload	usr/share/man/man8/kmutil.8
+kmutil unload -b	usr/share/man/man8/kmutil.8
+launchctl asuser	usr/share/man/man1/launchctl.1
+launchctl bootout	usr/share/man/man1/launchctl.1
+launchctl bootstrap	usr/share/man/man1/launchctl.1
+launchctl bootstrap gui	usr/share/man/man1/launchctl.1
+launchctl bootstrap system	usr/share/man/man1/launchctl.1
+launchctl bsexec	usr/share/man/man1/launchctl.1
+launchctl config	usr/share/man/man1/launchctl.1
+launchctl disable	usr/share/man/man1/launchctl.1
+launchctl enable	usr/share/man/man1/launchctl.1
+launchctl getenv	usr/share/man/man1/launchctl.1
+launchctl kickstart	usr/share/man/man1/launchctl.1
+launchctl kickstart -k	usr/share/man/man1/launchctl.1
+launchctl kill	usr/share/man/man1/launchctl.1
+launchctl limit	usr/share/man/man1/launchctl.1
+launchctl list	usr/share/man/man1/launchctl.1
+launchctl load	usr/share/man/man1/launchctl.1
+launchctl load -F	usr/share/man/man1/launchctl.1
+launchctl load -w	usr/share/man/man1/launchctl.1
+launchctl managername	usr/share/man/man1/launchctl.1
+launchctl print	usr/share/man/man1/launchctl.1
+launchctl print system	usr/share/man/man1/launchctl.1
+launchctl procinfo	usr/share/man/man1/launchctl.1
+launchctl reboot	usr/share/man/man1/launchctl.1
+launchctl remove	usr/share/man/man1/launchctl.1
+launchctl setenv	usr/share/man/man1/launchctl.1
+launchctl start	usr/share/man/man1/launchctl.1
+launchctl stop	usr/share/man/man1/launchctl.1
+launchctl submit	usr/share/man/man1/launchctl.1
+launchctl submit -l	usr/share/man/man1/launchctl.1
+launchctl unload	usr/share/man/man1/launchctl.1
+launchctl unload -w	usr/share/man/man1/launchctl.1
+load script	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+log collect	usr/share/man/man1/log.1
+log config	usr/share/man/man1/log.1
+log erase	usr/share/man/man1/log.1
+log erase --all	usr/share/man/man1/log.1
+log show	usr/share/man/man1/log.1
+log show --predicate	usr/share/man/man1/log.1
+log stream	usr/share/man/man1/log.1
+mdfind -0	usr/share/man/man1/mdfind.1
+mdfind -count	usr/share/man/man1/mdfind.1
+mdfind -live	usr/share/man/man1/mdfind.1
+mdfind -name	usr/share/man/man1/mdfind.1
+mdfind -onlyin	usr/share/man/man1/mdfind.1
+mdls -name	usr/share/man/man1/mdls.1
+mdls -raw	usr/share/man/man1/mdls.1
+mdutil -E	usr/share/man/man1/mdutil.1
+mdutil -a	usr/share/man/man1/mdutil.1
+mdutil -a -i off	usr/share/man/man1/mdutil.1
+mdutil -d	usr/share/man/man1/mdutil.1
+mdutil -i off	usr/share/man/man1/mdutil.1
+mdutil -i on	usr/share/man/man1/mdutil.1
+mdutil -s	usr/share/man/man1/mdutil.1
+mount volume	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+networksetup -getairportnetwork	usr/share/man/man8/networksetup.8
+networksetup -getautoproxyurl	usr/share/man/man8/networksetup.8
+networksetup -getcomputername	usr/share/man/man8/networksetup.8
+networksetup -getdnsservers	usr/share/man/man8/networksetup.8
+networksetup -getinfo	usr/share/man/man8/networksetup.8
+networksetup -getmacaddress	usr/share/man/man8/networksetup.8
+networksetup -getsecurewebproxy	usr/share/man/man8/networksetup.8
+networksetup -getwebproxy	usr/share/man/man8/networksetup.8
+networksetup -listallhardwareports	usr/share/man/man8/networksetup.8
+networksetup -listallnetworkservices	usr/share/man/man8/networksetup.8
+networksetup -listnetworkserviceorder	usr/share/man/man8/networksetup.8
+networksetup -listpreferredwirelessnetworks	usr/share/man/man8/networksetup.8
+networksetup -removepreferredwirelessnetwork	usr/share/man/man8/networksetup.8
+networksetup -setairportnetwork	usr/share/man/man8/networksetup.8
+networksetup -setairportpower	usr/share/man/man8/networksetup.8
+networksetup -setautoproxyurl	usr/share/man/man8/networksetup.8
+networksetup -setcomputername	usr/share/man/man8/networksetup.8
+networksetup -setdnsservers	usr/share/man/man8/networksetup.8
+networksetup -setmanual	usr/share/man/man8/networksetup.8
+networksetup -setnetworkserviceenabled	usr/share/man/man8/networksetup.8
+networksetup -setproxyautodiscovery	usr/share/man/man8/networksetup.8
+networksetup -setproxybypassdomains	usr/share/man/man8/networksetup.8
+networksetup -setsearchdomains	usr/share/man/man8/networksetup.8
+networksetup -setsecurewebproxy	usr/share/man/man8/networksetup.8
+networksetup -setsecurewebproxystate	usr/share/man/man8/networksetup.8
+networksetup -setsocksfirewallproxy	usr/share/man/man8/networksetup.8
+networksetup -setv6off	usr/share/man/man8/networksetup.8
+networksetup -setwebproxy	usr/share/man/man8/networksetup.8
+networksetup -setwebproxystate	usr/share/man/man8/networksetup.8
+nvram -c	usr/share/man/man8/nvram.8
+nvram -d	usr/share/man/man8/nvram.8
+nvram -d boot-args	usr/share/man/man8/nvram.8
+nvram -f	usr/share/man/man8/nvram.8
+nvram -p	usr/share/man/man8/nvram.8
+nvram -x	usr/share/man/man8/nvram.8
+nvram boot-args	usr/share/man/man8/nvram.8
+open --args	usr/share/man/man1/open.1
+open --env	usr/share/man/man1/open.1
+open -W	usr/share/man/man1/open.1
+open -a	usr/share/man/man1/open.1
+open -a Terminal	usr/share/man/man1/open.1
+open -b	usr/share/man/man1/open.1
+open -g	usr/share/man/man1/open.1
+open -j	usr/share/man/man1/open.1
+open -n	usr/share/man/man1/open.1
+open location	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+osacompile -e	usr/share/man/man1/osacompile.1
+osacompile -o	usr/share/man/man1/osacompile.1
+osacompile -x	usr/share/man/man1/osacompile.1
+osascript -e	usr/share/man/man1/osascript.1
+osascript -i	usr/share/man/man1/osascript.1
+osascript -l JavaScript	usr/share/man/man1/osascript.1
+osascript -l JavaScript -e	usr/share/man/man1/osascript.1
+osascript -s	usr/share/man/man1/osascript.1
+pfctl -E	usr/share/man/man8/pfctl.8
+pfctl -F all	usr/share/man/man8/pfctl.8
+pfctl -a	usr/share/man/man8/pfctl.8
+pfctl -d	usr/share/man/man8/pfctl.8
+pfctl -f	usr/share/man/man8/pfctl.8
+pfctl -s rules	usr/share/man/man8/pfctl.8
+pfctl -sr	usr/share/man/man8/pfctl.8
+pkgutil --check-signature	usr/share/man/man1/pkgutil.1
+pkgutil --expand	usr/share/man/man1/pkgutil.1
+pkgutil --expand-full	usr/share/man/man1/pkgutil.1
+pkgutil --forget	usr/share/man/man1/pkgutil.1
+pkgutil --pkgs	usr/share/man/man1/pkgutil.1
+plutil -convert binary1	usr/share/man/man1/plutil.1
+plutil -convert json	usr/share/man/man1/plutil.1
+plutil -convert xml1	usr/share/man/man1/plutil.1
+plutil -convert xml1 -o	usr/share/man/man1/plutil.1
+plutil -extract	usr/share/man/man1/plutil.1
+plutil -insert	usr/share/man/man1/plutil.1
+plutil -lint	usr/share/man/man1/plutil.1
+plutil -p	usr/share/man/man1/plutil.1
+plutil -remove	usr/share/man/man1/plutil.1
+plutil -replace	usr/share/man/man1/plutil.1
+pmset -a	usr/share/man/man1/pmset.1
+pmset -a displaysleep 0	usr/share/man/man1/pmset.1
+pmset -a hibernatemode 0	usr/share/man/man1/pmset.1
+pmset -a sleep 0	usr/share/man/man1/pmset.1
+pmset -a womp	usr/share/man/man1/pmset.1
+pmset -g	usr/share/man/man1/pmset.1
+pmset -g batt	usr/share/man/man1/pmset.1
+pmset -g log	usr/share/man/man1/pmset.1
+pmset displaysleepnow	usr/share/man/man1/pmset.1
+pmset noidle	usr/share/man/man1/pmset.1
+pmset repeat	usr/share/man/man1/pmset.1
+pmset schedule	usr/share/man/man1/pmset.1
+pmset sleepnow	usr/share/man/man1/pmset.1
+profiles install	usr/share/man/man1/profiles.1
+profiles list	usr/share/man/man1/profiles.1
+profiles remove	usr/share/man/man1/profiles.1
+profiles show	usr/share/man/man1/profiles.1
+profiles status	usr/share/man/man1/profiles.1
+pwpolicy -clearaccountpolicies	usr/share/man/man8/pwpolicy.8
+pwpolicy -getaccountpolicies	usr/share/man/man8/pwpolicy.8
+pwpolicy -setaccountpolicies	usr/share/man/man8/pwpolicy.8
+pwpolicy -u	usr/share/man/man8/pwpolicy.8
+run script	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+sandbox-exec -f	usr/share/man/man1/sandbox-exec.1
+sandbox-exec -n	usr/share/man/man1/sandbox-exec.1
+sandbox-exec -p	usr/share/man/man1/sandbox-exec.1
+screencapture -C	usr/share/man/man1/screencapture.1
+screencapture -T	usr/share/man/man1/screencapture.1
+screencapture -l	usr/share/man/man1/screencapture.1
+screencapture -x	usr/share/man/man1/screencapture.1
+screencapture -x -t jpg	usr/share/man/man1/screencapture.1
+scutil --dns	usr/share/man/man8/scutil.8
+scutil --get ComputerName	usr/share/man/man8/scutil.8
+scutil --get HostName	usr/share/man/man8/scutil.8
+scutil --get LocalHostName	usr/share/man/man8/scutil.8
+scutil --nc list	usr/share/man/man8/scutil.8
+scutil --nc status	usr/share/man/man8/scutil.8
+scutil --proxy	usr/share/man/man8/scutil.8
+scutil --set ComputerName	usr/share/man/man8/scutil.8
+scutil --set HostName	usr/share/man/man8/scutil.8
+scutil -r	usr/share/man/man8/scutil.8
+scutil -w	usr/share/man/man8/scutil.8
+security add-certificates	usr/share/man/man1/security.1
+security add-generic-password	usr/share/man/man1/security.1
+security add-internet-password	usr/share/man/man1/security.1
+security add-trusted-cert	usr/share/man/man1/security.1
+security add-trusted-cert -d -r trustRoot	usr/share/man/man1/security.1
+security authorizationdb read	usr/share/man/man1/security.1
+security authorizationdb write	usr/share/man/man1/security.1
+security authorize	usr/share/man/man1/security.1
+security cms	usr/share/man/man1/security.1
+security create-keychain	usr/share/man/man1/security.1
+security default-keychain	usr/share/man/man1/security.1
+security delete-certificate	usr/share/man/man1/security.1
+security delete-generic-password	usr/share/man/man1/security.1
+security delete-keychain	usr/share/man/man1/security.1
+security dump-keychain	usr/share/man/man1/security.1
+security dump-keychain -d	usr/share/man/man1/security.1
+security dump-trust-settings	usr/share/man/man1/security.1
+security execute-with-privileges	usr/share/man/man1/security.1
+security export	usr/share/man/man1/security.1
+security find-certificate	usr/share/man/man1/security.1
+security find-certificate -a	usr/share/man/man1/security.1
+security find-generic-password	usr/share/man/man1/security.1
+security find-generic-password -g	usr/share/man/man1/security.1
+security find-generic-password -w	usr/share/man/man1/security.1
+security find-identity	usr/share/man/man1/security.1
+security find-internet-password	usr/share/man/man1/security.1
+security find-internet-password -g	usr/share/man/man1/security.1
+security import	usr/share/man/man1/security.1
+security list-keychains	usr/share/man/man1/security.1
+security lock-keychain	usr/share/man/man1/security.1
+security login-keychain	usr/share/man/man1/security.1
+security remove-trusted-cert	usr/share/man/man1/security.1
+security set-key-partition-list	usr/share/man/man1/security.1
+security set-keychain-password	usr/share/man/man1/security.1
+security set-keychain-settings	usr/share/man/man1/security.1
+security show-keychain-info	usr/share/man/man1/security.1
+security unlock-keychain	usr/share/man/man1/security.1
+security unlock-keychain -p	usr/share/man/man1/security.1
+security user-trust-settings-enable	usr/share/man/man1/security.1
+security verify-cert	usr/share/man/man1/security.1
+set the clipboard to	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+set volume	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+shutdown -h now	usr/share/man/man8/shutdown.8
+shutdown -r now	usr/share/man/man8/shutdown.8
+softwareupdate --download	usr/share/man/man8/softwareupdate.8
+softwareupdate --install	usr/share/man/man8/softwareupdate.8
+softwareupdate --install-rosetta	usr/share/man/man8/softwareupdate.8
+softwareupdate --install-rosetta --agree-to-license	usr/share/man/man8/softwareupdate.8
+softwareupdate --list	usr/share/man/man8/softwareupdate.8
+softwareupdate --schedule	usr/share/man/man8/softwareupdate.8
+spctl --add	usr/share/man/man8/spctl.8
+spctl --add --label	usr/share/man/man8/spctl.8
+spctl --assess	usr/share/man/man8/spctl.8
+spctl --assess --type execute	usr/share/man/man8/spctl.8
+spctl --disable	usr/share/man/man8/spctl.8
+spctl --global-disable	usr/share/man/man8/spctl.8
+spctl --global-enable	usr/share/man/man8/spctl.8
+spctl --remove	usr/share/man/man8/spctl.8
+spctl --status	usr/share/man/man8/spctl.8
+sudo -S	usr/share/man/man8/sudo.8
+sudo -k	usr/share/man/man8/sudo.8
+sudo -l	usr/share/man/man8/sudo.8
+sudo -n	usr/share/man/man8/sudo.8
+sw_vers --productVersion	usr/share/man/man1/sw_vers.1
+sw_vers -buildVersion	usr/share/man/man1/sw_vers.1
+sw_vers -productName	usr/share/man/man1/sw_vers.1
+sw_vers -productVersion	usr/share/man/man1/sw_vers.1
+sysctl -a	usr/share/man/man8/sysctl.8
+sysctl -n	usr/share/man/man8/sysctl.8
+sysctl -n hw.memsize	usr/share/man/man8/sysctl.8
+sysctl -n hw.ncpu	usr/share/man/man8/sysctl.8
+sysctl -n kern.boottime	usr/share/man/man8/sysctl.8
+sysctl -n kern.hostname	usr/share/man/man8/sysctl.8
+sysctl -n kern.osrelease	usr/share/man/man8/sysctl.8
+sysctl -n kern.osversion	usr/share/man/man8/sysctl.8
+sysctl -n machdep.cpu.brand_string	usr/share/man/man8/sysctl.8
+sysctl -w	usr/share/man/man8/sysctl.8
+system info	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+system_profiler -detailLevel	usr/share/man/man8/system_profiler.8
+system_profiler -detailLevel mini	usr/share/man/man8/system_profiler.8
+system_profiler -json	usr/share/man/man8/system_profiler.8
+system_profiler -listDataTypes	usr/share/man/man8/system_profiler.8
+system_profiler -xml	usr/share/man/man8/system_profiler.8
+system_profiler SPNetworkDataType	usr/share/man/man8/system_profiler.8
+system_profiler SPSoftwareDataType	usr/share/man/man8/system_profiler.8
+systemsetup -f -setremotelogin on	usr/share/man/man8/systemsetup.8
+systemsetup -getcomputername	usr/share/man/man8/systemsetup.8
+systemsetup -getremoteappleevents	usr/share/man/man8/systemsetup.8
+systemsetup -getremotelogin	usr/share/man/man8/systemsetup.8
+systemsetup -setcomputersleep	usr/share/man/man8/systemsetup.8
+systemsetup -setcomputersleep Never	usr/share/man/man8/systemsetup.8
+systemsetup -setdisplaysleep	usr/share/man/man8/systemsetup.8
+systemsetup -setremoteappleevents on	usr/share/man/man8/systemsetup.8
+systemsetup -setremotelogin off	usr/share/man/man8/systemsetup.8
+systemsetup -setremotelogin on	usr/share/man/man8/systemsetup.8
+systemsetup -setsleep	usr/share/man/man8/systemsetup.8
+systemsetup -setstartupdisk	usr/share/man/man8/systemsetup.8
+systemsetup -setwakeonnetworkaccess	usr/share/man/man8/systemsetup.8
+tccutil reset	usr/share/man/man1/tccutil.1
+tccutil reset All	usr/share/man/man1/tccutil.1
+tell application "Finder"	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+tell application "System Events"	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+the clipboard	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+tmutil addexclusion	usr/share/man/man8/tmutil.8
+tmutil addexclusion -p	usr/share/man/man8/tmutil.8
+tmutil delete	usr/share/man/man8/tmutil.8
+tmutil deletelocalsnapshots	usr/share/man/man8/tmutil.8
+tmutil destinationinfo	usr/share/man/man8/tmutil.8
+tmutil disable	usr/share/man/man8/tmutil.8
+tmutil enable	usr/share/man/man8/tmutil.8
+tmutil listbackups	usr/share/man/man8/tmutil.8
+tmutil listlocalsnapshotdates	usr/share/man/man8/tmutil.8
+tmutil listlocalsnapshots	usr/share/man/man8/tmutil.8
+tmutil localsnapshot	usr/share/man/man8/tmutil.8
+tmutil removedestination	usr/share/man/man8/tmutil.8
+tmutil snapshot	usr/share/man/man8/tmutil.8
+tmutil stopbackup	usr/share/man/man8/tmutil.8
+tmutil thinlocalsnapshots	usr/share/man/man8/tmutil.8
+with administrator privileges	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+with hidden answer	https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html
+xattr -c	usr/share/man/man1/xattr.1
+xattr -d	usr/share/man/man1/xattr.1
+xattr -d -r	usr/share/man/man1/xattr.1
+xattr -l	usr/share/man/man1/xattr.1
+xattr -p	usr/share/man/man1/xattr.1
+xattr -r -d	usr/share/man/man1/xattr.1
+xattr -w	usr/share/man/man1/xattr.1
+xcode-select --install	usr/share/man/man1/xcode-select.1

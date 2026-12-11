@@ -101,6 +101,7 @@ func testSources(t *testing.T) sources {
 	s.sourced["keys"] = []string{`Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options`, "AppInit_DLLs"}
 	s.sourced["commands"] = []string{"vssadmin delete shadows", "reg add"}
 	s.sourced["twice"] = []string{`software\microsoft\windows\currentversion\run`}
+	s.sourced["cased"] = []string{"execvp", "execvP"}
 	return s
 }
 
@@ -135,6 +136,8 @@ func TestBuild(t *testing.T) {
 			`AppInit_DLLs|SOFTWARE\Microsoft\Windows\CurrentVersion\Run|Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options`},
 		{list{name: "by value", constValue: `Privilege$`}, "SeDebugPrivilege|SeTcbPrivilege"},
 		{list{name: "commands", sourced: true}, "reg add|vssadmin delete shadows"},
+		// Names of functions that differ in case are two names.
+		{list{name: "cased", sourced: true, cased: true}, "execvP execvp"},
 		// The names of the table of syscalls(2), without the one a note names
 		// (socketcall) and the one under four bytes (bpf).
 		{list{name: "syscalls", syscalls: true}, "_exit accept fork memfd_create"},
@@ -167,6 +170,7 @@ func TestBuild(t *testing.T) {
 		{name: "no page", manual: true, also: "dlsym socket"},      // socket has a page in section 7 only
 		{name: "of Windows", manual: true, also: "dlsym NtClose"},  // an export, and no function of Linux
 		{name: "twice", constName: "REGSTR_PATH_*", sourced: true}, // a string of the file in another case
+		{name: "cased", sourced: true},                             // execvp and execvP, in a list of one spelling each
 	} {
 		if got, err := s.build(l); err == nil {
 			t.Errorf("%s: no error, %q", l.name, got)
@@ -210,10 +214,13 @@ func TestCapaName(t *testing.T) {
 func TestTableAgainstLists(t *testing.T) {
 	seen := map[string]bool{}
 	for _, l := range allLists() {
-		functions := l.constName == "" && l.constValue == "" && !l.sourced && !l.syscalls
+		functions := l.constName == "" && l.constValue == "" && !l.syscalls && (!l.sourced || l.cased)
 		system := "windows_"
-		if l.syscalls || l.manual {
+		switch {
+		case l.syscalls || l.manual:
 			system = "linux_"
+		case strings.HasPrefix(l.name, "macos_"):
+			system = "macos_" // the lists of macosLists, checked below to be those
 		}
 		if seen[l.name] || !strings.HasPrefix(l.name, system) || strings.HasSuffix(l.name, "_functions") != functions {
 			t.Errorf("%s: named twice, not %s…, or _functions and not a list of functions", l.name, system)
@@ -261,6 +268,16 @@ func TestTableAgainstLists(t *testing.T) {
 			if !have[n] {
 				t.Errorf("%s does not hold %s, which its entry adds", l.name, n)
 			}
+		}
+	}
+	for _, l := range windowsLists {
+		if !strings.HasPrefix(l.name, "windows_") {
+			t.Errorf("%s is among the lists for Windows", l.name)
+		}
+	}
+	for _, l := range macosLists {
+		if !strings.HasPrefix(l.name, "macos_") || !l.sourced {
+			t.Errorf("%s is among the lists for macOS: its name or its source is not theirs", l.name)
 		}
 	}
 }
@@ -312,6 +329,43 @@ func TestPageText(t *testing.T) {
 	}
 }
 
+// A manual page is read as far as a check needs: the options of an mdoc page with their
+// hyphens, the arguments of .BR side by side, escapes read, comments and fonts gone.
+func TestManText(t *testing.T) {
+	mdoc := `.\" Copyright
+.Dd 1 October, 2014
+.Dt LAUNCHCTL 1
+.Sh SYNOPSIS
+.Nm launchctl
+.Ar subcommand Op Ar arguments ...
+.It Xo Ar load | unload
+.Op Fl wF
+.Op Fl S Ar sessiontype
+.Xc
+.It Fl t , -type
+.Fl
+.It Pa ~/Library/LaunchAgents
+Load the \fIjob\fP at \-w and no\&more.
+`
+	want := "1 october, 2014 launchctl 1 synopsis launchctl subcommand arguments ... load | unload -wf -s sessiontype -t , --type - ~/library/launchagents load the job at -w and nomore. "
+	if got := manText(mdoc); got != want {
+		t.Errorf("mdoc:\n got %q\nwant %q", got, want)
+	}
+	man := `.TH SECURITY 1
+.SH NAME
+security \- Command line interface to keychains
+.TP
+.BR find\-generic\-password " [" \-a " account]"
+.IR /Library/Keychains/ System.keychain
+.B "No Ar here"
+back\eslash \(aqquoted\(aq \(ti/x
+`
+	want = "security 1 name security - command line interface to keychains find-generic-password [-a account] /library/keychains/system.keychain no ar here back\\slash 'quoted' ~/x "
+	if got := manText(man); got != want {
+		t.Errorf("man:\n got %q\nwant %q", got, want)
+	}
+}
+
 // -verify fetches each page once and names the strings their pages do not hold.
 func TestVerify(t *testing.T) {
 	fetched := map[string]int{}
@@ -321,7 +375,12 @@ func TestVerify(t *testing.T) {
 		case "/reg":
 			_, _ = w.Write([]byte(`<p>Syntax: <code>reg add &lt;keyname&gt; [/v valuename] [/f]</code></p><p>HKLM&#92;Software</p>`))
 		case "/wmi":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte("<td>Win32_Process</td><td>Win32_ShadowCopy</td>"))
+		case "/header.h":
+			// Plain text: the angle brackets are not tags, and what is between them stays.
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			_, _ = w.Write([]byte("#include <mach/mach.h>\nint task_for_pid(int a, int b);\n#if A > 1\n#endif\n"))
 		default:
 			http.NotFound(w, r)
 		}
@@ -340,7 +399,7 @@ func TestVerify(t *testing.T) {
 	write(good, "a.tsv", "reg add\tURL/reg\nhklm\\software\tURL/reg\nreg add /v /f\tURL/reg\nlaunchctl load\tmacOS 15, man 1 launchctl\n")
 	write(good, "b.tsv", "Win32_Process\tURL/wmi\n")
 	var out bytes.Buffer
-	if err := verify(good, server.Client(), &out); err != nil {
+	if err := verify(good, "", server.Client(), &out); err != nil {
 		t.Errorf("good: %v\n%s", err, out.String())
 	}
 	if want := "4 strings checked on 2 pages, 0 not there; 1 with a source that is not an address\n"; out.String() != want {
@@ -355,7 +414,7 @@ func TestVerify(t *testing.T) {
 	// only as the start of a longer word (value in valuename).
 	write(bad, "a.tsv", "Win32_Service\tURL/wmi\nWin32_Process\tURL/wmi\nreg add /s\tURL/reg\nreg add value\tURL/reg\n")
 	out.Reset()
-	err := verify(bad, server.Client(), &out)
+	err := verify(bad, "", server.Client(), &out)
 	if err == nil || !strings.Contains(out.String(), `a.tsv: "Win32_Service" is not on `+server.URL+"/wmi\n") ||
 		!strings.Contains(out.String(), `a.tsv: "reg add /s" is not on `) || strings.Contains(out.String(), `"Win32_Process"`) ||
 		!strings.Contains(out.String(), `a.tsv: "reg add value" is not on `) ||
@@ -363,12 +422,54 @@ func TestVerify(t *testing.T) {
 		t.Errorf("bad: %v\n%s", err, out.String())
 	}
 
+	// A file of plain text, and sources that are files of the macOS SDK: a manual page
+	// and a header, read in the directory -sdk names.
+	sdk := t.TempDir()
+	for name, text := range map[string]string{
+		"usr/share/man/man1/launchctl.1": ".Dd 1 October, 2014\n.Nm launchctl\n.It Xo Ar load | unload\n.Op Fl wF\n",
+		"usr/include/util.h":             "int forkpty(int *, char *, struct termios *, struct winsize *);\n",
+	} {
+		file := filepath.Join(sdk, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := t.TempDir()
+	write(files, "a.tsv", "task_for_pid\tURL/header.h\nmach/mach.h\tURL/header.h\nlaunchctl load -wF\tusr/share/man/man1/launchctl.1\n"+
+		"forkpty\tusr/include/util.h\nopenpty\tusr/include/util.h\nlaunchctl load -x\tusr/share/man/man1/launchctl.1\n")
+	out.Reset()
+	err = verify(files, sdk, server.Client(), &out)
+	if err == nil || !strings.Contains(out.String(), `a.tsv: "openpty" is not on usr/include/util.h`) ||
+		!strings.Contains(out.String(), `a.tsv: "launchctl load -x" is not on usr/share/man/man1/launchctl.1`) ||
+		!strings.Contains(out.String(), "6 strings checked on 3 pages, 2 not there; 0 with a source that is not an address\n") ||
+		strings.Count(out.String(), "is not on") != 2 {
+		t.Errorf("files: %v\n%s", err, out.String())
+	}
+	// Without -sdk they are counted and not read; a source that leaves the SDK is refused.
+	out.Reset()
+	if err := verify(files, "", server.Client(), &out); err != nil || !strings.Contains(out.String(), "2 strings checked on 1 pages, 0 not there; 4 with a source that is not an address\n") {
+		t.Errorf("files without an SDK: %v\n%s", err, out.String())
+	}
+	outside := t.TempDir()
+	write(outside, "a.tsv", "forkpty\t../usr/include/util.h\n")
+	if err := verify(outside, sdk, server.Client(), &out); err == nil || !strings.Contains(err.Error(), "neither an address nor a path under the SDK") {
+		t.Errorf("a path that leaves the SDK: %v", err)
+	}
+	missingFile := t.TempDir()
+	write(missingFile, "a.tsv", "forkpty\tusr/include/gone.h\n")
+	if err := verify(missingFile, sdk, server.Client(), &out); err == nil {
+		t.Error("a file the SDK does not have: no error")
+	}
+
 	gone := t.TempDir()
 	write(gone, "a.tsv", "Win32_Process\tURL/moved\n")
-	if err := verify(gone, server.Client(), &out); err == nil || !strings.Contains(err.Error(), "404") {
+	if err := verify(gone, "", server.Client(), &out); err == nil || !strings.Contains(err.Error(), "404") {
 		t.Errorf("a page that is not there: %v", err)
 	}
-	if err := verify(t.TempDir(), server.Client(), &out); err == nil {
+	if err := verify(t.TempDir(), "", server.Client(), &out); err == nil {
 		t.Error("no files: no error")
 	}
 }
