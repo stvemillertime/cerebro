@@ -18,25 +18,30 @@ type Set struct {
 	Pipelines []string `json:"pipelines"`
 }
 
-var modifiers = noCaseFlip(
+var modifiers = []string{
 	"base64", "base64wide", "wide | base64",
 	"xor(1-255)", "wide | xor(1-255)",
-)
+}
 
-// noCaseFlip writes every single-byte XOR step among pipes (xorb and xorskip over keys
-// 1-255) as two pipelines, keys 1-31 and 33-255, so that no set XORs with 0x20. That key
-// turns text into the same text in the other case (VirtualAlloc into vIRTUALaLLOC),
-// which is text and not an encoding of it; key 0 is the text itself. The xor modifier
-// leaves 0x20 out of its own range (see pipeline.withoutCaseBit), and a XOR over keys
-// 0-255 after another step stays whole: there key 0 is that step alone.
-func noCaseFlip(pipes ...string) []string {
+// NoCaseFlip writes every single-byte XOR step among pipes (xorb and xorskip over a range
+// of keys that holds 0x20) as pipelines without that key: keys 1-31 and 33-255. It is for
+// a run that asks to leave the key out (--no-xor-case): 0x20 turns text into the same
+// text in the other case (VirtualAlloc into vIRTUALaLLOC), which a program may hold as it
+// is. The xor modifier leaves 0x20 out of its own range in such a run (see
+// pipeline.xorRanges), and a XOR over keys 0-255 after another step stays whole: there key
+// 0 is that step alone.
+func NoCaseFlip(pipes []string) []string {
 	var out []string
 	for _, p := range pipes {
 		split := false
 		for _, step := range []string{"xorb", "xorskip"} {
-			full := step + "(1-255)"
-			if strings.Contains(p, full) {
+			if full := step + "(1-255)"; strings.Contains(p, full) {
 				out = append(out, strings.Replace(p, full, step+"(1-31)", 1), strings.Replace(p, full, step+"(33-255)", 1))
+				split = true
+				break
+			}
+			if from := step + "(32-255)"; strings.Contains(p, from) {
+				out = append(out, strings.Replace(p, from, step+"(33-255)", 1))
 				split = true
 				break
 			}
@@ -60,7 +65,7 @@ var substitute = []string{"rot13", "rot47", "atbash", "fallchill", "caesar(1-25)
 
 var arith = []string{"add(1-8)", "sub(1-8)", "rol(1-7)"}
 
-var encodings = noCaseFlip(
+var encodings = []string{
 	"hex | nocase", "hex(style=space) | nocase", "hex(style=xesc) | nocase", "hex(style=0x) | nocase", "hex(style=0xs) | nocase",
 	"reverse | hex | nocase",
 	"decimal", "decimal(sep=comma)", "decimal(sep=commaspace)", "octal", "octal(style=space)", "binary", "binary(sep=none)",
@@ -68,7 +73,7 @@ var encodings = noCaseFlip(
 	"base32", "ascii85", "base58", "reverse | base64", "base64x | reverse",
 	// Layered, at a pattern or three each: encoded text under any single-byte XOR key.
 	"base64x | xor(1-255)", "hex | xor(1-255)", "hex(case=upper) | xor(1-255)", "reverse | rot13",
-)
+}
 
 // moreEncodings is what the encodings set adds to the short list above.
 var moreEncodings = cat([]string{
@@ -85,11 +90,11 @@ var encodedTwice = []string{"base64x | base64", "hex | base64", "base64x | hex |
 
 // layered is one scheme inside another, as loaders stack them: a byte-wise key under
 // base64 or hex, base64 or hex under a byte-wise key, and reversal around an encoding.
-var layered = cat(encodedTwice, noCaseFlip(
+var layered = cat(encodedTwice, []string{
 	"xorb(1-255) | base64", "utf16le | xorb(1-255) | base64", "add(1-255) | base64", "xorb(1-255) | hex | nocase",
 	"base64x | xor(1-255)", "hex | xor(1-255)", "hex(case=upper) | xor(1-255)", "hex | reverse | nocase",
 	"reverse | rot13", "reverse | base64x | reverse", "base64x(alphabet=rot13) | reverse",
-))
+})
 
 // alphabets lists base64 under every named alphabet that belongs to no malware family:
 // as the YARA-X modifier where it accepts the alphabet (one pattern), written out per
@@ -121,7 +126,7 @@ var unkeyed = []string{"rot5", "rot18", "xorprev"}
 // XOR then add takes every key of both: a top bit of either key is the modifier's XOR
 // 0x80, so xorb(1-127) | add(1-127) | xor(0-255) is every XOR key with every add or
 // subtract (TestDecodedSetCoversEveryKey).
-var decoded = noCaseFlip(
+var decoded = []string{
 	"add(1-127) | xor(0-255)", "xorb(1-127) | add(1-127) | xor(0-255)",
 	"xorinc(0-127) | xor(0-255)", "addinc(0-127) | xor(0-255)", "subinc(0-127) | xor(0-255)",
 	"xorprev", "xorchain | xor(0-255)",
@@ -129,8 +134,8 @@ var decoded = noCaseFlip(
 	"bitrev | xor(0-255)", "rol(1-7) | xor(0-255)",
 	// XOR that leaves zero and the key alone: plain text gives a pattern only for the keys
 	// that occur in it, wide text one for every key. Keys 1-31 do not occur in text, so
-	// for plain text they are plain XOR, which xor(1-31) already covers.
-	"xorskip(33-255)", "utf16le | xorskip(1-255)",
+	// for plain text they are plain XOR, which xor(1-255) already covers.
+	"xorskip(32-255)", "utf16le | xorskip(1-255)",
 	// Every two-byte repeating key, at an even or an odd position, plain and wide.
 	"xoralt(1-255) | xor(0-255)", "utf16le | xoralt(1-255) | xor(0-255)",
 	// Keys that add up what they decode or what they read.
@@ -142,7 +147,7 @@ var decoded = noCaseFlip(
 	// Repeating XOR under the common keys and the counting sequences. The typed-in text keys
 	// (keys=ascii, keys=all) are left to -t: they add about 110 patterns per input.
 	"xorkey(keys=common)", "xorkey(keys=seq)",
-)
+}
 
 // compressed is a string as literals inside compressed data, for the formats that do not
 // copy literals as they are. Wide text is left out: every second byte of it is zero, so
@@ -324,8 +329,8 @@ func contains(list []string, v string) bool {
 	return false
 }
 
-// tightForms lists the encoded stack strings of one architecture: single-byte XOR (but
-// 0x20, see noCaseFlip) and add under every key, over the byte-wise form and the 4-byte form, the latter in both
+// tightForms lists the encoded stack strings of one architecture: single-byte XOR and add
+// under every key, over the byte-wise form and the 4-byte form, the latter in both
 // orders: optimised code writes four bytes at a time, as often last chunk first.
 func tightForms(a *arch.Arch) []string {
 	id, main := "stack_"+a.ID, "load"
@@ -333,7 +338,7 @@ func tightForms(a *arch.Arch) []string {
 		main = "store"
 	}
 	var out []string
-	for _, enc := range noCaseFlip("xorb(1-255)", "add(1-255)") {
+	for _, enc := range []string{"xorb(1-255)", "add(1-255)"} {
 		for _, n := range []int{1, 4} {
 			if has(a.Sizes(main), n) && a.General(n) {
 				out = append(out, fmt.Sprintf("%s | %s(%s,size=%d)", enc, id, main, n))

@@ -82,7 +82,7 @@ cerebro: 2 rule(s), 3 pattern(s) · YARA-X 1.25.0: compiled · self-test 3/3 sam
 The rules go to standard output and the summary line to standard error. More:
 
 ```sh
-cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 140 patterns
+cerebro gen -s VirtualAlloc -o va.yar                  # the default set: 14 rules, 133 patterns
 printf 'kernel32.dll\nntdll.dll\n' | cerebro gen --set encodings --format json
 cerebro gen --list windows_pipe_functions -t 'flipflop,reverse|wide' --pe -o pipes.yar
 cerebro gen -s cmd.exe --set stack,tight --arch x64 --max-patterns 5000
@@ -138,10 +138,13 @@ names every step; `cerebro describe STEP` gives its parameters and examples.
   a XOR: `add(1-127) | xor(0-255)` is every add followed by every XOR in about 120
   patterns, and the top bit of a key (k+128 is k XOR 0x80) is carried by that final XOR,
   which is why ranges of 1-127 are enough before it.
-- **Key 0x20.** XOR with 0x20 on text only swaps the case of letters, so `xor` and
-  `xorb` leave that key out of a range when they XOR the text itself (`xorb(1-255) |
-  add(1)` is 254 patterns). In a later layer, where the bytes are no longer text, the
-  key stays; a key named on its own, `xorb(0x20)`, is always kept.
+- **Key 0x20.** A range holds it like any other key: `/bin/busybox` or `192.168.1.1`
+  XORed with 0x20 is no text. On letters that key only swaps the case, so `"calc"
+  xor(1-255)` also matches plain `CALC`. Where that is noise (names that programs hold
+  in either case), `--no-xor-case` leaves the key out of every range of `xor` and `xorb`
+  that XORs the text itself (`xorb(1-255) | add(1)` is then 254 patterns). In a later
+  layer, where the bytes are no longer text, the key stays; a key named on its own,
+  `xor(0x20)` or `xorb(0x20)`, is always kept.
 
 A decoding loop that XORs each byte with 0A and then adds 6B:
 
@@ -161,8 +164,8 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 
 | Set | What it covers | Patterns per input |
 |---|---|---|
-| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 140 |
-| `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 7 |
+| `default` | A compact everyday set: native modifiers, rearrangements, keyless letter ciphers, small byte arithmetic, text encodings, script forms, and the main stack-string forms for x86, x64, arm64 and arm | about 133 |
+| `modifiers` | Only what YARA-X does natively: base64 and single-byte XOR, plain and wide | 5 |
 | `rearrange` | The same bytes in another order: reversed, pairs swapped, 4- and 8-byte chunks reversed | 5 |
 | `substitute` | Letter substitutions: ROT13, ROT47, Atbash, FALLCHILL, every Caesar shift | 27 |
 | `script` | Script obfuscation: `String.fromCharCode`, VBA `Chr()`, PowerShell `[char]`, carets, backticks, split strings | 9 |
@@ -476,12 +479,15 @@ mutation's limit, and rule comments repeat it per pattern.
   modifiers).
 - **What a pattern would match beyond its mutation is left out.** A step that leaves the
   input as it is gives no pattern, whatever modifier follows (`reverse | wide` on a
-  palindrome). Single-byte XOR never uses key 0x20, which only swaps
-  the case of letters (`"calc" xor(1-255)` would match plain `CALC`, and `VirtualAlloc`
-  becomes `vIRTUALaLLOC`), nor key 0, the text itself: `xor(1-255)` is written as
-  `xor(1-31)` and `xor(33-255)` (`pipeline/xor-case`). `xorb` as the first step leaves
-  0x20 out of its range the same way (`xorb(1-255) | add(1)` is 254 patterns), and the sets
-  split `xorskip` too. `xorb(0x20)` named on its own is kept. A XOR over keys 0-255 after another step (the `layered` set's
+  palindrome). Single-byte XOR never uses key 0, the text itself: `xor` alone is written
+  as `xor(1-255)`, and `xor(0)` gives no pattern (`pipeline/unchanged`). Key 0x20 only
+  swaps the case of letters (`"calc" xor(1-255)` matches plain `CALC`, and `VirtualAlloc`
+  becomes `vIRTUALaLLOC`), but it is a key like any other for a path, an address or a
+  command, so it is in every range unless the run says `--no-xor-case`. Then `xor(1-255)`
+  is written as `xor(1-31)` and `xor(33-255)` (`pipeline/xor-case`), `xorb` as the first
+  step leaves 0x20 out of its range the same way (`xorb(1-255) | add(1)` is 254
+  patterns), and the sets split their `xorb` and `xorskip` steps too. A key named on its
+  own (`xor(0x20)`, `xorb(0x20)`) is kept. A XOR over keys 0-255 after another step (the `layered` set's
   `add(1-255) | xor(0-255)`) is a second layer and keeps every key. `nocase` is refused after
   a substitution that treats the two cases differently (`rot47`, `fallchill`,
   `rot13(case=lower)`).

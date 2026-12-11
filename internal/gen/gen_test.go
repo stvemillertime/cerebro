@@ -42,10 +42,8 @@ func TestParityWithTypeScript(t *testing.T) {
 		fixture string
 		o       Options
 	}{
-		// Its xor(1-255) is left out: the TypeScript implementation XORed with 0x20 too, which
-		// Cerebro leaves out of single-byte XOR (see pipeline.withoutCaseBit).
 		{"combined-gates", Options{Inputs: inputs("VirtualAlloc", "WriteProcessMemory", "CreateRemoteThread"),
-			Pipelines: []string{"reverse", "flipflop", "hex", "wide | base64"}, Grouping: Combined, MinQuality: "ok"}},
+			Pipelines: []string{"reverse", "flipflop", "hex", "wide | base64", "xor(1-255)"}, Grouping: Combined, MinQuality: "ok"}},
 		{"encodings", Options{Inputs: inputs("VirtualAlloc", "kernel32.dll", "IsDebuggerPresent"), Grouping: PerPipeline,
 			Pipelines: []string{"hex", "hex(style=xesc)", "hex(style=0xs, case=upper)", "decimal(sep=comma)", "octal", "fromcharcode", "vbachr | nocase",
 				"pschar | nocase", "bytearray", "url", "percentu", "htmlent", "uesc", "base64x", "base32", "ascii85", "base58", "reverse | hex"}}},
@@ -65,9 +63,7 @@ func TestParityWithTypeScript(t *testing.T) {
 		}
 		want := map[string]string{}
 		for _, p := range fx.Patterns {
-			if !strings.HasSuffix(p.Rendered, " xor(1-255)") {
-				want[strings.Replace(p.ID, "$_", "$", 1)] = p.Rendered
-			}
+			want[strings.Replace(p.ID, "$_", "$", 1)] = p.Rendered
 		}
 		res := Generate(c.o)
 		got := map[string]string{}

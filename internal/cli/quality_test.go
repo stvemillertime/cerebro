@@ -56,7 +56,7 @@ func TestShortPatternsAreRatedWeak(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit %d", code)
 	}
-	for _, id := range []string{"$calc_xor_k21_ff", "$calc_xor_k01_1f", "$calc_base64x_xor_o1_k21_ff", "$calc_caesar1_25_n0f", "$calc_rol1_7_n05", "$calc_rot13", "$calc_reverse"} {
+	for _, id := range []string{"$calc_xor", "$calc_base64x_xor_o1", "$calc_caesar1_25_n0f", "$calc_rol1_7_n05", "$calc_rot13", "$calc_reverse"} {
 		if p := r.byID(t, id); p.Noise.Quality != "weak" || len(p.Noise.Reasons) == 0 {
 			t.Errorf("%s = %s is rated %s %v, want weak with a reason", id, p.Rendered, p.Noise.Quality, p.Noise.Reasons)
 		}
@@ -133,7 +133,7 @@ func TestScanCostIsReported(t *testing.T) {
 		t.Fatalf("%d xoralt and %d reverse patterns", costly, cheap)
 	}
 	_, r := rated(t, "gen", "-s", "virtualalloc", "-t", "xor, reverse, base64, stack_arm64(load)")
-	for id, want := range map[string]int{"$virtualalloc_xor_k01_1f": 31, "$virtualalloc_xor_k21_ff": 223, "$virtualalloc_reverse": 1, "$virtualalloc_base64": 3} {
+	for id, want := range map[string]int{"$virtualalloc_xor": 255, "$virtualalloc_reverse": 1, "$virtualalloc_base64": 3} {
 		if p := r.byID(t, id); p.Atoms != want {
 			t.Errorf("%s: atoms %d in the JSON, want %d", id, p.Atoms, want)
 		}

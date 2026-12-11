@@ -69,19 +69,24 @@ func flipCase(b []byte) string {
 	return string(out)
 }
 
-// withoutCaseBit gives the xor ranges for a pattern under single-byte XOR without key
-// 0x20, under which the pattern would match its own letters in the other case
-// (VirtualAlloc as vIRTUALaLLOC), and without key 0, under which it would match itself:
-// neither is an encoding. layered says a step before the modifier changed the bytes;
-// then a range from key 0 is a second layer, where 0 is that step alone and 0x20 one more
-// key of it, and it stays. ok is false when the range stays.
-func withoutCaseBit(p ir.Pattern, layered bool) (ranges [][2]int, ok bool) {
+// xorRanges gives the xor ranges for a pattern under single-byte XOR without key 0, under
+// which the pattern would match itself: that is no encoding. layered says a step before
+// the modifier changed the bytes; then a range from key 0 is a second layer, where 0 is
+// that step alone, and it stays. With noCase the range also leaves out key 0x20, under
+// which text matches its own letters in the other case (VirtualAlloc as vIRTUALaLLOC):
+// that is asked for (Pipeline.NoCaseKey), since for a path, an address or a command the
+// key is an encoding like any other. A key named on its own is kept. ok is false when the
+// range stays as it is; ok with no ranges is a range that held only key 0.
+func xorRanges(p ir.Pattern, layered, noCase bool) (ranges [][2]int, ok bool) {
 	m, has := p.Mod(ir.Xor)
 	if !has || (m.Min == 0 && layered) {
 		return nil, false
 	}
 	lo := max(m.Min, 1)
-	if lo > caseBit || m.Max < caseBit {
+	if lo > m.Max {
+		return nil, true
+	}
+	if !noCase || lo == m.Max || lo > caseBit || m.Max < caseBit {
 		if lo == m.Min {
 			return nil, false
 		}
@@ -97,9 +102,10 @@ func withoutCaseBit(p ir.Pattern, layered bool) (ranges [][2]int, ok bool) {
 }
 
 // caseBitInRange reports whether st is xorb over a range of keys that holds 0x20. As the
-// first step it XORs the text itself, where 0x20 only swaps the case of letters, so that
-// key is left out, as the xor modifier leaves it out (withoutCaseBit). A key named on its
-// own is kept, and so is 0x20 in a later layer, where the bytes it changes are no text.
+// first step it XORs the text itself, where 0x20 only swaps the case of letters, so under
+// Pipeline.NoCaseKey that key is left out, as the xor modifier leaves it out (xorRanges).
+// A key named on its own is kept, and so is 0x20 in a later layer, where the bytes it
+// changes are no text.
 func caseBitInRange(st Step) bool {
 	r, ok := st.Params["k"].(transform.Range)
 	return st.T.ID == "xorb" && ok && r.Min <= caseBit && r.Max >= caseBit
@@ -217,7 +223,7 @@ func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []d
 	}
 	for si, st := range pl.Steps {
 		var sk skips
-		dropCase := si == 0 && caseBitInRange(st)
+		dropCase := pl.NoCaseKey && si == 0 && caseBitInRange(st)
 		switch st.T.Kind {
 		case transform.Bytes:
 			var next []item
@@ -240,7 +246,7 @@ func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []d
 				for _, v := range vs {
 					if dropCase && isCaseFlip(v.Bytes, c.bytes) {
 						notes = append(notes, diag.New(diag.Info, "pipeline/xor-case",
-							"%s: XOR with 0x20 only swaps the case of letters, so under that key the pattern would be %q: the range leaves out what is not an encoding", st.Text, flipCase(c.bytes)))
+							"%s: XOR with 0x20 only swaps the case of letters, so under that key the pattern would be %q: the range leaves that key out, as asked (--no-xor-case)", st.Text, flipCase(c.bytes)))
 						continue
 					}
 					if v.Note != "" {
@@ -359,19 +365,25 @@ func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []d
 				"%s is this input XORed with %#02x, which the xor modifier undoes: the pattern would match the plain string, skipped (xor(1-255) covers single-byte XOR)", pl.Text, k))
 			continue
 		}
-		ranges, narrowed := withoutCaseBit(p, string(c.bytes) != string(input))
+		ranges, narrowed := xorRanges(p, string(c.bytes) != string(input), pl.NoCaseKey)
 		if !narrowed {
 			if !give(Output{Pattern: p, Variant: strings.Join(c.variants, "_"), Limit: c.limit, Diagnostics: checkValue(p)}) {
 				return ds
 			}
 			continue
 		}
-		zero := ""
-		if m, _ := p.Mod(ir.Xor); m.Min == 0 {
-			zero = ", and XOR with 0 leaves it as it is"
+		m, _ := p.Mod(ir.Xor)
+		if len(ranges) == 0 {
+			ds = append(ds, diag.New(diag.Info, "pipeline/unchanged", "%s: XOR with 0 leaves this input as it is, skipped", pl.Text))
+			continue
 		}
-		ds = append(ds, diag.New(diag.Info, "pipeline/xor-case",
-			"%s: XOR with 0x20 only swaps the case of letters, so under that key the pattern would match %q%s: the xor range leaves out what is not an encoding", pl.Text, flipCase(c.bytes), zero))
+		if m.Min == 0 {
+			ds = append(ds, diag.New(diag.Info, "pipeline/unchanged", "%s: XOR with 0 leaves this input as it is, so the xor range starts at key 1", pl.Text))
+		}
+		if len(ranges) > 1 || ranges[0][0] > max(m.Min, 1) || ranges[0][1] < m.Max {
+			ds = append(ds, diag.New(diag.Info, "pipeline/xor-case",
+				"%s: XOR with 0x20 only swaps the case of letters, so under that key the pattern would match %q: the xor range leaves that key out, as asked (--no-xor-case)", pl.Text, flipCase(c.bytes)))
+		}
 		for _, r := range ranges {
 			q := p
 			q.Mods = append([]ir.Modifier(nil), p.Mods...)

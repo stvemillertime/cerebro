@@ -68,6 +68,11 @@ What to generate:
                    key in one pattern; xorb is XOR as a middle step, one pattern per key
   --arch LIST      keep stack-string patterns only for these architectures, e.g. x64,arm64
                    (default: all; see: cerebro list)
+  --no-xor-case    leave key 0x20 out of every range of single-byte XOR keys. Under that
+                   key letters only change case ("calc" matches plain CALC), which is
+                   noise when the strings are names that programs also hold in the other
+                   case. Off by default: a path, an address or a command under 0x20 is
+                   encoded like under any other key
 
 Rules:
   --group MODE     per-family (default), per-pipeline, per-input, combined
@@ -282,6 +287,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.BoolVar(&g.o.NoDedupe, "no-dedupe", false, "")
 	fl.StringVar(&g.archs, "arch", "", "")
 	fl.BoolVar(&g.o.ArchGate, "arch-gate", false, "")
+	fl.BoolVar(&g.o.NoXorCase, "no-xor-case", false, "")
 	if err := fl.Parse(args); err != nil {
 		return g, err
 	}
@@ -439,6 +445,9 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	ps, err := sets.Expand(g.set)
 	if err != nil {
 		return g, err
+	}
+	if g.o.NoXorCase {
+		ps = sets.NoCaseFlip(ps)
 	}
 	// The set all is over the default budget for any input, and naming it
 	// asks for all of it: the default is for what was not asked for by name. A budget that

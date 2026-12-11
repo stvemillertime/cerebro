@@ -11,17 +11,13 @@ rule cerebro_set_2113e959_modifier {
     $VirtualAlloc_base64 = "VirtualAlloc" base64 // VirtualAlloc | base64 [good]
     $VirtualAlloc_base64wide = "VirtualAlloc" base64wide // VirtualAlloc | base64wide [good]
     $VirtualAlloc_wide_base64 = "VirtualAlloc" wide base64 // VirtualAlloc | wide | base64 [good]
-    $VirtualAlloc_xor_k01_1f = "VirtualAlloc" xor(1-31) // VirtualAlloc | xor [good] [cost: 31 atoms]
-    $VirtualAlloc_xor_k21_ff = "VirtualAlloc" xor(33-255) // VirtualAlloc | xor [good] [cost: 223 atoms]
-    $VirtualAlloc_wide_xor_k01_1f = "VirtualAlloc" wide xor(1-31) // VirtualAlloc | wide | xor [good] [cost: 31 atoms]
-    $VirtualAlloc_wide_xor_k21_ff = "VirtualAlloc" wide xor(33-255) // VirtualAlloc | wide | xor [good] [cost: 223 atoms]
+    $VirtualAlloc_xor = "VirtualAlloc" xor(1-255) // VirtualAlloc | xor [good] [cost: 255 atoms]
+    $VirtualAlloc_wide_xor = "VirtualAlloc" wide xor(1-255) // VirtualAlloc | wide | xor [good] [cost: 255 atoms]
     $kernel32_dll_base64 = "kernel32.dll" base64 // kernel32.dll | base64 [good]
     $kernel32_dll_base64wide = "kernel32.dll" base64wide // kernel32.dll | base64wide [good]
     $kernel32_dll_wide_base64 = "kernel32.dll" wide base64 // kernel32.dll | wide | base64 [good]
-    $kernel32_dll_xor_k01_1f = "kernel32.dll" xor(1-31) // kernel32.dll | xor [good] [cost: 31 atoms]
-    $kernel32_dll_xor_k21_ff = "kernel32.dll" xor(33-255) // kernel32.dll | xor [good] [cost: 223 atoms]
-    $kernel32_dll_wide_xor_k01_1f = "kernel32.dll" wide xor(1-31) // kernel32.dll | wide | xor [good] [cost: 31 atoms]
-    $kernel32_dll_wide_xor_k21_ff = "kernel32.dll" wide xor(33-255) // kernel32.dll | wide | xor [good] [cost: 223 atoms]
+    $kernel32_dll_xor = "kernel32.dll" xor(1-255) // kernel32.dll | xor [good] [cost: 255 atoms]
+    $kernel32_dll_wide_xor = "kernel32.dll" wide xor(1-255) // kernel32.dll | wide | xor [good] [cost: 255 atoms]
   condition:
     any of them
 }
@@ -230,10 +226,8 @@ rule cerebro_set_2113e959_encoding {
     $VirtualAlloc_uesc_nocase = "\\u0056\\u0069\\u0072\\u0074\\u0075\\u0061\\u006c\\u0041\\u006c\\u006c\\u006f\\u0063" nocase // VirtualAlloc | uesc | nocase [good]
     $VirtualAlloc_htmlent = "&#86;&#105;&#114;&#116;&#117;&#97;&#108;&#65;&#108;&#108;&#111;&#99;" // VirtualAlloc | htmlent [good]
     $VirtualAlloc_htmlent_hex_nocase = "&#x56;&#x69;&#x72;&#x74;&#x75;&#x61;&#x6c;&#x41;&#x6c;&#x6c;&#x6f;&#x63;" nocase // VirtualAlloc | htmlent(radix=hex) | nocase [good]
-    $VirtualAlloc_hex_xor_k01_1f = "5669727475616c416c6c6f63" xor(1-31) // VirtualAlloc | hex | xor [good] [cost: 31 atoms]
-    $VirtualAlloc_hex_xor_k21_ff = "5669727475616c416c6c6f63" xor(33-255) // VirtualAlloc | hex | xor [good] [cost: 223 atoms]
-    $VirtualAlloc_hex_upper_xor_k01_1f = "5669727475616C416C6C6F63" xor(1-31) // VirtualAlloc | hex(case=upper) | xor [good] [cost: 31 atoms]
-    $VirtualAlloc_hex_upper_xor_k21_ff = "5669727475616C416C6C6F63" xor(33-255) // VirtualAlloc | hex(case=upper) | xor [good] [cost: 223 atoms]
+    $VirtualAlloc_hex_xor = "5669727475616c416c6c6f63" xor(1-255) // VirtualAlloc | hex | xor [good] [cost: 255 atoms]
+    $VirtualAlloc_hex_upper_xor = "5669727475616C416C6C6F63" xor(1-255) // VirtualAlloc | hex(case=upper) | xor [good] [cost: 255 atoms]
     $kernel32_dll_hex_nocase = "6b65726e656c33322e646c6c" nocase // kernel32.dll | hex | nocase [good]
     $kernel32_dll_hex_space_nocase = "6b 65 72 6e 65 6c 33 32 2e 64 6c 6c" nocase // kernel32.dll | hex(style=space) | nocase [good]
     $kernel32_dll_hex_xesc_nocase = "\\x6b\\x65\\x72\\x6e\\x65\\x6c\\x33\\x32\\x2e\\x64\\x6c\\x6c" nocase // kernel32.dll | hex(style=xesc) | nocase [good]
@@ -253,10 +247,8 @@ rule cerebro_set_2113e959_encoding {
     $kernel32_dll_uesc_nocase = "\\u006b\\u0065\\u0072\\u006e\\u0065\\u006c\\u0033\\u0032\\u002e\\u0064\\u006c\\u006c" nocase // kernel32.dll | uesc | nocase [good]
     $kernel32_dll_htmlent = "&#107;&#101;&#114;&#110;&#101;&#108;&#51;&#50;&#46;&#100;&#108;&#108;" // kernel32.dll | htmlent [good]
     $kernel32_dll_htmlent_hex_nocase = "&#x6b;&#x65;&#x72;&#x6e;&#x65;&#x6c;&#x33;&#x32;&#x2e;&#x64;&#x6c;&#x6c;" nocase // kernel32.dll | htmlent(radix=hex) | nocase [good]
-    $kernel32_dll_hex_xor_k01_1f = "6b65726e656c33322e646c6c" xor(1-31) // kernel32.dll | hex | xor [good] [cost: 31 atoms]
-    $kernel32_dll_hex_xor_k21_ff = "6b65726e656c33322e646c6c" xor(33-255) // kernel32.dll | hex | xor [good] [cost: 223 atoms]
-    $kernel32_dll_hex_upper_xor_k01_1f = "6B65726E656C33322E646C6C" xor(1-31) // kernel32.dll | hex(case=upper) | xor [good] [cost: 31 atoms]
-    $kernel32_dll_hex_upper_xor_k21_ff = "6B65726E656C33322E646C6C" xor(33-255) // kernel32.dll | hex(case=upper) | xor [good] [cost: 223 atoms]
+    $kernel32_dll_hex_xor = "6b65726e656c33322e646c6c" xor(1-255) // kernel32.dll | hex | xor [good] [cost: 255 atoms]
+    $kernel32_dll_hex_upper_xor = "6B65726E656C33322E646C6C" xor(1-255) // kernel32.dll | hex(case=upper) | xor [good] [cost: 255 atoms]
   condition:
     any of them
 }
@@ -283,12 +275,9 @@ rule cerebro_set_2113e959_basen {
     $VirtualAlloc_ascii85_o2 = "EccG4CdDlR" // VirtualAlloc | ascii85 [ok]
     $VirtualAlloc_ascii85_o3 = "Bl\\<<@;J5G" // VirtualAlloc | ascii85 [good]
     $VirtualAlloc_base58 = "2daZhsrzREApVDF3x" // VirtualAlloc | base58 [good] (only at the start of the encoded data)
-    $VirtualAlloc_base64x_xor_o0_k01_1f = "VmlydHVhbEFsbG9j" xor(1-31) // VirtualAlloc | base64x | xor [good] [cost: 31 atoms]
-    $VirtualAlloc_base64x_xor_o0_k21_ff = "VmlydHVhbEFsbG9j" xor(33-255) // VirtualAlloc | base64x | xor [good] [cost: 223 atoms]
-    $VirtualAlloc_base64x_xor_o1_k01_1f = "ZpcnR1YWxBbGxvY" xor(1-31) // VirtualAlloc | base64x | xor [good] [cost: 31 atoms]
-    $VirtualAlloc_base64x_xor_o1_k21_ff = "ZpcnR1YWxBbGxvY" xor(33-255) // VirtualAlloc | base64x | xor [good] [cost: 223 atoms]
-    $VirtualAlloc_base64x_xor_o2_k01_1f = "WaXJ0dWFsQWxsb2" xor(1-31) // VirtualAlloc | base64x | xor [good] [cost: 31 atoms]
-    $VirtualAlloc_base64x_xor_o2_k21_ff = "WaXJ0dWFsQWxsb2" xor(33-255) // VirtualAlloc | base64x | xor [good] [cost: 223 atoms]
+    $VirtualAlloc_base64x_xor_o0 = "VmlydHVhbEFsbG9j" xor(1-255) // VirtualAlloc | base64x | xor [good] [cost: 255 atoms]
+    $VirtualAlloc_base64x_xor_o1 = "ZpcnR1YWxBbGxvY" xor(1-255) // VirtualAlloc | base64x | xor [good] [cost: 255 atoms]
+    $VirtualAlloc_base64x_xor_o2 = "WaXJ0dWFsQWxsb2" xor(1-255) // VirtualAlloc | base64x | xor [good] [cost: 255 atoms]
     $kernel32_dll_base32_o0 = "NNSXE3TFNQZTELTENRW" // kernel32.dll | base32 [good]
     $kernel32_dll_base32_o1 = "VWK4TOMVWDGMROMRWG" // kernel32.dll | base32 [good]
     $kernel32_dll_base32_o2 = "WZLSNZSWYMZSFZSGY3" // kernel32.dll | base32 [good]
@@ -299,12 +288,9 @@ rule cerebro_set_2113e959_basen {
     $kernel32_dll_ascii85_o2 = "Ec,H)1GURn" // kernel32.dll | ascii85 [good]
     $kernel32_dll_ascii85_o3 = "ATD[\"Cbmh!" // kernel32.dll | ascii85 [good]
     $kernel32_dll_base58 = "32YgjbLY8RFnnd923" // kernel32.dll | base58 [good] (only at the start of the encoded data)
-    $kernel32_dll_base64x_xor_o0_k01_1f = "a2VybmVsMzIuZGxs" xor(1-31) // kernel32.dll | base64x | xor [good] [cost: 31 atoms]
-    $kernel32_dll_base64x_xor_o0_k21_ff = "a2VybmVsMzIuZGxs" xor(33-255) // kernel32.dll | base64x | xor [good] [cost: 223 atoms]
-    $kernel32_dll_base64x_xor_o1_k01_1f = "tlcm5lbDMyLmRsb" xor(1-31) // kernel32.dll | base64x | xor [good] [cost: 31 atoms]
-    $kernel32_dll_base64x_xor_o1_k21_ff = "tlcm5lbDMyLmRsb" xor(33-255) // kernel32.dll | base64x | xor [good] [cost: 223 atoms]
-    $kernel32_dll_base64x_xor_o2_k01_1f = "rZXJuZWwzMi5kbG" xor(1-31) // kernel32.dll | base64x | xor [good] [cost: 31 atoms]
-    $kernel32_dll_base64x_xor_o2_k21_ff = "rZXJuZWwzMi5kbG" xor(33-255) // kernel32.dll | base64x | xor [good] [cost: 223 atoms]
+    $kernel32_dll_base64x_xor_o0 = "a2VybmVsMzIuZGxs" xor(1-255) // kernel32.dll | base64x | xor [good] [cost: 255 atoms]
+    $kernel32_dll_base64x_xor_o1 = "tlcm5lbDMyLmRsb" xor(1-255) // kernel32.dll | base64x | xor [good] [cost: 255 atoms]
+    $kernel32_dll_base64x_xor_o2 = "rZXJuZWwzMi5kbG" xor(1-255) // kernel32.dll | base64x | xor [good] [cost: 255 atoms]
   condition:
     any of them
 }

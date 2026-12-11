@@ -61,6 +61,7 @@ type Options struct {
 	Archs       []string // keep only stack-string pipelines for these architectures; empty keeps all
 	ArchGate    bool     // gate each stack-string rule on a file header naming its architecture
 	MaxAtoms    int      // estimated YARA-X atoms per output file; 0 = one file whatever its size
+	NoXorCase   bool     // leave key 0x20 out of ranges of single-byte XOR keys over the text itself: under it letters only change case
 }
 
 // Source records an input/pipeline pair that produced a pattern.
