@@ -103,25 +103,40 @@ func init() {
 				}))
 			}}),
 		enc(&Transform{ID: "percentu", Label: "%uXXXX escapes",
-			Desc:     "JavaScript escape()/unescape() %uXXXX form. unit byte: one %uNNNN per character (%u00NN for ASCII). unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948); an odd last byte is %NN. For unit byte:" + charsNote,
-			Params:   []ParamSpec{enum("unit", "byte or pair", "byte", "byte", "pair"), caseUpper},
-			Examples: []Example{{"percentu", "Hi", "%u0048%u0069"}, {"percentu(unit=pair)", "Hi!", "%u6948%21"}},
+			Desc:     "JavaScript escape()/unescape() %uXXXX form. unit byte: one %uNNNN per character (%u00NN for ASCII). unit pair: two bytes per %u, little-endian, as in heap-spray shellcode (%u6948), one pattern for the string starting a pair and one for it starting in the middle of one, each of the whole pairs only; with mode=whole the string encoded on its own, an odd last byte as %NN. For unit byte:" + charsNote,
+			Params:   []ParamSpec{enum("unit", "byte or pair", "byte", "byte", "pair"), caseUpper, func() ParamSpec { m := chunkMode(2); m.Desc = "With unit=pair. " + m.Desc; return m }()},
+			Examples: []Example{{"percentu", "Hi", "%u0048%u0069"}, {"percentu(unit=pair,mode=whole)", "Hi!", "%u6948%21"}, {"percentu(unit=pair)", "Hi!!!", "%u6948%u2121"}},
 			CharsIf:  func(p Params) bool { return p.Str("unit") != "pair" },
 			Chars: func(c Chars, p Params) ([]Variant, error) {
 				up := upper(p)
 				if p.Str("unit") != "pair" {
 					return one(eachUnit(c, "", func(v int) string { return "%u" + hx(v, up, 4) }))
 				}
-				in := c.Bytes()
-				var sb strings.Builder
-				for i := 0; i < len(in); i += 2 {
-					if i+1 < len(in) {
-						sb.WriteString("%u" + hx(int(in[i])|int(in[i+1])<<8, up, 4))
-					} else {
-						sb.WriteString("%" + hx(int(in[i]), up, 2))
+				pairs := func(in []byte) []byte {
+					var sb strings.Builder
+					for i := 0; i < len(in); i += 2 {
+						if i+1 < len(in) {
+							sb.WriteString("%u" + hx(int(in[i])|int(in[i+1])<<8, up, 4))
+						} else {
+							sb.WriteString("%" + hx(int(in[i]), up, 2))
+						}
 					}
+					return []byte(sb.String())
 				}
-				return one([]byte(sb.String()))
+				whole := func() []Variant {
+					limit := "only where the string starts a pair of the data"
+					if len(c.Bytes())%2 != 0 {
+						limit += " and ends it"
+					}
+					return []Variant{{Bytes: pairs(c.Bytes()), Limit: limit}}
+				}
+				if p.Str("mode") == "whole" {
+					return whole(), nil
+				}
+				// Inside longer data the string's bytes pair up from its first byte or from
+				// its second: a pattern for each, of the whole pairs. Two pairs are twelve
+				// characters, which is enough for one.
+				return chunkOffsets(c.Bytes(), 2, 4, pairs, whole)
 			}}),
 		enc(&Transform{ID: "htmlent", Label: "HTML numeric entities", Desc: "Each character as &#N; or &#xN;, N its code point." + charsNote,
 			Params:   []ParamSpec{enum("radix", "dec or hex", "dec", "dec", "hex"), caseParam},

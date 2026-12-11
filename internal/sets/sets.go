@@ -59,7 +59,8 @@ func NoCaseFlip(pipes []string) []string {
 // before one starting like it, as Go lays out its string literals end to end with nothing
 // between them (VirtualAllocVirtualQuery holds the halves of VirtualAlloc). utf16be
 // matches ordinary UTF-16LE text that follows a zero byte, and so does utf16be | base64:
-// it is little-endian base64 read one byte along.
+// it is little-endian base64 read one byte along. The chunk swaps are one pattern for each
+// place the string can start in a chunk (2, 4 and 8 of them).
 var rearrange = []string{"reverse", "reverse | wide", "flipflop", "swap4", "swap8"}
 
 var substitute = []string{"rot13", "rot47", "atbash", "fallchill", "caesar(1-25)"}
