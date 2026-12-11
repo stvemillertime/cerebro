@@ -17,8 +17,39 @@
 #       'apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc-mips-linux-gnu gcc-mipsel-linux-gnu >/dev/null && ./build.sh'
 #
 # A compiler that is not there leaves its fixtures as they are.
+#
+# The GCC objects (arm-gcc, ppc-gcc) are the volatile buffer only: GCC at -O2 and -Os loads
+# the characters into registers ahead of the stores and keeps one that is used again, which
+# the one-byte parts form is for. They are built when the cross compilers are on PATH, and
+# by sh build.sh --docker in a Debian container that has them; VERSION.gcc records theirs.
 set -eu
 cd "$(dirname "$0")"
+GCC_TARGETS='arm-gcc:arm-linux-gnueabi:-marm -march=armv5te
+ppc-gcc:powerpc-linux-gnu:'
+gcc_objects() {
+    : > VERSION.gcc
+    echo "$GCC_TARGETS" | while IFS=: read -r name triple flags; do
+        if ! command -v "$triple-gcc" >/dev/null 2>&1; then
+            echo "skipped $name (no $triple-gcc; try sh build.sh --docker)"
+            continue
+        fi
+        "$triple-gcc" --version | head -1 >> VERSION.gcc
+        mkdir -p "$name"
+        for O in O1 O2 Os; do
+            # shellcheck disable=SC2086
+            "$triple-gcc" $flags -$O -ffreestanding -fno-stack-protector -fno-pic -c src/volatile.c -o "$name/volatile.$O.o"
+            "$triple-objdump" -d "$name/volatile.$O.o" | sed -e "s|$PWD/||" > "$name/volatile.$O.dis"
+        done
+    done
+}
+if [ "${1:-}" = "--docker" ]; then
+    exec docker run --rm -v "$PWD":/work -w /work debian:bookworm-slim sh -c \
+        'apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc-arm-linux-gnueabi gcc-powerpc-linux-gnu >/dev/null && sh build.sh --gcc'
+fi
+if [ "${1:-}" = "--gcc" ]; then
+    gcc_objects
+    exit 0
+fi
 CLANG=${CLANG:-clang}
 OBJDUMP=${OBJDUMP:-objdump}
 if command -v "$CLANG" >/dev/null 2>&1; then

@@ -580,6 +580,12 @@ mutation's limit, and rule comments repeat it per pattern.
   no chosen format (`--pe`, `--elf`, `--macho`) can name is left out (`gate/unavailable`).
   On MIPS a part never loads into `$zero`, which throws the value away: tables of words
   such as `24 00 00 41` read as `li $zero, 'A'`.
+  ARM and PowerPC have parts of one character too (`stack_arm(parts,size=1)`,
+  `stack_ppc(parts,size=1)`, in the `stack` set): GCC at `-O2` and `-Os` loads the
+  characters of a string built a byte at a time into registers ahead of the stores, and
+  keeps one that is used again. Thumb and SuperH have none at one character: their load
+  of one is two bytes, a character and a byte from a range of sixteen, which text and
+  tables hold everywhere, so such code is not found there.
 - **Size-optimised x86 and x64 code needs `base=reg`.** At `-Os` clang takes the buffer's
   address once (`lea rdi, [rsp+8]`) and stores through that register, and keeps a
   character used three times in `al`. `base=any` is ebp or esp only: the any-register form

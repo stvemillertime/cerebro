@@ -22,10 +22,15 @@ type Arch struct {
 
 	Store map[int]Seq // store an immediate straight to the stack, by chunk size
 	Load  map[int]Seq // load an immediate into a register, by chunk size
-	Save  map[int]Seq // store that register to the stack, by chunk size
-	Push  *PushSpec
-	Call  *CallSpec
-	Bases bool // the tables distinguish frame-pointer and stack-pointer addressing
+	// PartLoad is the load of a chunk size as the parts form writes it, where that is
+	// tighter than Load: a part is one load and nothing else, so it must hold enough fixed
+	// bytes of its own for YARA-X to search a file for (see minFixed). Load can leave an
+	// opcode bit or a byte of the immediate open, because the store after it is fixed.
+	PartLoad map[int]Seq
+	Save     map[int]Seq // store that register to the stack, by chunk size
+	Push     *PushSpec
+	Call     *CallSpec
+	Bases    bool // the tables distinguish frame-pointer and stack-pointer addressing
 	// SharedHead says the first instruction of a two-instruction load may serve several
 	// values: GCC for MIPS loads an upper half once (lui) and adds each low half to it into
 	// a register of its own. The parts form then looks for the first instruction with any

@@ -23,7 +23,12 @@ func ppc(id, label string, le, is64 bool) *Arch {
 			4: {{Alts: []Alt{{Bits: "001111 ttttt 00000" + imm16}}, Shift: 16, ZeroSkip: true}, // lis
 				{Alts: []Alt{{Bits: "011000 sssss ttttt" + imm16, Min: 0x8000}, {Bits: li, Max: 0x7fff}}, ZeroSkip: true}}, // ori, or li alone for a small value
 		},
-		Save: map[int]Seq{1: store("100110"), 2: store("101100"), 4: store("100100")}, // stb, sth, stw
+		// One character as a part: li with the upper byte of the immediate written out (zero,
+		// or ones under GCC for a byte with its top bit set) and the top bits of the register
+		// too, so that three of the four bytes are fixed. GCC at -O2 loads the characters
+		// into registers ahead of the stores, which only the parts form follows.
+		PartLoad: map[int]Seq{1: {{Alts: partLi()}}},
+		Save:     map[int]Seq{1: store("100110"), 2: store("101100"), 4: store("100100")}, // stb, sth, stw
 		// bl over the data: the branch field counts words from the bl itself.
 		Call: &CallSpec{Op: Seq{one("010010" + rep("a", 24) + "01")}, Imm: func(n int) uint64 { return uint64(1+(n+3)/4) & 0xffffff }, Align: 4},
 		gate: gate{elf: 20, elfBE: !le, elfClass: 1},
@@ -33,6 +38,19 @@ func ppc(id, label string, le, is64 bool) *Arch {
 		a.Twin = map[bool]string{false: "ppc", true: "ppcle"}[le] // the same code as 32-bit PowerPC in the same byte order
 	}
 	return a
+}
+
+// partLi is li of an 8-bit value into each quarter of the registers: r0-r7, r8-r15,
+// r16-r23, r24-r31. The register's two top bits share a byte with the opcode, and written
+// out they make that byte a fixed one.
+func partLi() []Alt {
+	var out []Alt
+	for _, hi := range []string{"00", "01", "10", "11"} {
+		out = append(out,
+			Alt{Bits: "001110 " + hi + "ttt 00000 00000000" + rep("a", 8)},
+			Alt{Bits: "001110 " + hi + "ttt 00000 11111111" + rep("a", 8), Min: 0x80})
+	}
+	return out
 }
 
 func ppcArchs() {

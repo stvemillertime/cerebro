@@ -113,6 +113,12 @@ func arm32(id, label string, be bool) *Arch {
 			4: {{Alts: []Alt{{Bits: "1110 0011 0000 aaaa tttt bbbbbbbbbbbb"}, {Bits: "1110 0011 1010 0000 tttt 0000 aaaaaaaa"}}, Width: 16},
 				{Alts: []Alt{{Bits: "1110 0011 0100 aaaa tttt bbbbbbbbbbbb"}}, Shift: 16, ZeroSkip: true}},
 		},
+		// One character as a part: mov or movw, each spelled out, so that three of the four
+		// bytes are fixed. GCC at -O2 loads the characters into registers ahead of the
+		// stores and keeps one that is used again, which only the parts form follows.
+		PartLoad: map[int]Seq{
+			1: {{Alts: []Alt{{Bits: "1110 0011 1010 0000 tttt 0000 aaaaaaaa"}, {Bits: "1110 0011 0000 0000 tttt 0000 aaaaaaaa"}}}},
+		},
 		Save: map[int]Seq{
 			1: {one("1110 0101 !100 " + base + " tttt oooooooooooo")},   // strb
 			2: {one("1110 0001 !100 " + base + " tttt oooo 1011 oooo")}, // strh

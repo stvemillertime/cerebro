@@ -790,6 +790,14 @@ func fixedCount(tokens []ir.HexToken) int {
 	return n
 }
 
+// partLoad is the load of an n-byte chunk in the parts form.
+func (a *Arch) partLoad(n int) Seq {
+	if l := a.PartLoad[n]; l != nil {
+		return l
+	}
+	return a.Load[n]
+}
+
 // partSizes lists the chunk sizes the parts form takes: the loads of any value.
 func (a *Arch) partSizes() []int {
 	if len(a.Store) > 0 || a.Lead != nil || a.Mid != nil {
@@ -802,7 +810,7 @@ func (a *Arch) partSizes() []int {
 		}
 		// A load with too few fixed bytes is no part: see minFixed.
 		val, known := a.value([]byte("AAAAAAAA")[:n], n)
-		if p, err := a.seq(a.Load[n], val, known, "", sampleFrame); err == nil && fixedCount(p.tokens) >= minFixed {
+		if p, err := a.seq(a.partLoad(n), val, known, "", sampleFrame); err == nil && fixedCount(p.tokens) >= minFixed {
 			out = append(out, n)
 		}
 	}
@@ -903,7 +911,7 @@ func (a *Arch) Parts(in []byte, o Options) (*Group, error) {
 		c := in[at : at+n]
 		at += n
 		val, known := a.value(c, n)
-		ps, err := a.seqParts(a.Load[n], val, known, "", uint64(sampleFrame+at-n), true)
+		ps, err := a.seqParts(a.partLoad(n), val, known, "", uint64(sampleFrame+at-n), true)
 		if err != nil {
 			return nil, err
 		}

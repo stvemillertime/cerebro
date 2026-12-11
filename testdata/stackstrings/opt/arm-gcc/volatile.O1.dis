@@ -1,0 +1,37 @@
+
+arm-gcc/volatile.O1.o:     file format elf32-littlearm
+
+
+Disassembly of section .text:
+
+00000000 <build>:
+   0:	e52de004 	push	{lr}		@ (str lr, [sp, #-4]!)
+   4:	e24dd014 	sub	sp, sp, #20
+   8:	e3a03056 	mov	r3, #86	@ 0x56
+   c:	e5cd3000 	strb	r3, [sp]
+  10:	e3a03069 	mov	r3, #105	@ 0x69
+  14:	e5cd3001 	strb	r3, [sp, #1]
+  18:	e3a03072 	mov	r3, #114	@ 0x72
+  1c:	e5cd3002 	strb	r3, [sp, #2]
+  20:	e3a03074 	mov	r3, #116	@ 0x74
+  24:	e5cd3003 	strb	r3, [sp, #3]
+  28:	e3a03075 	mov	r3, #117	@ 0x75
+  2c:	e5cd3004 	strb	r3, [sp, #4]
+  30:	e3a03061 	mov	r3, #97	@ 0x61
+  34:	e5cd3005 	strb	r3, [sp, #5]
+  38:	e3a0306c 	mov	r3, #108	@ 0x6c
+  3c:	e5cd3006 	strb	r3, [sp, #6]
+  40:	e3a02041 	mov	r2, #65	@ 0x41
+  44:	e5cd2007 	strb	r2, [sp, #7]
+  48:	e5cd3008 	strb	r3, [sp, #8]
+  4c:	e5cd3009 	strb	r3, [sp, #9]
+  50:	e3a0306f 	mov	r3, #111	@ 0x6f
+  54:	e5cd300a 	strb	r3, [sp, #10]
+  58:	e3a03063 	mov	r3, #99	@ 0x63
+  5c:	e5cd300b 	strb	r3, [sp, #11]
+  60:	e3a03000 	mov	r3, #0
+  64:	e5cd300c 	strb	r3, [sp, #12]
+  68:	e1a0000d 	mov	r0, sp
+  6c:	ebfffffe 	bl	0 <sink>
+  70:	e28dd014 	add	sp, sp, #20
+  74:	e49df004 	pop	{pc}		@ (ldr pc, [sp], #4)
