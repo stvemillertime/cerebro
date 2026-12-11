@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -60,6 +61,10 @@ type checked struct {
 	text     string // dropped once checked
 	outcome  validate.Outcome
 	patterns int
+	// What scanning the conditions that count patterns gave, when the file has any and
+	// compiled.
+	cond    validate.ConditionTest
+	condErr error
 }
 
 // produce runs the generator once. before holds what earlier runs of it said, which is not
@@ -208,6 +213,18 @@ func (p *produced) check(c *checked, f *gen.File) {
 	}
 	c.outcome = p.eng.CheckAndSelfTest(c.text, anySrc, targets)
 	locate(c.outcome.Diagnostics, c.text)
+	// A condition that counts patterns is scanned as it is written, on a file that holds
+	// what it needs: `any of them` above says nothing of whether the rule can fire.
+	var counting []validate.Counting
+	for _, r := range f.Rules {
+		if r.Counted != nil {
+			counting = append(counting, validate.Counting{Rule: r.Name, Need: r.Counted.Need, Units: r.Counted.Units})
+		}
+	}
+	compiled := c.outcome.Err == nil && c.outcome.SelfTestErr == nil && !slices.ContainsFunc(c.outcome.Diagnostics, func(d diag.Diagnostic) bool { return d.Severity == diag.Error })
+	if len(counting) > 0 && compiled {
+		c.cond, c.condErr = p.eng.ConditionTest(render.Yara(f.Rules, render.Options{NoComments: true, SelfTest: true, Counting: true}), targets, counting)
+	}
 	c.text = ""
 	for _, d := range c.outcome.Diagnostics {
 		if d.Origin == "yara-x" && strings.Contains(d.Message, "too many atoms") {
@@ -328,6 +345,26 @@ func (p *produced) validated(ds []diag.Diagnostic) []diag.Diagnostic {
 		vr.SelfTest.Samples += st.Samples
 		vr.SelfTest.Passed += st.Passed
 		vr.SelfTest.Failed = append(vr.SelfTest.Failed, st.Failed...)
+		if c.condErr != nil {
+			vr.Status, vr.Reason = "failed", c.condErr.Error()
+			p.vr = vr
+			return append(ds, diag.New(diag.Error, "validate/failed", "%v", c.condErr))
+		}
+		vr.SelfTest.Conditions += c.cond.Tested
+		vr.SelfTest.Samples += c.cond.Tested
+		vr.SelfTest.Passed += c.cond.Tested - len(c.cond.Missed)
+		for _, m := range c.cond.Missed {
+			d := diag.New(diag.Error, "selftest/condition", "a file holding a sample of each pattern the condition needs did not set the rule off: the condition cannot be met as written; the file starts %s", m.SampleHex)
+			d.Rule = m.Rule
+			ds = append(ds, d)
+			vr.Status = "failed"
+		}
+		vr.SelfTest.Failed = append(vr.SelfTest.Failed, c.cond.Missed...)
+		for _, name := range c.cond.Untested {
+			d := diag.New(diag.Warning, "selftest/untested", "the condition was not self-tested: too few of the rule's patterns have a sample that can stand beside others in one file (one under both xor and fullword cannot)")
+			d.Rule = name
+			ds = append(ds, d)
+		}
 		for _, m := range st.Failed {
 			d := diag.New(diag.Error, "selftest/miss", "a planted sample (%s) was not matched by its own pattern; sample starts %s", m.Form, m.SampleHex)
 			d.Rule, d.Pattern = m.Rule, m.Pattern

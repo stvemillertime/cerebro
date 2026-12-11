@@ -79,7 +79,8 @@ Rules:
   --group MODE     per-family (default), per-pipeline, per-input, combined
   --prefix TEXT    rule name prefix (default: cerebro); then the input (cerebro_str_VirtualAlloc_stack_arm) or, for several, a hash of them (cerebro_set_1a2b3c4d_stack_arm)
   --name TEXT      rule name, with --group combined
-  --condition C    any (default), all, or a number N for "N of them"
+  --condition C    any (default), all, or a number N for "N of them"; the two key
+                   ranges an xor pattern is written in under --no-xor-case count as one
   --pe --elf --macho           only match that file format
   --arch-gate      stack-string rules also require a file header naming their architecture
                    (off by default: shellcode and firmware images have no header; rules of

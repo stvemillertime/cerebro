@@ -33,8 +33,9 @@ func TestPrivatePatternsAreSelfTested(t *testing.T) {
 	}
 	_, out, _ = run("", "gen", "-s", "VirtualAlloc", "-t", "reverse|private,flipflop", "--condition", "all", "--format", "json")
 	r := parse(t, out)
-	if st := r.Validation.SelfTest; st == nil || st.Samples != 3 || st.Passed != 3 || st.Patterns != 3 {
-		t.Errorf("self-test %+v, want 3 samples of 3 patterns (reverse, and flipflop at its two positions)", st)
+	// One sample for each pattern, and one more that holds them all, for `all of them`.
+	if st := r.Validation.SelfTest; st == nil || st.Samples != 4 || st.Passed != 4 || st.Patterns != 3 || st.Conditions != 1 {
+		t.Errorf("self-test %+v, want 4 samples of 3 patterns (reverse, and flipflop at its two positions), one of them for the condition", st)
 	}
 	if !strings.Contains(r.Yar, " private") || !strings.Contains(r.Yar, "all of them") {
 		t.Errorf("the rules in the report must be the rules as asked for:\n%s", r.Yar)

@@ -21,6 +21,11 @@ type Output struct {
 	// Group is not zero for one part of a group: the outputs of a run with the same Group
 	// count only together, all found within Span bytes of one of them, in any order.
 	Group, Span int
+	// Either is not empty for one part of a pattern that was written as several because a
+	// modifier's range had to be divided (xor without key 0x20 is xor(1-31) and
+	// xor(33-255)). The outputs of a run with the same Either are one pattern: a string is
+	// under one key, so a file that holds it matches one of them and never all.
+	Either string
 }
 
 type item struct {
@@ -392,11 +397,12 @@ func (pl *Pipeline) each(input []byte, text bool, yield func([]Output) bool) []d
 					q.Mods[i].Min, q.Mods[i].Max = r[0], r[1]
 				}
 			}
-			v := c.variants
+			v, either := c.variants, ""
 			if len(ranges) > 1 {
 				v = join(v, fmt.Sprintf("k%02x_%02x", r[0], r[1]))
+				either = "xor:" + strings.Join(c.variants, "_")
 			}
-			if !give(Output{Pattern: q, Variant: strings.Join(v, "_"), Limit: c.limit, Diagnostics: checkValue(q)}) {
+			if !give(Output{Pattern: q, Variant: strings.Join(v, "_"), Limit: c.limit, Diagnostics: checkValue(q), Either: either}) {
 				return ds
 			}
 		}
