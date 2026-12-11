@@ -1,3 +1,13 @@
+WebAuthNAuthenticatorGetAssertion
+WebAuthNAuthenticatorMakeCredential
+WebAuthNCancelCurrentOperation
+WebAuthNFreeAssertion
+WebAuthNFreeCredentialAttestation
+WebAuthNGetApiVersionNumber
+WebAuthNGetCancellationId
+WebAuthNGetErrorName
+WebAuthNGetW3CExceptionDOMError
+WebAuthNIsUserVerifyingPlatformAuthenticatorAvailable
 WsAbandonCall
 WsAbandonMessage
 WsAbortChannel
@@ -39,7 +49,6 @@ WsCreateXmlBuffer
 WsCreateXmlSecurityToken
 WsDateTimeToFileTime
 WsDecodeUrl
-WsDumpMemory
 WsEncodeUrl
 WsEndReaderCanonicalization
 WsEndWriterCanonicalization
@@ -96,7 +105,6 @@ WsMarkHeaderAsUnderstood
 WsMatchPolicyAlternative
 WsMoveReader
 WsMoveWriter
-WsOffsetOf
 WsOpenChannel
 WsOpenListener
 WsOpenServiceHost
@@ -147,7 +155,6 @@ WsRevokeSecurityContext
 WsSendFaultMessageForError
 WsSendMessage
 WsSendReplyMessage
-WsSetAutoFail
 WsSetChannelProperty
 WsSetErrorProperty
 WsSetFaultErrorDetail
