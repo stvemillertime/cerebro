@@ -57,10 +57,10 @@ $ cerebro gen -s VirtualAlloc -t 'flipflop,reverse|wide,fallchill' --date 2026-0
 
 rule cerebro_str_VirtualAlloc_rearrange {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing 'VirtualAlloc' with its bytes rearranged: reversed, swapped in pairs or chunks, or widened to UTF-16 or UTF-32, in some patterns combined with another encoding. Methodology rule: labels a technique, not a verdict."
     date = "2026-01-01"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "flipflop; reverse | wide"
   strings:
@@ -100,6 +100,11 @@ string, and its comment ends with its bytes as ASCII when part of the input read
 (`xor`, `base64`, `wide`, `nocase`) stays a text string, since a hex string takes none.
 A file format's magic number is read big-endian (`uint16be(0) == 0x4d5a` for `MZ`), so that
 the number reads as the bytes in the file.
+
+A rule's `description` says what its kind of pattern finds: the string in one family of
+forms, a hash of it, or code that builds it as a stack string. Its `reference` lines are
+the sources of the mutations in it, the same ones `cerebro describe` and
+[CREDITS.md](CREDITS.md) give. `--description` replaces the first, and `--meta` adds lines.
 
 `cerebro help` prints every flag. Every mutation, with its parameters, limits, examples and
 sources, is in [docs/transforms.md](docs/transforms.md), which is generated from the tool.

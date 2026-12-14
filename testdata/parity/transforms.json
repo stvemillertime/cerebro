@@ -7,7 +7,7 @@
     "label": "ascii",
     "description": "Match the single-byte form. Add it next to `wide` to match both.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [],
     "examples": []
@@ -21,7 +21,7 @@
     "description": "Match the string interleaved with zero bytes (UTF-16LE for ASCII). Before base64 it means \"widen then encode\" (PowerShell -EncodedCommand); after base64 it becomes base64wide.",
     "story": "Here the strings appear as UTF-16LE (wide) text.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [],
     "examples": []
@@ -34,7 +34,7 @@
     "label": "nocase",
     "description": "Case-insensitive match. Cheaper than enumerating case variants. Not compatible with xor or base64.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [],
     "examples": []
@@ -47,7 +47,7 @@
     "label": "fullword",
     "description": "Only match when delimited by non-alphanumeric bytes. With xor, YARA-X checks the delimiters after XOR-decoding.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [],
     "examples": []
@@ -60,7 +60,7 @@
     "label": "private",
     "description": "Pattern is not reported in matches; use for building blocks.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [],
     "examples": []
@@ -74,7 +74,7 @@
     "description": "Match the string XORed with every single-byte key in the range. Native; no expansion.",
     "story": "Here the strings appear XOR-encoded with a single-byte key.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [
       {
@@ -100,7 +100,7 @@
     "description": "Match the base64 encoding at all three alignments. Input must be at least 3 bytes.",
     "story": "Here the strings appear base64-encoded.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [
       {
@@ -121,7 +121,7 @@
     "description": "Match the base64 encoding, then widened (UTF-16LE base64 text). Same as `base64 | wide`.",
     "story": "Here the strings appear base64-encoded and then widened to UTF-16LE.",
     "refs": [
-      "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+      "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     ],
     "params": [
       {
@@ -142,7 +142,7 @@
     "description": "Reverse the byte order of the whole string.",
     "story": "Here the strings appear reversed, a cheap way to keep them out of plain string listings.",
     "refs": [
-      "https://stairwell.com/news/hunting-with-weak-signals/"
+      "https://stairwell.com/resources/hunting-with-weak-signals/"
     ],
     "params": [],
     "examples": [
@@ -161,7 +161,7 @@
     "description": "Swap every pair of bytes, as in APT29 FLIPFLOP. An odd last byte stays in place.",
     "story": "Here the strings appear with every pair of bytes swapped (flipflop).",
     "refs": [
-      "https://stairwell.com/news/hunting-with-weak-signals/"
+      "https://stairwell.com/resources/hunting-with-weak-signals/"
     ],
     "credits": [
       "Stairwell"
@@ -191,7 +191,7 @@
     "description": "Reverse the bytes in each 4-byte chunk (dword endianness swap).",
     "story": "Here the strings appear with the bytes of every dword reversed, as when text is copied through 4-byte integers of the wrong endianness.",
     "refs": [
-      "https://stairwell.com/news/hunting-with-weak-signals/"
+      "https://stairwell.com/resources/hunting-with-weak-signals/"
     ],
     "params": [
       {
@@ -232,7 +232,7 @@
     "description": "Reverse the bytes in each 8-byte chunk (qword endianness swap).",
     "story": "Here the strings appear with the bytes of every qword reversed, as when text is copied through 8-byte integers of the wrong endianness.",
     "refs": [
-      "https://stairwell.com/news/hunting-with-weak-signals/"
+      "https://stairwell.com/resources/hunting-with-weak-signals/"
     ],
     "params": [
       {
@@ -279,7 +279,7 @@
     "description": "Lazarus FALLCHILL string encoding: lowercase a–z become 0xdb - c (a↔z). Other bytes are unchanged.",
     "story": "Here the strings appear under the FALLCHILL letter substitution (each lowercase letter mirrored, a to z).",
     "refs": [
-      "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf",
+      "https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations",
       "https://twitter.com/stvemillertime/status/1485990404948381698"
     ],
     "params": [],

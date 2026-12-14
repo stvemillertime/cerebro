@@ -118,5 +118,5 @@ const (
 	refVarint  = "https://protobuf.dev/programming-guides/encoding/"
 	refBSTR    = "https://learn.microsoft.com/en-us/previous-versions/windows/desktop/automat/bstr"
 	refECMA335 = "https://www.ecma-international.org/wp-content/uploads/ECMA-335_6th_edition_june_2012.pdf"
-	refJVMS    = "https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-4.html#jvms-4.4.7"
+	refJVMS    = "https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.7"
 )

@@ -208,7 +208,7 @@ func init() {
 		script(&Transform{ID: "chr", Label: "chr() concatenation (PHP, Perl, Python)",
 			Desc: "chr(47).chr(98) …, as PHP and Perl join characters, or with op=plus chr(47)+chr(98) …, as Python does. PHP's chr() takes a byte and its names are read in any case (add nocase): " +
 				"op=dot writes each byte of the string. Python's takes a character: op=plus writes text outside ASCII by its characters (é is chr(233)).",
-			Refs:     []string{"https://www.php.net/manual/en/function.chr.php", "https://perldoc.perl.org/functions/chr", "https://docs.python.org/3/library/functions.html#chr"},
+			Refs:     []string{"https://www.php.net/manual/en/function.chr.php", "https://perldoc.perl.org/functions/chr", "https://docs.python.org/3/builtins/functions.html#chr"},
 			Params:   []ParamSpec{enum("op", "The operator that joins: dot (`.`, PHP and Perl) or plus (`+`, Python)", "dot", "dot", "plus"), spaces},
 			Examples: []Example{{"chr", "Hi", "chr(72).chr(105)"}, {"chr(spaces=true)", "Hi", "chr(72) . chr(105)"}, {"chr(op=plus)", "Hi", "chr(72)+chr(105)"}, {"chr(op=plus,spaces=true)", "Hi", "chr(72) + chr(105)"}},
 			CharsIf:  func(p Params) bool { return p.Str("op") == "plus" },
@@ -226,7 +226,7 @@ func init() {
 		script(&Transform{ID: "shquote", Label: "shell empty-quote split", MinLen: 2, CaseSensitive: true,
 			Desc: "The string with an empty pair of quotes inside it, which a POSIX shell removes before it runs the word: bus''ybox runs busybox. at=half puts the quotes in the middle, " +
 				"where the split of a word is found only when it was cut there. at=every writes one pattern for each place between two characters, and finds the split wherever it is.",
-			Refs:     []string{"https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02"},
+			Refs:     []string{"https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#tag_19_02"},
 			Params:   []ParamSpec{enum("quote", "sq ('') or dq (\"\")", "sq", "sq", "dq"), enum("at", "Where the quotes go: half (the middle) or every (a pattern for each place)", "half", "half", "every")},
 			Examples: []Example{{"shquote", "busybox", "bus''ybox"}, {"shquote(quote=dq)", "busybox", `bus""ybox`}, {"shquote(at=every)", "wget", "w''get"}},
 			Chars: func(c Chars, p Params) ([]Variant, error) {

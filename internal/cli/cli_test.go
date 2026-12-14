@@ -386,7 +386,7 @@ func TestNamedAlphabets(t *testing.T) {
 		}
 	}
 	_, out, _ = run("", "gen", "-s", "VirtualAlloc", "-t", "base64(bcrypt),base64x(alphabet=binhex),base64x", "--validate", "none", "--group", "combined")
-	for _, want := range []string{"usenix99/provos", "rfc1741", `base64("./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")`, `"9QPbG(9KE%&XE'pM"`} {
+	for _, want := range []string{"libc/crypt/bcrypt.c", "rfc1741", `base64("./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")`, `"9QPbG(9KE%&XE'pM"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("rule lacks %q:\n%s", want, out)
 		}

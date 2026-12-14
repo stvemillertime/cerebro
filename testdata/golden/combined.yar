@@ -3,11 +3,11 @@
 rule Methodology_Mutation_Pipes : methodology {
   meta:
     author = "Cerebro"
-    description = "Looks for PE files containing 'CallNamedPipeA', 'CallNamedPipeW', 'ConnectNamedPipe' and 19 more in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for PE files containing any of 'CallNamedPipeA', 'CallNamedPipeW', 'ConnectNamedPipe' and 19 more in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
-    reference = "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
+    reference = "https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "flipflop; reverse | wide; fallchill; wide | base64; add(k=1-3) | xor"
   strings:

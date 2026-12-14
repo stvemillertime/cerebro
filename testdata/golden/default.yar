@@ -2,9 +2,9 @@
 
 rule cerebro_set_2113e959_modifier {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' under an encoding that a YARA-X modifier matches: single-byte XOR, base64 or UTF-16. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "base64; base64wide; wide | base64; xor; wide | xor"
   strings:
@@ -24,10 +24,10 @@ rule cerebro_set_2113e959_modifier {
 
 rule cerebro_set_2113e959_rearrange {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' with its bytes rearranged: reversed, swapped in pairs or chunks, or widened to UTF-16 or UTF-32, in some patterns combined with another encoding. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     reference = "https://www.rfc-editor.org/rfc/rfc4648#section-4"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "reverse; reverse | wide; flipflop; swap4; swap8; reverse | base64; base64x | reverse"
@@ -72,11 +72,11 @@ rule cerebro_set_2113e959_rearrange {
 
 rule cerebro_set_2113e959_substitute {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' with its letters substituted: ROT13, a Caesar shift or another substitution cipher, in some patterns combined with another encoding. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
-    reference = "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf"
-    reference = "https://en.wikipedia.org/wiki/ROT13#Variants"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
+    reference = "https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations"
+    reference = "https://en.wikipedia.org/wiki/ROT13#Variants_and_combinations"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "rot13; rot47; atbash; fallchill; caesar(n=1-25); reverse | rot13; rot5; rot18"
   strings:
@@ -145,7 +145,7 @@ rule cerebro_set_2113e959_substitute {
 
 rule cerebro_set_2113e959_decoded {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' enciphered byte by byte, as a decoding loop undoes it: rising, chained, repeating and skipping XOR and add keys. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://github.com/mandiant/flare-floss"
     cerebro_version = "0.1.0-dev"
@@ -159,7 +159,7 @@ rule cerebro_set_2113e959_decoded {
 
 rule cerebro_set_2113e959_arith {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' with every byte changed by arithmetic: an add, subtract, rotate, negation or XOR. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "add(k=1-8); sub(k=1-8); rol(n=1-7)"
@@ -216,10 +216,10 @@ rule cerebro_set_2113e959_arith {
 
 rule cerebro_set_2113e959_encoding {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' written out in a text or character encoding: hex, decimal, octal or binary digits, URL, HTML and Unicode escapes, quoted-printable, UTF-7, EBCDIC, in some patterns combined with another encoding. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     reference = "https://www.rfc-editor.org/rfc/rfc3986#section-2.3"
     reference = "https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent"
     cerebro_version = "0.1.0-dev"
@@ -275,13 +275,13 @@ rule cerebro_set_2113e959_encoding {
 
 rule cerebro_set_2113e959_basen {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' in a base-N encoding: base32, base58, base85 and the like, or base64 under another alphabet, in some patterns combined with another encoding. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://www.rfc-editor.org/rfc/rfc4648#section-6"
     reference = "https://en.wikipedia.org/wiki/Ascii85"
     reference = "https://datatracker.ietf.org/doc/html/draft-msporny-base58-03"
     reference = "https://www.rfc-editor.org/rfc/rfc4648#section-4"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "base32; ascii85; base58; base64x | xor"
   strings:
@@ -317,13 +317,13 @@ rule cerebro_set_2113e959_basen {
 
 rule cerebro_set_2113e959_script {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files containing any of 'VirtualAlloc' and 'kernel32.dll' as a script writes it: character codes, pieces joined together, or carets, backticks and empty quotes inside it. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     reference = "https://www.php.net/manual/en/function.chr.php"
     reference = "https://perldoc.perl.org/functions/chr"
-    reference = "https://docs.python.org/3/library/functions.html#chr"
-    reference = "https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02"
+    reference = "https://docs.python.org/3/builtins/functions.html#chr"
+    reference = "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#tag_19_02"
     reference = "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_special_characters"
     reference = "https://github.com/danielbohannon/Invoke-Obfuscation"
     cerebro_version = "0.1.0-dev"
@@ -365,12 +365,12 @@ rule cerebro_set_2113e959_script {
 
 rule cerebro_set_2113e959_stack_x86 {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds any of 'VirtualAlloc' and 'kernel32.dll' from immediate values, as a stack string. Architecture: x86 (32-bit). Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_x86(form=store); stack_x86(form=store,size=4); stack_x86(form=push)"
   strings:
@@ -386,12 +386,12 @@ rule cerebro_set_2113e959_stack_x86 {
 
 rule cerebro_set_2113e959_stack_x64 {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds any of 'VirtualAlloc' and 'kernel32.dll' from immediate values, as a stack string. Architecture: x64 (64-bit x86). Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_x64(form=store); stack_x64(form=mixed); stack_x64(form=load,size=8); stack_x64(form=merged); stack_x64(form=merged,nul=1)"
   strings:
@@ -411,12 +411,12 @@ rule cerebro_set_2113e959_stack_x64 {
 
 rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds 'VirtualAlloc' from immediate values, as a stack string. Architecture: AArch64. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=parts)"
   strings:
@@ -436,12 +436,12 @@ rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts {
 
 rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts_8 {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds 'VirtualAlloc' from immediate values, as a stack string. Architecture: AArch64. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=parts,size=8)"
   strings:
@@ -453,12 +453,12 @@ rule cerebro_set_2113e959_VirtualAlloc_stack_arm64_parts_8 {
 
 rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts {
   meta:
-    description = "Looks for files containing 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds 'kernel32.dll' from immediate values, as a stack string. Architecture: AArch64. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=parts)"
   strings:
@@ -477,12 +477,12 @@ rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts {
 
 rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts_8 {
   meta:
-    description = "Looks for files containing 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds 'kernel32.dll' from immediate values, as a stack string. Architecture: AArch64. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=parts,size=8)"
   strings:
@@ -494,12 +494,12 @@ rule cerebro_set_2113e959_kernel32_dll_stack_arm64_parts_8 {
 
 rule cerebro_set_2113e959_stack_arm64 {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds any of 'VirtualAlloc' and 'kernel32.dll' from immediate values, as a stack string. Architecture: AArch64. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm64(form=load); stack_arm64(form=load,size=4); stack_arm64(form=merged); stack_arm64(form=merged,nul=1)"
   strings:
@@ -517,12 +517,12 @@ rule cerebro_set_2113e959_stack_arm64 {
 
 rule cerebro_set_2113e959_stack_arm {
   meta:
-    description = "Looks for files containing 'VirtualAlloc' and 'kernel32.dll' in mutated or encoded form. Methodology rule: labels a technique, not a verdict."
+    description = "Looks for files with code that builds any of 'VirtualAlloc' and 'kernel32.dll' from immediate values, as a stack string. Architecture: ARM (A32). Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
     reference = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-    reference = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+    reference = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
     reference = "https://github.com/mandiant/flare-floss"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "0.1.0-dev"
     cerebro_pipeline = "stack_arm(form=load); stack_arm(form=load,size=4); stack_arm(form=load,size=4,order=rev)"
   strings:

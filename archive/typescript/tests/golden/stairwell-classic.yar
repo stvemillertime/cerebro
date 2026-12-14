@@ -5,7 +5,7 @@ rule Methodology_Mutation_flipflop {
     author = "Cerebro"
     description = "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear with every pair of bytes swapped (flipflop). Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "flipflop"
   strings:
@@ -36,7 +36,7 @@ rule Methodology_Mutation_reverse {
     author = "Cerebro"
     description = "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "reverse"
   strings:
@@ -67,7 +67,7 @@ rule Methodology_Mutation_fallchill {
     author = "Cerebro"
     description = "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear under the FALLCHILL letter substitution (each lowercase letter mirrored, a to z). Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf"
+    reference = "https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations"
     reference = "https://twitter.com/stvemillertime/status/1485990404948381698"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "fallchill"
@@ -129,7 +129,7 @@ rule Methodology_Mutation_swap4 {
     author = "Cerebro"
     description = "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear with the bytes of every dword reversed, as when text is copied through 4-byte integers of the wrong endianness. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "swap4"
   strings:
@@ -160,7 +160,7 @@ rule Methodology_Mutation_wide_base64 {
     author = "Cerebro"
     description = "Looks for files containing 'CallNamedPipe', 'ConnectNamedPipe', 'CreateNamedPipe' and 15 more in mutated or encoded form. Here the strings appear as UTF-16LE (wide) text. Here the strings appear base64-encoded. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "wide | base64"
   strings:

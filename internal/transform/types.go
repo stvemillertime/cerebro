@@ -239,8 +239,9 @@ func enum(name, desc, def string, values ...string) ParamSpec {
 
 const (
 	refFrenchStack = "https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca"
-	refBobStack    = "https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html"
+	refBobStack    = "https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2"
 	refFloss       = "https://github.com/mandiant/flare-floss"
-	refWeakSignals = "https://stairwell.com/news/hunting-with-weak-signals/"
-	refYaraX       = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+	refWeakSignals = "https://stairwell.com/resources/hunting-with-weak-signals/"
+	refCerebro     = "https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations"
+	refYaraX       = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
 )

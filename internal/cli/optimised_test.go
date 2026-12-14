@@ -58,7 +58,8 @@ func TestPartsRuleNeedsEveryPartNearby(t *testing.T) {
 	if strings.Contains(string(text), "any of them") || !strings.Contains(string(text), "rule cerebro_str_VirtualAlloc_stack_arm64_parts {") || !strings.Contains(string(text), "all of them and for any i in (1..1024) : (for all of them : ($ in (@VirtualAlloc_stack_arm64_parts_p") {
 		t.Fatalf("the parts are not tied together:\n%s", text)
 	}
-	if strings.Contains(string(text), "#") {
+	// In the condition only: a reference in the meta may carry a # of its own.
+	if _, cond, _ := strings.Cut(string(text), "\n  condition:"); strings.Contains(cond, "#") {
 		t.Errorf("a loop over a match count, which YARA-X warns is slow:\n%s", text)
 	}
 	whole := optFixture(t, "arm64", "volatile.O2")

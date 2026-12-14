@@ -49,7 +49,7 @@ func init() {
 					return b
 				}))
 			}}),
-		sub(&Transform{ID: "fallchill", Label: "FALLCHILL", CaseSensitive: true, Refs: []string{refWeakSignals, "https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf"},
+		sub(&Transform{ID: "fallchill", Label: "FALLCHILL", CaseSensitive: true, Refs: []string{refWeakSignals, refCerebro},
 			Desc:     "Lowercase letters mirrored (a↔z), everything else unchanged: the string encoding in Lazarus FALLCHILL.",
 			Examples: []Example{{"fallchill", "kernel32.dll", "pvimvo32.woo"}, {"fallchill", "abcz.dll", "zyxa.woo"}, {"fallchill", "Kernel", "Kvimvo"}},
 			Apply: func(in []byte, _ Params) ([]Variant, error) {

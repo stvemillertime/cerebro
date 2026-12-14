@@ -13,6 +13,8 @@ top of this repository; start with the [README](../README.md) there.
 
 The files were moved here unchanged, so paths inside them (for example `legacy/`,
 `packages/`, `lists/` at the repository root) describe the old layout. Nothing here is
-expected to run from its new location without editing those paths.
+expected to run from its new location without editing those paths. One thing was changed
+afterwards: reference links that had died or moved were brought up to date in December
+2026, here and in the fixtures captured from the TypeScript version in `testdata/parity/`.
 
 Credits for the ideas these versions introduced are in [CREDITS.md](../CREDITS.md).

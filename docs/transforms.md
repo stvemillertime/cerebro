@@ -441,7 +441,7 @@ Examples:
 
 References:
 
-- <https://base91.sourceforge.net/>
+- <https://web.archive.org/web/20230731182205/https://base91.sourceforge.net/>
 
 ### uuencode
 
@@ -464,7 +464,7 @@ Examples:
 
 References:
 
-- <https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html>
+- <https://pubs.opengroup.org/onlinepubs/9799919799/utilities/uuencode.html>
 
 ### xxencode
 
@@ -503,7 +503,7 @@ Examples:
 
 References:
 
-- <https://en.wikipedia.org/wiki/ROT13#Variants>
+- <https://en.wikipedia.org/wiki/ROT13#Variants_and_combinations>
 
 ### rot18
 
@@ -519,7 +519,7 @@ Examples:
 
 References:
 
-- <https://en.wikipedia.org/wiki/ROT13#Variants>
+- <https://en.wikipedia.org/wiki/ROT13#Variants_and_combinations>
 
 ### affine
 
@@ -631,7 +631,7 @@ Examples:
 
 References:
 
-- <https://www.welivesecurity.com/wp-content/uploads/2019/08/ESET_Machete.pdf>
+- <https://web-assets.esetstatic.com/wls/2019/08/ESET_Machete.pdf>
 
 ### rot47
 
@@ -673,8 +673,8 @@ Examples:
 
 References:
 
-- <https://stairwell.com/news/hunting-with-weak-signals/>
-- <https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
+- <https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations>
 
 ### caesar
 
@@ -697,7 +697,7 @@ Examples:
 
 References:
 
-- <https://www.welivesecurity.com/wp-content/uploads/2019/08/ESET_Machete.pdf>
+- <https://web-assets.esetstatic.com/wls/2019/08/ESET_Machete.pdf>
 
 ## Family: rearrange
 
@@ -753,7 +753,7 @@ Examples:
 
 References:
 
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ### flipflop
 
@@ -774,7 +774,7 @@ Examples:
 
 References:
 
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ### swap4
 
@@ -1068,7 +1068,7 @@ Examples:
 References:
 
 - <https://github.com/mandiant/flare-floss>
-- <https://pabdj.github.io/posts/malwarefunctionality_dataencoding/data-encoding>
+- <https://pabdj.github.io/posts/malwarefunctionality_dataencoding/data-encoding/>
 
 ### xoralt
 
@@ -1089,7 +1089,7 @@ Examples:
 References:
 
 - <https://github.com/mandiant/flare-floss>
-- <https://hiddenillusion.github.io/2014/03/12/bruteforcing-xor-with-yara>
+- <https://hiddenillusion.github.io/2014/03/12/bruteforcing-xor-with-yara/>
 
 ### xorsum
 
@@ -1189,7 +1189,7 @@ Examples:
 References:
 
 - <https://github.com/mandiant/flare-floss>
-- <https://www.welivesecurity.com/wp-content/uploads/2019/07/ESET_Okrum_and_Ketrican.pdf>
+- <https://web-assets.esetstatic.com/wls/2019/07/ESET_Okrum_and_Ketrican.pdf>
 
 ## Family: encoding
 
@@ -1217,7 +1217,7 @@ Examples:
 
 References:
 
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ### xesc
 
@@ -1255,7 +1255,7 @@ Examples:
 
 References:
 
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ### octal
 
@@ -1576,7 +1576,7 @@ References:
 
 - <https://www.php.net/manual/en/function.chr.php>
 - <https://perldoc.perl.org/functions/chr>
-- <https://docs.python.org/3/library/functions.html#chr>
+- <https://docs.python.org/3/builtins/functions.html#chr>
 
 ### shquote
 
@@ -1599,7 +1599,7 @@ Examples:
 
 References:
 
-- <https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02>
+- <https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#tag_19_02>
 
 ### split
 
@@ -1747,7 +1747,7 @@ References:
 - <https://protobuf.dev/programming-guides/encoding/>
 - <https://learn.microsoft.com/en-us/previous-versions/windows/desktop/automat/bstr>
 - <https://www.ecma-international.org/wp-content/uploads/ECMA-335_6th_edition_june_2012.pdf>
-- <https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-4.html#jvms-4.4.7>
+- <https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.7>
 
 ## Family: modifier
 
@@ -1761,7 +1761,7 @@ Match the bytes as written (the default; give it with wide to match both).
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ### wide
 
@@ -1773,7 +1773,7 @@ Match the UTF-16LE form: each byte followed by 00. For text with characters outs
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ### nocase
 
@@ -1785,7 +1785,7 @@ Match letters in either case.
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ### fullword
 
@@ -1797,7 +1797,7 @@ Match only when delimited by non-alphanumeric bytes.
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ### private
 
@@ -1809,7 +1809,7 @@ Match but never report the pattern in scan output.
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ### xor
 
@@ -1825,7 +1825,7 @@ Single-byte XOR, done by YARA-X itself: one pattern covers every key in the rang
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ### base64
 
@@ -1841,7 +1841,7 @@ Base64, done by YARA-X itself: one pattern covers all three alignments. Takes a 
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ### base64wide
 
@@ -1857,7 +1857,7 @@ Base64 whose output text is UTF-16LE. Takes a custom alphabet.
 
 References:
 
-- <https://virustotal.github.io/yara-x/docs/writing_rules/patterns/>
+- <https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/>
 
 ## Family: stack_x86
 
@@ -1881,9 +1881,9 @@ The string built on the stack by x86 (32-bit) code, as a hex pattern over the in
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_x64
 
@@ -1907,9 +1907,9 @@ The string built on the stack by x64 (64-bit x86) code, as a hex pattern over th
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_arm64
 
@@ -1932,9 +1932,9 @@ The string built on the stack by AArch64 code, as a hex pattern over the instruc
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_arm64be
 
@@ -1957,9 +1957,9 @@ The string built on the stack by AArch64, big-endian data code, as a hex pattern
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_arm
 
@@ -1982,9 +1982,9 @@ The string built on the stack by ARM (A32) code, as a hex pattern over the instr
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_armeb
 
@@ -2007,9 +2007,9 @@ The string built on the stack by ARM (A32), big-endian code, as a hex pattern ov
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_thumb
 
@@ -2032,9 +2032,9 @@ The string built on the stack by Thumb / Thumb-2 code, as a hex pattern over the
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_thumbeb
 
@@ -2057,9 +2057,9 @@ The string built on the stack by Thumb / Thumb-2, big-endian code, as a hex patt
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_mips
 
@@ -2082,9 +2082,9 @@ The string built on the stack by MIPS32, big-endian code, as a hex pattern over 
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_mipsel
 
@@ -2107,9 +2107,9 @@ The string built on the stack by MIPS32, little-endian code, as a hex pattern ov
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_mips64
 
@@ -2132,9 +2132,9 @@ The string built on the stack by MIPS64, big-endian code, as a hex pattern over 
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_mips64el
 
@@ -2157,9 +2157,9 @@ The string built on the stack by MIPS64, little-endian code, as a hex pattern ov
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_ppc
 
@@ -2182,9 +2182,9 @@ The string built on the stack by PowerPC (32-bit), big-endian code, as a hex pat
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://openpowerfoundation.org/specifications/isa/>
 
 ## Family: stack_ppcle
@@ -2208,9 +2208,9 @@ The string built on the stack by PowerPC (32-bit), little-endian code, as a hex 
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://openpowerfoundation.org/specifications/isa/>
 
 ## Family: stack_ppc64
@@ -2234,9 +2234,9 @@ The string built on the stack by PowerPC64, big-endian code, as a hex pattern ov
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://openpowerfoundation.org/specifications/isa/>
 
 ## Family: stack_ppc64le
@@ -2260,9 +2260,9 @@ The string built on the stack by PowerPC64, little-endian code, as a hex pattern
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://openpowerfoundation.org/specifications/isa/>
 
 ## Family: stack_riscv32
@@ -2286,9 +2286,9 @@ The string built on the stack by RISC-V (RV32) code, as a hex pattern over the i
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://github.com/riscv/riscv-isa-manual>
 
 ## Family: stack_riscv64
@@ -2312,9 +2312,9 @@ The string built on the stack by RISC-V (RV64) code, as a hex pattern over the i
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://github.com/riscv/riscv-isa-manual>
 
 ## Family: stack_sparc
@@ -2338,9 +2338,9 @@ The string built on the stack by SPARC (32-bit, V8) code, as a hex pattern over 
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://sparc.org/technical-documents/>
 
 ## Family: stack_sparc64
@@ -2364,9 +2364,9 @@ The string built on the stack by SPARC64 (V9) code, as a hex pattern over the in
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://sparc.org/technical-documents/>
 
 ## Family: stack_m68k
@@ -2390,9 +2390,9 @@ The string built on the stack by Motorola 68000 family code, as a hex pattern ov
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://www.nxp.com/docs/en/reference-manual/M68000PRM.pdf>
 
 ## Family: stack_sh4
@@ -2416,9 +2416,9 @@ The string built on the stack by SuperH (SH-4), little-endian code, as a hex pat
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_sh4eb
 
@@ -2441,9 +2441,9 @@ The string built on the stack by SuperH (SH-4), big-endian code, as a hex patter
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 
 ## Family: stack_dotnet
 
@@ -2466,9 +2466,9 @@ The string built on the stack by .NET (CIL) code, as a hex pattern over the inst
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://ecma-international.org/publications-and-standards/standards/ecma-335/>
 
 ## Family: stack_jvm
@@ -2492,10 +2492,10 @@ The string built on the stack by JVM bytecode code, as a hex pattern over the in
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
-- <https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-6.html>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
+- <https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-6.html>
 
 ## Family: stack_dalvik
 
@@ -2518,9 +2518,9 @@ The string built on the stack by Dalvik bytecode (DEX) code, as a hex pattern ov
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://source.android.com/docs/core/runtime/dalvik-bytecode>
 
 ## Family: stack_wasm
@@ -2544,7 +2544,7 @@ The string built on the stack by WebAssembly code, as a hex pattern over the ins
 References:
 
 - <https://gist.github.com/notareverser/4f6b9c644d4fe517889b3fbb0b4271ca>
-- <https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html>
+- <https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2>
 - <https://github.com/mandiant/flare-floss>
-- <https://stairwell.com/news/hunting-with-weak-signals/>
+- <https://stairwell.com/resources/hunting-with-weak-signals/>
 - <https://webassembly.github.io/spec/core/binary/instructions.html>
