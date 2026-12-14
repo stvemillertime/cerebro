@@ -46,9 +46,10 @@ which CI and the release build use, covers every set, architecture and awkward i
 
 Install YARA-X (`yr` on your `PATH`) before running the tests. Without it the tests that
 compile and scan are skipped, and those are the ones that matter most; set
-`CEREBRO_REQUIRE_YARA_X=1` to turn a missing `yr` into a failure, as CI does. CI also
-runs the quick tests under the race detector (`go test -race ./...`), and the tests
-without YARA-X on macOS and Windows.
+`CEREBRO_REQUIRE_YARA_X=1` to turn a missing `yr` into a failure, as CI does. On a pull
+request CI also runs the tests without YARA-X on Windows. Once a week it runs them on
+macOS too, and the quick tests under the race detector (`go test -race ./...`): run that
+yourself when you change code that runs in parallel.
 
 A test that checks a mutation must take its expected bytes from somewhere other than the
 code under test: a published vector, the standard library, Python, compiler or
@@ -161,8 +162,8 @@ in section 2 or 3 of the manual, or the command refuses it.
 ## Pull requests
 
 - One change per pull request, with the tests that show it works.
-- CI runs `gofmt`, `go vet`, the whole test suite with YARA-X installed, and an end-to-end
-  run of the built binary. It must be green.
+- CI runs `gofmt`, `go vet`, the linter, the whole test suite with YARA-X installed, an
+  end-to-end run of the built binary, and the tests on Windows. It must be green.
 - By contributing you agree that your contribution is released under the
   [MIT licence](LICENSE).
 
