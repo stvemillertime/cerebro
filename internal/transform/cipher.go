@@ -66,11 +66,11 @@ func init() {
 	sub := func(t *Transform) *Transform { t.Family, t.Kind, t.KeepsText = "substitute", Bytes, true; return t }
 	register(
 		sub(&Transform{ID: "rot5", Label: "ROT5", Desc: "Digits rotated 5 places; everything else unchanged, so a string with no digits comes out as it went in.",
-			Refs:     []string{"https://en.wikipedia.org/wiki/ROT13#Variants"},
+			Refs:     []string{"https://en.wikipedia.org/wiki/ROT13#Variants_and_combinations"},
 			Examples: []Example{{"rot5", "kernel32.dll", "kernel87.dll"}},
 			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(mapBytes(in, rot5)) }}),
 		sub(&Transform{ID: "rot18", Label: "ROT18 (ROT13 + ROT5)", Desc: "Letters rotated 13 places and digits 5.",
-			Refs:     []string{"https://en.wikipedia.org/wiki/ROT13#Variants"},
+			Refs:     []string{"https://en.wikipedia.org/wiki/ROT13#Variants_and_combinations"},
 			Examples: []Example{{"rot18", "kernel32.dll", "xreary87.qyy"}},
 			Apply:    func(in []byte, _ Params) ([]Variant, error) { return one(mapBytes(shiftLetters(in, 13, "both"), rot5)) }}),
 		sub(&Transform{ID: "affine", Label: "affine cipher", NamedIdents: true, Refs: []string{"https://en.wikipedia.org/wiki/Affine_cipher"},

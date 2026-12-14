@@ -25,7 +25,7 @@ export const substituteTransforms: BytesTransform[] = [
     label: 'FALLCHILL',
     story: 'Here the strings appear under the FALLCHILL letter substitution (each lowercase letter mirrored, a to z).',
     description: 'Lazarus FALLCHILL string encoding: lowercase a–z become 0xdb - c (a↔z). Other bytes are unchanged.',
-    refs: ['https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf', 'https://twitter.com/stvemillertime/status/1485990404948381698'],
+    refs: ['https://github.com/stairwell-inc/threat-research/tree/main/cerebro-string-mutations', 'https://twitter.com/stvemillertime/status/1485990404948381698'],
     params: [],
     examples: [
       { input: 'abcz.dll', output: 'zyxa.woo' },

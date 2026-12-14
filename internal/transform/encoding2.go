@@ -218,7 +218,7 @@ func init() {
 				}
 				return out, nil
 			}}),
-		bn(&Transform{ID: "base91", Label: "basE91", Align: AlignStart, MinLen: 2, Refs: []string{"https://base91.sourceforge.net/"},
+		bn(&Transform{ID: "base91", Label: "basE91", Align: AlignStart, MinLen: 2, Refs: []string{"https://web.archive.org/web/20230731182205/https://base91.sourceforge.net/"},
 			Desc: "basE91 packs 13 or 14 bits into two characters, so what a byte becomes depends on everything before it: this only matches when the string starts the encoded data. " +
 				"mode prefix leaves off the last characters, which depend on what follows; whole is the string encoded on its own.",
 			Params:   []ParamSpec{enum("mode", "prefix or whole", "prefix", "prefix", "whole")},
@@ -256,7 +256,7 @@ func init() {
 	enc := func(t *Transform) *Transform { t.Family, t.Kind = "encoding", Bytes; return t }
 	register(
 		line("uuencode", "uuencode (3 offsets)", "uu", "Uuencoded text: base64's arithmetic over the characters space (or `) to _. A line holds 45 bytes: a string that runs across a line break is not matched, and one longer than 45 bytes is skipped.", true,
-			[]string{"https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html"},
+			[]string{"https://pubs.opengroup.org/onlinepubs/9799919799/utilities/uuencode.html"},
 			Example{"uuencode", "VirtualAlloc", "5FER='5A;$%L;&]C"}, Example{"uuencode(mode=whole)", "Cat", "#0V%T\n"}, Example{"uuencode(mode=whole,zero=space)", "Hi", "\"2&D \n"}),
 		line("xxencode", "xxencode (3 offsets)", "xx", "Xxencoded text: uuencode with the alphabet +-0-9A-Za-z. In offsets mode this is what base64(xx) does in one pattern; use this step for whole lines or when another step follows.", false,
 			[]string{"https://en.wikipedia.org/wiki/Xxencoding"},

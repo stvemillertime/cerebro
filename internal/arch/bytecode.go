@@ -38,7 +38,7 @@ func dotnet() *Arch {
 
 func jvm() *Arch {
 	return &Arch{ID: "jvm", Label: "JVM bytecode", Unit: 1, DataBE: true,
-		Refs:  []string{"https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-6.html"},
+		Refs:  []string{"https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-6.html"},
 		Notes: "Models bipush (sipush above 127, iconst_0 to iconst_5 and iconst_m1 for the values that have them) followed by bastore or castore, once per element, with the array and index pushes between elements skipped. This is what javac emits for an array initialiser. Class files inside a jar are compressed: scan them unpacked.",
 		Load:  map[int]Seq{1: {{Alts: append([]Alt{{Bits: "00010000 aaaaaaaa", Min: 6}, {Bits: "00010001 00000000 aaaaaaaa", Min: 0x80}, {Bits: "00000011", Zero: true}, {Bits: "00000010", Min: 0xff, Max: 0xff}}, short(0x04, 1, 5)...)}}}, // bipush | sipush | iconst_0 | iconst_1 to _5 | iconst_m1 for a byte of -1
 		Save:  map[int]Seq{1: {one("0101010?")}},                                                                                                                                                                                             // bastore | castore

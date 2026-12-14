@@ -1,7 +1,7 @@
 import type { BytesTransform } from './types.ts';
 import { str } from './params.ts';
 
-const STAIRWELL = 'https://stairwell.com/news/hunting-with-weak-signals/';
+const STAIRWELL = 'https://stairwell.com/resources/hunting-with-weak-signals/';
 
 /** Reverse bytes within each `size`-byte chunk. A short tail is kept as-is or reversed. */
 export function chunkSwap(input: Uint8Array, size: number, tail: 'keep' | 'reverse' = 'keep'): Uint8Array {

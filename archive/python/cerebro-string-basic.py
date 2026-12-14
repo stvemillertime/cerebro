@@ -149,7 +149,7 @@ def make_frenchstack_strings(strval):
 
 #### bobstack
 
-# bobstack stuff below courtesy of @bitsofbinary https://bitsofbinary.github.io/yara/2023/04/05/100daysofyara-day-95.html
+# bobstack stuff below courtesy of @bitsofbinary https://bitsofbinary.github.io/blog/100-days-of-yara-2023/acidbox-challenge/#day-95---acidbox---main-worker-dll-technique---seloaddriverprivilege-stack-string---part-2
 
 
 def make_bobstack_strings(thing):
@@ -223,7 +223,8 @@ def make_dec_encoded_strings(thing):
     return ' '.join(str(ord(i)) for i in thing)
 
 def make_fallchill_strings(thing):
-    # Lifted from https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf
+    # Lifted from the LIFARS paper on FALLCHILL (2021, https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf), which is
+    # no longer online and is not in the Wayback Machine.
     # Lowercase a-z inclusive maps to 0xdb - c (a<->z, b<->y, ...).
     s = ''
     for c in thing:

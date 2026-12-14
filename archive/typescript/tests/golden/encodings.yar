@@ -98,7 +98,7 @@ rule Cerebro_Encoding_vbachr_nocase {
     author = "Cerebro"
     description = "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime from VBA Chr() calls joined with &. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "vbachr | nocase"
   strings:
@@ -114,7 +114,7 @@ rule Cerebro_Encoding_pschar_nocase {
     author = "Cerebro"
     description = "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings are rebuilt at runtime from PowerShell [char] casts joined with +. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/patterns/"
+    reference = "https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "pschar | nocase"
   strings:
@@ -292,7 +292,7 @@ rule Cerebro_Encoding_reverse_hex {
     author = "Cerebro"
     description = "Looks for files containing 'VirtualAlloc', 'kernel32.dll' and 'IsDebuggerPresent' in mutated or encoded form. Here the strings appear reversed, a cheap way to keep them out of plain string listings. Here the strings appear hex-encoded as text, as in scripts, configs and shellcode dumps. Methodology rule: labels a technique, not a verdict."
     date = "2026-10-26"
-    reference = "https://stairwell.com/news/hunting-with-weak-signals/"
+    reference = "https://stairwell.com/resources/hunting-with-weak-signals/"
     reference = "https://twitter.com/greglesnewich"
     cerebro_version = "2.0.0-alpha.0"
     cerebro_pipeline = "reverse | hex"

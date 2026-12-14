@@ -5,7 +5,7 @@ import { HASH_RE } from './meta.ts';
 import { QUALITIES, type Quality } from './score.ts';
 import { FAMILIES, type Family, type ParamValue } from './transforms/types.ts';
 
-export const SPEC_SCHEMA_ID = 'https://raw.githubusercontent.com/stvemillertime/Cerebro/main/schema/spec.v1.json';
+export const SPEC_SCHEMA_ID = 'https://raw.githubusercontent.com/stvemillertime/cerebro/main/archive/typescript/schema/spec.v1.json';
 
 export type InputSpec =
   | string

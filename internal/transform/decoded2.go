@@ -143,11 +143,11 @@ func init() {
 
 // Sources of the schemes above.
 const (
-	refXorSkip    = "https://pabdj.github.io/posts/malwarefunctionality_dataencoding/data-encoding"
-	refXorTwoByte = "https://hiddenillusion.github.io/2014/03/12/bruteforcing-xor-with-yara"
+	refXorSkip    = "https://pabdj.github.io/posts/malwarefunctionality_dataencoding/data-encoding/"
+	refXorTwoByte = "https://hiddenillusion.github.io/2014/03/12/bruteforcing-xor-with-yara/"
 	refSeedAdd    = "https://www.nccgroup.com/research/poison-ivy-string-decryption/"
 	refDelta      = "https://en.wikipedia.org/wiki/Delta_encoding"
-	refKe3chang   = "https://www.welivesecurity.com/wp-content/uploads/2019/07/ESET_Okrum_and_Ketrican.pdf"
+	refKe3chang   = "https://web-assets.esetstatic.com/wls/2019/07/ESET_Okrum_and_Ketrican.pdf"
 	refKeyStep    = "https://intezer.com/blog/unraveling-malware-encryption-secrets"
-	refMachete    = "https://www.welivesecurity.com/wp-content/uploads/2019/08/ESET_Machete.pdf"
+	refMachete    = "https://web-assets.esetstatic.com/wls/2019/08/ESET_Machete.pdf"
 )

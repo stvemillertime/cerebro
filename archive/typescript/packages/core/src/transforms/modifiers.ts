@@ -1,7 +1,7 @@
 import type { ModifierTransform } from './types.ts';
 import { rangeOf, str } from './params.ts';
 
-const YARA_DOCS = 'https://virustotal.github.io/yara-x/docs/writing_rules/patterns/';
+const YARA_DOCS = 'https://virustotal.github.io/yara-x/docs/writing_rules/text-patterns/';
 
 const simple = (id: 'ascii' | 'wide' | 'nocase' | 'fullword' | 'private', label: string, description: string, story?: string): ModifierTransform => ({
   id,

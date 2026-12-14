@@ -26,6 +26,7 @@ const (
 
 	refRFC4648   = "https://www.rfc-editor.org/rfc/rfc4648"
 	refCyberChef = "https://github.com/gchq/CyberChef/blob/master/src/core/lib/Base64.mjs"
+	refBcrypt    = "https://github.com/openbsd/src/blob/master/lib/libc/crypt/bcrypt.c"
 )
 
 // base64Alphabets is the table of named alphabets. The alphabets credited to CyberChef
@@ -42,8 +43,8 @@ var base64Alphabets = []Alphabet{
 	{"digitmid", upper + digits + lower + "+/", "Uppercase, digits, lowercase: the standard alphabet with the digits between the two cases. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
 	{"digitmidswap", lower + digits + upper + "+/", "Lowercase, digits, uppercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
 	{"reversed", "/+9876543210zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA", "The standard alphabet backwards. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
-	{"crypt", "./" + digits + upper + lower, "The characters of Unix crypt(3) hashes and of itoa64, in base64's bit order (the hashes themselves pack bits differently).", "https://man.openbsd.org/crypt.3", "", ""},
-	{"bcrypt", "./" + upper + lower + digits, "The order of bcrypt hashes.", "https://www.usenix.org/legacy/events/usenix99/provos/provos_html/node7.html", "", ""},
+	{"crypt", "./" + digits + upper + lower, "The characters of Unix crypt(3) hashes and of itoa64, in base64's bit order (the hashes themselves pack bits differently). CyberChef lists it as UNIX crypt.", refCyberChef, "", ""},
+	{"bcrypt", "./" + upper + lower + digits, "The order of bcrypt hashes: Base64Code in OpenBSD's bcrypt.c.", refBcrypt, "", ""},
 	{"xx", "+-" + digits + upper + lower, "The xxencode alphabet. The xxencode step adds the line format.", "https://en.wikipedia.org/wiki/Xxencoding", "", ""},
 	// After crypt, bcrypt and xx: where one of these gives the same pattern as one of those, the sourced name is kept.
 	{"symuld", "+/" + upper + lower + digits, "The symbols +/ first, then uppercase, lowercase, digits. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
@@ -52,7 +53,7 @@ var base64Alphabets = []Alphabet{
 	{"symldu", "+/" + lower + digits + upper, "The symbols +/ first, then lowercase, digits, uppercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
 	{"symdul", "+/" + digits + upper + lower, "The symbols +/ first, then digits, uppercase, lowercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
 	{"symdlu", "+/" + digits + lower + upper, "The symbols +/ first, then digits, lowercase, uppercase. Our own entry, built from the standard alphabet.", refRFC4648 + "#section-4", "", ""},
-	{"uu", "`!\"#$%&'()*+,-./" + digits + ":;<=>?@" + upper + "[\\]^_", "The uuencode alphabet, with ` for zero. The uuencode step adds the line format.", "https://pubs.opengroup.org/onlinepubs/9699919799/utilities/uuencode.html", "", ""},
+	{"uu", "`!\"#$%&'()*+,-./" + digits + ":;<=>?@" + upper + "[\\]^_", "The uuencode alphabet, with ` for zero. The uuencode step adds the line format.", "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/uuencode.html", "", ""},
 	{"binhex", "!\"#$%&'()*+,-012345689@ABCDEFGHIJKLMNPQRSTUVXYZ[`abcdefhijklmpqr", "The BinHex 4.0 alphabet.", "https://www.rfc-editor.org/rfc/rfc1741", "", ""},
 	{"rot13", "NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm" + digits + "+/", "Base64 text passed through ROT13.", refCyberChef, "", ""},
 	{"atom128", "/128GhIoPQROSTeUbADfgHijKLM+n0pFWXY456xyzB7=39VaqrstJklmNuZvwcdE", "Atom128, one of the shuffled alphabets of old online encoders; padded with C.", refCyberChef, "C", ""},

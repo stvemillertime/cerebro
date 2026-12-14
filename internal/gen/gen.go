@@ -646,11 +646,11 @@ func identByte(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
-func meta(o Options, patterns []*Pattern, refsOf map[string][]string, folded map[string][]string) [][2]string {
+func meta(o Options, patterns []*Pattern, refsOf map[string][]string, layers map[string]bool, folded map[string][]string) [][2]string {
 	var m [][2]string
-	var pipes, ins, refs []string
+	var pipes, refs []string
 	for _, p := range patterns {
-		pipes, ins = addUnique(pipes, p.Pipeline), addUnique(ins, p.Input)
+		pipes = addUnique(pipes, p.Pipeline)
 		for _, r := range refsOf[p.Pipeline] {
 			refs = addUnique(refs, r)
 		}
@@ -660,16 +660,7 @@ func meta(o Options, patterns []*Pattern, refsOf map[string][]string, folded map
 	}
 	desc := o.Description
 	if desc == "" {
-		target := "files"
-		switch {
-		case o.PE && !o.ELF && !o.MachO:
-			target = "PE files"
-		case o.ELF && !o.PE && !o.MachO:
-			target = "ELF files"
-		case o.MachO && !o.PE && !o.ELF:
-			target = "Mach-O files"
-		}
-		desc = fmt.Sprintf("Looks for %s containing %s in mutated or encoded form. Methodology rule: labels a technique, not a verdict.", target, quoteList(ins))
+		desc = description(o, patterns, layers, folded)
 	}
 	m = append(m, [2]string{"description", desc}, [2]string{"date", o.Date})
 	for _, r := range refs {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/stvemillertime/Cerebro/main/schema/spec.v1.json",
+  "$id": "https://raw.githubusercontent.com/stvemillertime/cerebro/main/archive/typescript/schema/spec.v1.json",
   "title": "Cerebro spec v1",
   "description": "Inputs, transform pipelines and rule options for `cerebro gen --spec`. The web UI's share URL and export use the same schema.",
   "type": "object",

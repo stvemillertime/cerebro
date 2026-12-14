@@ -76,7 +76,8 @@ def make_dec_encoded_strings(thing):
     return ' '.join(str(ord(i)) for i in thing)
 
 def make_fallchill_strings(thing):
-    # Lifted from https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf
+    # Lifted from the LIFARS paper on FALLCHILL (2021, https://lifars.com/wp-content/uploads/2021/09/Lazarus.pdf), which is
+    # no longer online and is not in the Wayback Machine.
     # Lowercase a-z inclusive maps to 0xdb - c (a<->z, b<->y, ...).
     s = ''
     for c in thing:

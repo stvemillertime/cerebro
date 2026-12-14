@@ -76,6 +76,7 @@ type streamer struct {
 	emit    func(*File) bool
 	names   allocator
 	refsOf  map[string][]string // pipeline text → the sources its steps cite
+	layers  map[string]bool     // pipeline text → it puts one encoding inside another
 	folded  map[string][]string
 	file    *File // the file being filled
 	stopped bool  // emit said to stop
@@ -103,7 +104,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	if o.Prefix == "" {
 		o.Prefix = "cerebro"
 	}
-	s := &streamer{o: o, say: say, emit: emit, names: allocator{}, refsOf: map[string][]string{}}
+	s := &streamer{o: o, say: say, emit: emit, names: allocator{}, refsOf: map[string][]string{}, layers: map[string]bool{}}
 	s.twoHash = defaultCondition(o) && distinctInputs(o.Inputs) >= 2 && (o.Grouping == PerFamily || o.Grouping == PerPipeline)
 	keepChance := chanceKept(o, s.twoHash)
 	var pls []*pipeline.Pipeline
@@ -164,6 +165,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 	for _, pl := range pls {
 		if _, known := s.refsOf[pl.Text]; !known {
 			s.refsOf[pl.Text] = nil
+			s.layers[pl.Text] = layered(pl)
 			for _, st := range pl.Steps {
 				s.refsOf[pl.Text] = append(s.refsOf[pl.Text], st.T.RefsFor(st.Params)...)
 			}
@@ -666,7 +668,7 @@ func (s *streamer) place(r *Rule) {
 		return // sized and divided, which is what is counted; not written
 	}
 	// Each part says what its own patterns are for, not what the undivided rule held.
-	m := meta(s.o, r.Patterns, s.refsOf, s.folded)
+	m := meta(s.o, r.Patterns, s.refsOf, s.layers, s.folded)
 	f.Diagnostics = append(f.Diagnostics, gd...)
 	if clause == "" {
 		clause = groupClause(r.Patterns)
