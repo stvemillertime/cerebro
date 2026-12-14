@@ -737,7 +737,7 @@ byte for byte. The Go packages are all under `internal/` and are not an API.
 go vet ./...
 go test ./...                                   # quick: with yr on PATH, compiles and self-tests every mutation once
 CEREBRO_FULL_TESTS=1 go test -timeout 25m ./... # full: every set, architecture and awkward input; about a minute
-go test -race ./...                             # the quick run under the race detector
+go test -race ./...                             # the quick run under the race detector; CI runs it weekly
 golangci-lint run ./...                         # .golangci.yml; CI runs v2.15.0
 ```
 
