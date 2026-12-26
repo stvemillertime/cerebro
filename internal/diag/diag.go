@@ -80,6 +80,7 @@ var Codes = []Code{
 	{"output/atoms", Error, "the rules hold more atoms than YARA-X compiles at once and cannot be divided further; nothing written"},
 	{"output/resplit", Warning, "YARA-X refused a divided file, so the rules were divided again at a lower --max-atoms"},
 	{"output/split", "warning|error", "the rules were divided into several files (warning); without -o and outside JSON there is nowhere to put them (error)"},
+	{"output/unwritable", Error, "the JSON report could not be written to -o; it is on standard output instead, with the rules as rejected"},
 	{"pattern/duplicate", Info, "the same pattern as another; merged"},
 	{"pattern/empty", Error, "the pattern is empty"},
 	{"pattern/low-quality", Info, "a pattern scored below --min-quality; dropped"},

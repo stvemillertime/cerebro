@@ -382,6 +382,9 @@ the binary, with every diagnostic code and its meaning.
   Read `align` and `limits` before trusting a pattern; see [Limits](#limits).
   `cerebro check --json FILE…` returns `version, engine, exitCode, files` (each with
   `path`, `status` of `pass`, `warn` or `fail`, and `diagnostics`).
+- **Failures are JSON too.** With `--json`, `gen`, `estimate`, `describe` and `check` print
+  a report on standard output for every failure, bad flags included: it has `version`,
+  `exitCode` and `diagnostics`, whose error says what was wrong.
 - **Plan before generating.** `cerebro estimate` takes the same inputs and sets as `gen`
   and returns only counts; `--format json` gives `patterns, rules, inputs, budget,
   withinBudget, atoms, files, byFamily, byPipeline, diagnostics` (`atoms` is the estimate
@@ -449,7 +452,7 @@ the binary, with every diagnostic code and its meaning.
   `compat/base64-short`, `compat/blocked`, `compat/case-sensitive`, `compat/xor-fullword`,
   `condition/invalid`, `condition/unreachable`, `gate/mixed`, `gate/unavailable`,
   `gate/unused`, `hash/chance`, `hash/condition`, `input/floss`, `input/hash-line`, `input/non-ascii`,
-  `input/not-utf8`, `input/trimmed`, `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `pattern/duplicate`,
+  `input/not-utf8`, `input/trimmed`, `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `output/unwritable`, `pattern/duplicate`,
   `pattern/empty`, `pattern/low-quality`, `pattern/render`, `pattern/short`,
   `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,
   `pipeline/unchanged`, `pipeline/variants-skipped`, `pipeline/wide-fullword`,
