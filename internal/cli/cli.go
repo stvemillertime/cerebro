@@ -229,7 +229,8 @@ func readLines(r io.Reader, comments bool) ([]string, lineCounts, error) {
 	var c lineCounts
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<16), 1<<24)
-	for n := 1; sc.Scan(); n++ {
+	n := 1
+	for ; sc.Scan(); n++ {
 		text := sc.Text()
 		if n == 1 {
 			if strings.HasPrefix(text, "\xff\xfe") || strings.HasPrefix(text, "\xfe\xff") {
@@ -260,7 +261,28 @@ func readLines(r io.Reader, comments bool) ([]string, lineCounts, error) {
 		}
 		out = append(out, line)
 	}
+	if sc.Err() == bufio.ErrTooLong {
+		return nil, c, fmt.Errorf("line %d of the input is over 16 MB, the most that is read as one string: is it a file of one string a line?", n)
+	}
 	return out, c, sc.Err()
+}
+
+// overInput refuses an -o path that is one of the files the strings are read from: writing
+// the rules there would destroy the list.
+func overInput(out string, files, lists []string) error {
+	to, err := os.Stat(out)
+	if err != nil || !to.Mode().IsRegular() {
+		return nil // a new file, or a device
+	}
+	for _, name := range lists {
+		files = append(files, name, name+".txt") // where openList looks
+	}
+	for _, f := range files {
+		if from, err := os.Stat(f); err == nil && os.SameFile(from, to) {
+			return fmt.Errorf("-o %s is also an input (%s), which the rules would replace: give another file", out, f)
+		}
+	}
+	return nil
 }
 
 // openList opens a wordlist by name: a file of that name, or one of the built-in lists,
@@ -302,12 +324,34 @@ type genFlags struct {
 	flosses                                       multi
 	floss                                         []string // the architectures --from-floss chose
 	set, format, out, validate, yaraX, archs      string
-	strict, quiet                                 bool
+	strict, quiet, json                           bool
 	noBudget                                      bool   // --set all with no --max-patterns given
 	noBudgetSet                                   string // the set that lifted it, for the estimate's verdict
 	o                                             gen.Options
 	// notes is what reading the input said, before anything was generated.
 	notes []diag.Diagnostic
+}
+
+// jsonAsked returns the JSON format that the arguments a flag parser stopped before ask
+// for, or "". A run with any left has failed, and its report is still to be JSON when a
+// flag after the failure says so.
+func jsonAsked(rest []string) string {
+	for i, a := range rest {
+		name, v, hasValue := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(a, "-"), "-"), "=")
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
+		if name == "json" && (!hasValue || v == "true") {
+			return "json"
+		}
+		if name == "format" && !hasValue && i+1 < len(rest) {
+			v = rest[i+1]
+		}
+		if name == "format" && (v == "json" || v == "jsonl") {
+			return v
+		}
+	}
+	return ""
 }
 
 func (e env) parseGen(args []string) (*genFlags, error) {
@@ -324,7 +368,7 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.Var(&g.metas, "meta", "")
 	fl.StringVar(&g.set, "set", "", "")
 	fl.StringVar(&g.format, "format", "yar", "")
-	asJSON := fl.Bool("json", false, "")
+	fl.BoolVar(&g.json, "json", false, "")
 	fl.StringVar(&g.out, "o", "", "")
 	fl.StringVar(&g.validate, "validate", "auto", "")
 	fl.StringVar(&g.yaraX, "yara-x", "", "")
@@ -350,7 +394,14 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 	fl.BoolVar(&g.o.ArchGate, "arch-gate", false, "")
 	fl.BoolVar(&g.o.NoXorCase, "no-xor-case", false, "")
 	preset := fl.String("preset", "", "")
-	if err := fl.Parse(args); err != nil {
+	err := fl.Parse(args)
+	// Settled ahead of anything that can fail, so that a failure is reported as JSON too.
+	if f := jsonAsked(fl.Args()); f != "" {
+		g.format = f
+	} else if g.json && g.format == "yar" { // the spelling list, describe and version use
+		g.format = "json"
+	}
+	if err != nil {
 		return g, err
 	}
 	if err := applyPreset(fl, *preset, &g.o); err != nil {
@@ -367,9 +418,6 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		}
 		return fmt.Errorf("--%s must be one of %s, got %q", name, strings.Join(allowed, ", "), v)
 	}
-	if *asJSON && g.format == "yar" { // the spelling list, describe and version use
-		g.format = "json"
-	}
 	if err := oneOf("format", g.format, "yar", "json", "jsonl"); err != nil {
 		return g, err
 	}
@@ -377,6 +425,14 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		return g, err
 	}
 	if err := oneOf("group", g.o.Grouping, gen.Groupings...); err != nil {
+		return g, err
+	}
+	setGiven := false
+	fl.Visit(func(f *flag.Flag) { setGiven = setGiven || f.Name == "set" })
+	if setGiven && strings.Trim(g.set, ", ") == "" {
+		return g, fmt.Errorf("--set got no set name (leave it out for the default set; see `cerebro list`)")
+	}
+	if err := overInput(g.out, slices.Concat(g.files, g.flosses), g.lists); err != nil {
 		return g, err
 	}
 	if g.o.MinQuality != "" {
@@ -709,7 +765,7 @@ func partPath(out string, i int) string {
 
 func (e env) gen(args []string, estimateOnly bool) int {
 	g, err := e.parseGen(args)
-	jsonOut := g.format == "json" || g.format == "jsonl"
+	jsonOut := g.json || g.format == "json" || g.format == "jsonl"
 	if err != nil {
 		if err == flag.ErrHelp {
 			fmt.Fprint(e.stdout, usage)
@@ -805,6 +861,12 @@ func (e env) gen(args []string, estimateOnly bool) int {
 		}
 		if err := e.writeReport(g, render.NewReport(p.res, vr, yar, files, code)); err != nil {
 			fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+			if g.out != "" && code == ExitOK { // -o could not be written: the report, now of a failed run, says so on standard output
+				p.res.Diagnostics = append(p.res.Diagnostics, diag.New(diag.Error, "output/unwritable", "%v", err))
+				if err := e.writeReport(g, render.NewReport(p.res, vr, yar, files, ExitInvalid)); err != nil {
+					fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
+				}
+			}
 			return ExitInvalid
 		}
 	case code != ExitOK:
@@ -960,10 +1022,37 @@ func (e env) estimate(g *genFlags) int {
 	return ExitOK
 }
 
+// fail ends a describe or check that has nothing to show: with rep, completed by what every
+// JSON report has, on standard output, or with text on standard error.
+func (e env) fail(asJSON bool, rep map[string]any, d diag.Diagnostic, text string) int {
+	if !asJSON {
+		fmt.Fprintln(e.stderr, text)
+		return ExitInvalid
+	}
+	enc := json.NewEncoder(e.stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	rep["version"], rep["exitCode"], rep["diagnostics"] = gen.Version, ExitInvalid, []diag.Diagnostic{d}
+	return e.report(enc, rep, ExitInvalid)
+}
+
 type checkedFile struct {
 	Path        string            `json:"path"`
 	Status      string            `json:"status"` // pass | warn | fail
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
+}
+
+// readable returns the error of opening a regular file. Anything else (a pipe) can be
+// opened only once, and is left to YARA-X.
+func readable(path string, st os.FileInfo) error {
+	if !st.Mode().IsRegular() {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 func (e env) check(args []string) int {
@@ -973,10 +1062,13 @@ func (e env) check(args []string) int {
 	asJSON := fl.Bool("json", false, "")
 	// Flags may come before, between or after the files.
 	var paths []string
+	const checkUsage = "usage: cerebro check [--yara-x PATH] [--json] FILE..."
+	fail := func(code, text string, err error) int {
+		return e.fail(*asJSON || jsonAsked(fl.Args()) != "", map[string]any{"files": []checkedFile{}}, diag.New(diag.Error, code, "%v", err), text)
+	}
 	for rest := args; ; {
 		if err := fl.Parse(rest); err != nil {
-			fmt.Fprintln(e.stderr, "usage: cerebro check [--yara-x PATH] [--json] FILE...")
-			return ExitInvalid
+			return fail("usage/invalid", checkUsage, err)
 		}
 		if fl.NArg() == 0 {
 			break
@@ -984,21 +1076,11 @@ func (e env) check(args []string) int {
 		paths, rest = append(paths, fl.Arg(0)), fl.Args()[1:]
 	}
 	if len(paths) == 0 {
-		fmt.Fprintln(e.stderr, "usage: cerebro check [--yara-x PATH] [--json] FILE...")
-		return ExitInvalid
+		return fail("usage/invalid", checkUsage, fmt.Errorf("no FILE to check"))
 	}
-	enc := json.NewEncoder(e.stdout)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
 	eng, err := validate.Find(*yaraX)
 	if err != nil {
-		if *asJSON {
-			e.report(enc, map[string]any{"version": gen.Version, "exitCode": ExitInvalid, "files": []checkedFile{},
-				"diagnostics": []diag.Diagnostic{diag.New(diag.Error, "validate/skipped", "%v", err)}}, ExitInvalid)
-		} else {
-			fmt.Fprintf(e.stderr, "cerebro: %v\n", err)
-		}
-		return ExitInvalid
+		return fail("validate/skipped", fmt.Sprintf("cerebro: %v", err), err)
 	}
 	code := ExitOK
 	files := []checkedFile{}
@@ -1009,11 +1091,13 @@ func (e env) check(args []string) int {
 			err = serr
 		} else if st.IsDir() {
 			err = fmt.Errorf("%s is a directory: give the rule files in it", f)
-		} else {
+		} else if err = readable(f, st); err == nil {
 			ds, err = eng.Check(f)
 		}
+		failed := ExitCompile
 		if err != nil {
 			ds = append(ds, diag.New(diag.Error, "validate/failed", "%v", err))
+			failed = ExitInvalid // YARA-X did not refuse it
 		}
 		cf := checkedFile{Path: f, Status: "pass", Diagnostics: append([]diag.Diagnostic{}, ds...)}
 		for _, d := range ds {
@@ -1025,7 +1109,10 @@ func (e env) check(args []string) int {
 				}
 			}
 			if d.Severity == diag.Error {
-				cf.Status, code = "fail", ExitCompile
+				cf.Status = "fail"
+				if code != ExitCompile {
+					code = failed
+				}
 			} else if cf.Status == "pass" {
 				cf.Status = "warn"
 			}
@@ -1036,6 +1123,9 @@ func (e env) check(args []string) int {
 		}
 	}
 	if *asJSON {
+		enc := json.NewEncoder(e.stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
 		code = e.report(enc, map[string]any{"version": gen.Version, "engine": eng.Version, "exitCode": code, "files": files, "diagnostics": []diag.Diagnostic{}}, code)
 	}
 	return code
@@ -1184,14 +1274,30 @@ func (e env) list(args []string) int {
 
 func (e env) describe(args []string) int {
 	asJSON := false
-	var id string
+	var ids []string
 	for _, a := range args {
 		if a == "--json" {
 			asJSON = true
 		} else {
-			id = a
+			ids = append(ids, a)
 		}
 	}
+	fail := func(format string, a ...any) int {
+		d := diag.New(diag.Error, "usage/invalid", format, a...)
+		return e.fail(asJSON, map[string]any{}, d, "cerebro: "+d.Message)
+	}
+	for _, a := range ids {
+		if strings.HasPrefix(a, "-") {
+			return fail("unknown flag %s; usage: cerebro describe ID [--json]", a)
+		}
+	}
+	if len(ids) == 0 {
+		return fail("no ID to describe; run `cerebro list` for mutation and set names")
+	}
+	if len(ids) > 1 {
+		return fail("unexpected argument %q: describe takes one ID", ids[1])
+	}
+	id := ids[0]
 	enc := json.NewEncoder(e.stdout)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
@@ -1253,8 +1359,7 @@ func (e env) describe(args []string) int {
 			return ExitOK
 		}
 	}
-	fmt.Fprintf(e.stderr, "cerebro: nothing called %q; run `cerebro list` for mutation and set names\n", id)
-	return ExitInvalid
+	return fail("nothing called %q; run `cerebro list` for mutation and set names", id)
 }
 
 func splitPipelines(text string) ([]string, error) { return pipeline.SplitList(text) }

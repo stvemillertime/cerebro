@@ -191,7 +191,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
-| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 43 for x64 |
+| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 44 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, or rotated by 1 to 7 bits, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 33,000 for all 27, so use `--arch` |
 | `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 39,000 for all 27 architectures, most of them stack and tight strings |
 
@@ -382,6 +382,9 @@ the binary, with every diagnostic code and its meaning.
   Read `align` and `limits` before trusting a pattern; see [Limits](#limits).
   `cerebro check --json FILE…` returns `version, engine, exitCode, files` (each with
   `path`, `status` of `pass`, `warn` or `fail`, and `diagnostics`).
+- **Failures are JSON too.** With `--json`, `gen`, `estimate`, `describe` and `check` print
+  a report on standard output for every failure, bad flags included: it has `version`,
+  `exitCode` and `diagnostics`, whose error says what was wrong.
 - **Plan before generating.** `cerebro estimate` takes the same inputs and sets as `gen`
   and returns only counts; `--format json` gives `patterns, rules, inputs, budget,
   withinBudget, atoms, files, byFamily, byPipeline, diagnostics` (`atoms` is the estimate
@@ -449,7 +452,7 @@ the binary, with every diagnostic code and its meaning.
   `compat/base64-short`, `compat/blocked`, `compat/case-sensitive`, `compat/xor-fullword`,
   `condition/invalid`, `condition/unreachable`, `gate/mixed`, `gate/unavailable`,
   `gate/unused`, `hash/chance`, `hash/condition`, `input/floss`, `input/hash-line`, `input/non-ascii`,
-  `input/not-utf8`, `input/trimmed`, `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `pattern/duplicate`,
+  `input/not-utf8`, `input/trimmed`, `lint/modifier`, `output/atoms`, `output/resplit`, `output/split`, `output/unwritable`, `pattern/duplicate`,
   `pattern/empty`, `pattern/low-quality`, `pattern/render`, `pattern/short`,
   `pipeline/apply`, `pipeline/bytes-as-characters`, `pipeline/invalid`, `pipeline/limit`,
   `pipeline/unchanged`, `pipeline/variants-skipped`, `pipeline/wide-fullword`,
@@ -470,7 +473,7 @@ the binary, with every diagnostic code and its meaning.
   |---|---|
   | `0` | Rules written; compiled and self-tested if YARA-X was found |
   | `1` | YARA-X refused to compile the rules |
-  | `2` | Usage error, pattern budget exceeded, output that needs several files with no `-o`, or validation failure (including warnings under `--strict`) |
+  | `2` | Usage error, pattern budget exceeded, output that needs several files with no `-o`, a file `check` could not read, or validation failure (including warnings under `--strict`) |
   | `3` | Internal error |
   | `130`, `143` | Stopped by Ctrl-C or SIGTERM; nothing written |
 
@@ -688,7 +691,11 @@ mutation's limit, and rule comments repeat it per pattern.
   address once (`lea rdi, [rsp+8]`) and stores through that register, and keeps a
   character used three times in `al`. `base=any` is ebp or esp only: the any-register form
   has few fixed bytes, so it is a variant of its own (`stack_x64(store,base=reg)`, in
-  `--set stack`), and it models the eight low registers and offsets up to 127.
+  `--set stack`), and it models the eight low registers and offsets up to 127. An
+  initialiser (`char s[] = "VirtualAlloc"`) is stored whole chunks at a time, which
+  `stack_x64(load,size=8,base=reg)` and `stack_x86(store,size=4,base=reg,order=rev)` find,
+  also in the set. These hold whole chunks only: of a string of 4 to 7 characters the x86
+  one holds the first four, so `false` also matches code that stores `fals` of another word.
 - **What no stack form finds.** A string copied from data or loaded from a literal pool
   (most `char s[] = "…"` initialisers at `-O0`, and arm64 at `-O2`): the plain-text
   pattern finds those. A 64-bit value built with shifts (MIPS64, PowerPC64). Every

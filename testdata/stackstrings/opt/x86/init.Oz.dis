@@ -1,0 +1,21 @@
+
+x86/init.Oz.o:	file format elf32-i386
+
+Disassembly of section .text:
+
+00000000 <build>:
+       0: 53                           	pushl	%ebx
+       1: 83 ec 18                     	subl	$0x18, %esp
+       4: e8 00 00 00 00               	calll	0x9 <build+0x9>
+       9: 5b                           	popl	%ebx
+       a: 81 c3 03 00 00 00            	addl	$0x3, %ebx
+      10: 8d 44 24 08                  	leal	0x8(%esp), %eax
+      14: c6 40 0c 00                  	movb	$0x0, 0xc(%eax)
+      18: c7 40 08 6c 6c 6f 63         	movl	$0x636f6c6c, 0x8(%eax)  # imm = 0x636F6C6C
+      1f: c7 40 04 75 61 6c 41         	movl	$0x416c6175, 0x4(%eax)  # imm = 0x416C6175
+      26: c7 00 56 69 72 74            	movl	$0x74726956, (%eax)     # imm = 0x74726956
+      2c: 89 04 24                     	movl	%eax, (%esp)
+      2f: e8 fc ff ff ff               	calll	0x30 <build+0x30>
+      34: 83 c4 18                     	addl	$0x18, %esp
+      37: 5b                           	popl	%ebx
+      38: c3                           	retl

@@ -1,0 +1,15 @@
+
+x64/init.Os.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <build>:
+       0: 48 83 ec 18                  	subq	$0x18, %rsp
+       4: 48 b8 61 6c 41 6c 6c 6f 63 00	movabsq	$0x636f6c6c416c61, %rax # imm = 0x636F6C6C416C61
+       e: 48 8d 7c 24 08               	leaq	0x8(%rsp), %rdi
+      13: 48 89 47 05                  	movq	%rax, 0x5(%rdi)
+      17: 48 b8 56 69 72 74 75 61 6c 41	movabsq	$0x416c617574726956, %rax # imm = 0x416C617574726956
+      21: 48 89 07                     	movq	%rax, (%rdi)
+      24: e8 00 00 00 00               	callq	0x29 <build+0x29>
+      29: 48 83 c4 18                  	addq	$0x18, %rsp
+      2d: c3                           	retq
