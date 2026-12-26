@@ -172,6 +172,25 @@ func TestStackSetFindsSizeOptimisedX64(t *testing.T) {
 	}
 }
 
+// `--set stack` matched nothing where a string is an initialiser at -Os or -Oz: clang
+// stores whole chunks through the register that holds the buffer's address, on x86 last
+// chunk first. The rules for another string of the same length do not match that code.
+func TestStackSetFindsSizeOptimisedInitialisers(t *testing.T) {
+	for _, id := range []string{"x64", "x86"} {
+		rules := writeRules(t, "gen", "-s", "VirtualAlloc", "--set", "stack", "--arch", id, "--max-patterns", "0")
+		other := writeRules(t, "gen", "-s", "advapi32.dll", "--set", "stack", "--arch", id, "--max-patterns", "0")
+		for _, name := range []string{"init.Os", "init.Oz"} {
+			data := optFixture(t, id, name)
+			if scanHits(t, rules, data) == "" {
+				t.Errorf("no rule matches %s/%s.o", id, name)
+			}
+			if hits := scanHits(t, other, data); hits != "" {
+				t.Errorf("rules for advapi32.dll match %s/%s.o: %s", id, name, hits)
+			}
+		}
+	}
+}
+
 // S3: `utf16le | stack_thumb(load,size=4,order=rev)` on cmd.exe, which --set stack ships,
 // got no hit on thumb/wide.O2.o.
 func TestThumbWideO2(t *testing.T) {

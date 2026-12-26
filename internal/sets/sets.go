@@ -326,6 +326,12 @@ func stackForms(a *arch.Arch) []string {
 				if form == "store" && a.Bases && (n == 1 || n == 2) {
 					add("(%s,size=%d,base=reg)", form, n) // size-optimised code: through the register that holds the buffer's address
 				}
+				if a.ID == "x64" && form == "load" && n == 8 {
+					add("(%s,size=%d,base=reg)", form, n) // the same for an initialiser, a chunk at a time
+				}
+				if a.ID == "x86" && form == "store" && n == 4 {
+					add("(%s,size=%d,base=reg,order=rev)", form, n) // the same, which clang writes last chunk first
+				}
 				if n >= 4 && form != "rebase" {
 					add("(%s,size=%d,%s)", form, n, stackGap)
 					add("(%s,size=%d,order=rev,%s)", form, n, stackGap)
