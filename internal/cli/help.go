@@ -71,7 +71,7 @@ Plan, then generate
                                diagnostic, file, then a final summary (version, exitCode,
                                validation, yar)
   The JSON report is written on standard output even when the run fails: read exitCode
-  and diagnostics from it. The one-line summary goes to standard error (-q drops it).
+  and diagnostics from it. So it is for estimate, describe and check, bad flags included. The one-line summary goes to standard error (-q drops it).
   validation.status is ok, failed or skipped (skipped carries a reason: YARA-X not found).
   files holds the rules as YARA-X-compilable files; normally one, equal to yar. When the
   rules are divided (output/split) yar is empty and each file has its own yar.
