@@ -14,7 +14,7 @@ const helpPointer = "Run `cerebro help` for every option, `cerebro help agents` 
 var commandUsage = map[string]string{
 	"list":     "usage: cerebro list [--json]\nEvery mutation, set, alphabet, key set, architecture and wordlist.\n" + helpPointer,
 	"describe": "usage: cerebro describe ID [--json]\nOne mutation or set in detail: parameters, alignment, limits, references, examples.\n" + helpPointer,
-	"check":    "usage: cerebro check [--yara-x PATH] [--json] FILE...\nCompile rule files with YARA-X. Exit 0 when every file compiles, 1 when one does not.\n" + helpPointer,
+	"check":    "usage: cerebro check [--yara-x PATH] [--json] FILE...\nCompile rule files with YARA-X. Exit 0 when every file compiles, 1 when one does not, 2 when one could not be read.\n" + helpPointer,
 	"version":  "usage: cerebro version [--json]\nThe version, commit and build date, and the YARA-X found.\n" + helpPointer,
 }
 
@@ -66,10 +66,11 @@ Plan, then generate
                                byFamily, byPipeline, diagnostics (errors, and scan/slow).
                                Takes the same inputs and sets as gen.
   cerebro gen ... --format json (or --json)
-      version, exitCode, validation, rules, patterns, diagnostics, yar, files
+      version, exitCode, validation, rules, patterns, diagnostics, yar, files, written,
+      rejected (only of a failed run that made rules)
   --format jsonl               one object a line, each with a type: rule, pattern,
-                               diagnostic, file, then a final summary (version, exitCode,
-                               validation, yar)
+                               diagnostic, file (rejected for a failed run), then a final
+                               summary (version, exitCode, validation, yar, written)
   The JSON report is written on standard output even when the run fails: read exitCode
   and diagnostics from it. The one-line summary goes to standard error (-q drops it).
   validation.status is ok, failed or skipped (skipped carries a reason: YARA-X not found).
@@ -99,7 +100,8 @@ Exit codes
   0    rules written; compiled and self-tested when YARA-X was found
   1    YARA-X refused to compile the rules
   2    usage error, pattern budget exceeded, several files needed with no -o, nothing
-       generated, or validation failure (warnings too, under --strict)
+       generated, a file check could not read, or validation failure (warnings too, under
+       --strict)
   3    internal error
   130  stopped by Ctrl-C, nothing written
   143  stopped by SIGTERM, nothing written

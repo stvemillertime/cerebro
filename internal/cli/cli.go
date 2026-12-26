@@ -229,7 +229,8 @@ func readLines(r io.Reader, comments bool) ([]string, lineCounts, error) {
 	var c lineCounts
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<16), 1<<24)
-	for n := 1; sc.Scan(); n++ {
+	n := 1
+	for ; sc.Scan(); n++ {
 		text := sc.Text()
 		if n == 1 {
 			if strings.HasPrefix(text, "\xff\xfe") || strings.HasPrefix(text, "\xfe\xff") {
@@ -260,7 +261,28 @@ func readLines(r io.Reader, comments bool) ([]string, lineCounts, error) {
 		}
 		out = append(out, line)
 	}
+	if sc.Err() == bufio.ErrTooLong {
+		return nil, c, fmt.Errorf("line %d of the input is over 16 MB, the most that is read as one string: is it a file of one string a line?", n)
+	}
 	return out, c, sc.Err()
+}
+
+// overInput refuses an -o path that is one of the files the strings are read from: writing
+// the rules there would destroy the list.
+func overInput(out string, files, lists []string) error {
+	to, err := os.Stat(out)
+	if err != nil || !to.Mode().IsRegular() {
+		return nil // a new file, or a device
+	}
+	for _, name := range lists {
+		files = append(files, name, name+".txt") // where openList looks
+	}
+	for _, f := range files {
+		if from, err := os.Stat(f); err == nil && os.SameFile(from, to) {
+			return fmt.Errorf("-o %s is also an input (%s), which the rules would replace: give another file", out, f)
+		}
+	}
+	return nil
 }
 
 // openList opens a wordlist by name: a file of that name, or one of the built-in lists,
@@ -377,6 +399,14 @@ func (e env) parseGen(args []string) (*genFlags, error) {
 		return g, err
 	}
 	if err := oneOf("group", g.o.Grouping, gen.Groupings...); err != nil {
+		return g, err
+	}
+	setGiven := false
+	fl.Visit(func(f *flag.Flag) { setGiven = setGiven || f.Name == "set" })
+	if setGiven && strings.Trim(g.set, ", ") == "" {
+		return g, fmt.Errorf("--set got no set name (leave it out for the default set; see `cerebro list`)")
+	}
+	if err := overInput(g.out, slices.Concat(g.files, g.flosses), g.lists); err != nil {
 		return g, err
 	}
 	if g.o.MinQuality != "" {
@@ -966,6 +996,19 @@ type checkedFile struct {
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
 }
 
+// readable returns the error of opening a regular file. Anything else (a pipe) can be
+// opened only once, and is left to YARA-X.
+func readable(path string, st os.FileInfo) error {
+	if !st.Mode().IsRegular() {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
 func (e env) check(args []string) int {
 	fl := flag.NewFlagSet("cerebro check", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
@@ -1009,11 +1052,13 @@ func (e env) check(args []string) int {
 			err = serr
 		} else if st.IsDir() {
 			err = fmt.Errorf("%s is a directory: give the rule files in it", f)
-		} else {
+		} else if err = readable(f, st); err == nil {
 			ds, err = eng.Check(f)
 		}
+		failed := ExitCompile
 		if err != nil {
 			ds = append(ds, diag.New(diag.Error, "validate/failed", "%v", err))
+			failed = ExitInvalid // YARA-X did not refuse it
 		}
 		cf := checkedFile{Path: f, Status: "pass", Diagnostics: append([]diag.Diagnostic{}, ds...)}
 		for _, d := range ds {
@@ -1025,7 +1070,10 @@ func (e env) check(args []string) int {
 				}
 			}
 			if d.Severity == diag.Error {
-				cf.Status, code = "fail", ExitCompile
+				cf.Status = "fail"
+				if code != ExitCompile {
+					code = failed
+				}
 			} else if cf.Status == "pass" {
 				cf.Status = "warn"
 			}
