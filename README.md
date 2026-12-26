@@ -473,7 +473,7 @@ the binary, with every diagnostic code and its meaning.
   |---|---|
   | `0` | Rules written; compiled and self-tested if YARA-X was found |
   | `1` | YARA-X refused to compile the rules |
-  | `2` | Usage error, pattern budget exceeded, output that needs several files with no `-o`, or validation failure (including warnings under `--strict`) |
+  | `2` | Usage error, pattern budget exceeded, output that needs several files with no `-o`, a file `check` could not read, or validation failure (including warnings under `--strict`) |
   | `3` | Internal error |
   | `130`, `143` | Stopped by Ctrl-C or SIGTERM; nothing written |
 

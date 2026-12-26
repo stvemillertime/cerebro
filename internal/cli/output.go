@@ -251,9 +251,20 @@ func (p *produced) check(c *checked, f *gen.File) {
 	}
 }
 
+// isNull reports whether path is the null device, which has no numbered files beside it:
+// rules divided over several files are thrown away there like any others.
+func isNull(path string) bool {
+	if path == os.DevNull {
+		return true
+	}
+	a, aerr := os.Stat(path)
+	b, berr := os.Stat(os.DevNull)
+	return aerr == nil && berr == nil && os.SameFile(a, b)
+}
+
 // stage writes the text of file i beside its path.
 func (p *produced) stage(i int, text string) {
-	if p.writeErr != nil {
+	if p.writeErr != nil || isNull(p.g.out) {
 		return
 	}
 	tmp, err := stage(partPath(p.g.out, i), func(w io.Writer) error { _, err := io.WriteString(w, text); return err })
@@ -390,6 +401,9 @@ func (p *produced) validated(ds []diag.Diagnostic) []diag.Diagnostic {
 
 // commit puts the files written beside their paths in their places, in order.
 func (p *produced) commit() error {
+	if isNull(p.g.out) {
+		return nil
+	}
 	for i, tmp := range p.staged {
 		path := partPath(p.g.out, i)
 		if err := place(tmp, path); err != nil {
