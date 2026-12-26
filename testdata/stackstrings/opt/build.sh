@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuilds the fixtures for optimised code: "VirtualAlloc" built on the stack one character
 # at a time, into a plain buffer and into a volatile one (which keeps the byte stores at
-# every level), compiled at -O1, -O2 and -Os. These are the cases of the code review of
+# every level), compiled at -O1, -O2 and -Os, and as an initialiser at -Os and -Oz. These are the cases of the code review of
 # 2026-12-07 (S1, S2): loads scheduled out of order on AArch64, and at -Os on x64 a buffer
 # addressed through another register with a repeated character kept in a register.
 #
@@ -64,8 +64,17 @@ if command -v "$CLANG" >/dev/null 2>&1; then
             done
         done
     done
+    # The initialiser at the two levels for size, on x64 and x86.
+    for target in x64:x86_64-linux-gnu x86:i386-linux-gnu; do
+        name=${target%%:*}
+        mkdir -p "$name"
+        for O in Os Oz; do
+            "$CLANG" --target="${target#*:}" -$O -c src/init.c -o "$name/init.$O.o"
+            "$OBJDUMP" -d "$name/init.$O.o" > "$name/init.$O.dis"
+        done
+    done
 else
-    echo "skipped arm64 and x64 (no $CLANG)"
+    echo "skipped arm64, x64 and x86 (no $CLANG)"
 fi
 for name in mips mipsel; do
     gcc=$name-linux-gnu-gcc

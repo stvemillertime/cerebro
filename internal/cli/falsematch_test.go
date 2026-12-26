@@ -237,7 +237,7 @@ func TestSetPartialChunksOneNote(t *testing.T) {
 			t.Errorf("a set warned of a partial variant: %s", d.Message)
 		case "stack/partial-set":
 			notes++
-			if d.Severity != "info" || !strings.Contains(d.Message, "12 bytes") || !strings.Contains(d.Message, "4 stack-string pattern(s)") {
+			if d.Severity != "info" || !strings.Contains(d.Message, "12 bytes") || !strings.Contains(d.Message, "5 stack-string pattern(s)") {
 				t.Errorf("unexpected note: %+v", d)
 			}
 		}

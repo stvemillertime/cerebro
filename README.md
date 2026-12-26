@@ -191,7 +191,7 @@ A set is a named list of pipelines for `--set`. Counts are for one 12-character 
 | `compress` | Compressed strings: the string as literals in a DEFLATE block with fixed Huffman codes, at each of the 8 bit positions | 8 |
 | `layout` | Stored strings: the string with its length in front (one byte, 2 or 4 bytes, base 128), as a COM BSTR, a .NET `#US` heap string and a Java class-file constant | 8; 9 from 128 bytes up |
 | `hash` | Opt-in API hashing: the input as a name that code looks up by its hash. The value under ROR13, ROL7-XOR, djb2 and its XOR form, sdbm, FNV-1/1a (32 and 64 bits), CRC-32, CRC-32C, Jenkins one-at-a-time, Adler-32, MurmurHash3 and the times-31 hash, over the name as it is and in lower and upper case; the `block_api` hash of Metasploit and Cobalt Strike for 12 common libraries; and eight variants with a seed or final XOR that public sources give (SUNBURST, the Amatera Stealer loader, six djb2 seeds from OALabs HashDB) | 5 to 7 for one name alone (its 8-byte values); for several names 66 each in mixed case (`VirtualAlloc`), 51 in a single case (`kernel32.dll`), and the rule needs 2 of them |
-| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 43 for x64 |
+| `stack` | Stack strings for every architecture: each form at each chunk size in both orders, with a gap of up to 8 bytes for the sizes optimised code uses, the same over UTF-16, and the `parts` form for loads scheduled out of order; narrow it with `--arch` | about 700 for all 27 architectures, 44 for x64 |
 | `tight` | Tight strings: stack strings whose bytes are XORed or added to under every single-byte key, or rotated by 1 to 7 bits, byte by byte and four bytes at a time in both orders | about 1,500 per architecture (500 for a few); about 33,000 for all 27, so use `--arch` |
 | `all` | Everything: every pipeline of every other set, `hash` and `tight` included. The default `--max-patterns` does not apply to it; narrow with `--arch`, and write with `-o`: for more than one input the rules are divided over several files | about 39,000 for all 27 architectures, most of them stack and tight strings |
 
@@ -688,7 +688,11 @@ mutation's limit, and rule comments repeat it per pattern.
   address once (`lea rdi, [rsp+8]`) and stores through that register, and keeps a
   character used three times in `al`. `base=any` is ebp or esp only: the any-register form
   has few fixed bytes, so it is a variant of its own (`stack_x64(store,base=reg)`, in
-  `--set stack`), and it models the eight low registers and offsets up to 127.
+  `--set stack`), and it models the eight low registers and offsets up to 127. An
+  initialiser (`char s[] = "VirtualAlloc"`) is stored whole chunks at a time, which
+  `stack_x64(load,size=8,base=reg)` and `stack_x86(store,size=4,base=reg,order=rev)` find,
+  also in the set. These hold whole chunks only: of a string of 4 to 7 characters the x86
+  one holds the first four, so `false` also matches code that stores `fals` of another word.
 - **What no stack form finds.** A string copied from data or loaded from a literal pool
   (most `char s[] = "…"` initialisers at `-O0`, and arm64 at `-O2`): the plain-text
   pattern finds those. A 64-bit value built with shifts (MIPS64, PowerPC64). Every
