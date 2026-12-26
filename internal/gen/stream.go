@@ -3,6 +3,8 @@ package gen
 import (
 	"crypto/sha256"
 	"fmt"
+	"iter"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -68,6 +70,30 @@ type leanKey struct {
 // unit is the inputs and pipelines whose patterns go into the same rule: the rule is
 // finished, and handed over, when they have all been run.
 type unit struct{ ins, pls []int }
+
+// codeRun is one input through one pipeline that ends in code patterns, by their indexes.
+type codeRun struct{ in, pl int }
+
+// madeRun is what a codeRun gave: the outputs as Pipeline.Each hands them over, and what it said.
+type madeRun struct {
+	outs [][]pipeline.Output
+	said []diag.Diagnostic
+}
+
+// codeRuns gives the runs of the pipelines that make code patterns, in the order Stream takes them.
+func codeRuns(us []unit, pls []*pipeline.Pipeline) iter.Seq[codeRun] {
+	return func(yield func(codeRun) bool) {
+		for _, u := range us {
+			for _, ii := range u.ins {
+				for _, pi := range u.pls {
+					if pls[pi].Arch != "" && !yield(codeRun{ii, pi}) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
 
 type streamer struct {
 	o       Options
@@ -213,7 +239,28 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 			say(d)
 		}
 	}
-	for _, u := range units(o, pls, prefix) {
+	us := units(o, pls, prefix)
+	// Most of a run's time goes into the code patterns, so they are made ahead, side by
+	// side. All else is done below in the order of the run, whatever was made first. Such a
+	// pipeline makes all its outputs before it hands over the first, so having them here
+	// gives up nothing; the others make theirs one by one, and are run in their turn. One
+	// takes up to a hundred times as long as the next, so several for each processor are
+	// begun: with one each, the processors wait behind a long one. What is made ahead is
+	// held, so there is a limit, and a low one for a counting run, which is to hold little.
+	most := min(4*runtime.GOMAXPROCS(0), 64)
+	if o.CountOnly {
+		most = min(most, 4)
+	}
+	nextMade, stopMaking := ahead(most, codeRuns(us, pls), func(r codeRun) (m madeRun) {
+		in := o.Inputs[r.in]
+		m.said = pls[r.pl].Each(in.Value, in.Hex, func(outs []pipeline.Output) bool {
+			m.outs = append(m.outs, slices.Clone(outs))
+			return true
+		})
+		return m
+	})
+	defer stopMaking()
+	for _, u := range us {
 		var main *ruleBuild // made when the unit's first pattern is: a unit that gives none makes no rule
 		for _, ii := range u.ins {
 			in := o.Inputs[ii]
@@ -336,7 +383,7 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 				}
 				groups := map[string]*ruleBuild{} // the rules of the groups this input and pipeline give, finished with them
 				var made []*ruleBuild
-				ds := pl.Each(in.Value, in.Hex, func(outs []pipeline.Output) bool {
+				take := func(outs []pipeline.Output) bool {
 					if setOnly[pl.Text] && quietPartial(outs) {
 						partial[ii] = append(partial[ii], pl.Text)
 					}
@@ -371,7 +418,19 @@ func Stream(o Options, say func(diag.Diagnostic), emit func(*File) bool) (over b
 						addGroup(o, g, id, outs, pattern, note)
 					}
 					return !s.stopped && (o.MaxPatterns <= 0 || kept <= o.MaxPatterns)
-				})
+				}
+				var ds []diag.Diagnostic
+				if pl.Arch != "" {
+					m := nextMade()
+					ds = m.said
+					for _, outs := range m.outs {
+						if !take(outs) {
+							break
+						}
+					}
+				} else {
+					ds = pl.Each(in.Value, in.Hex, take)
+				}
 				for _, d := range ds {
 					if o.CountOnly && d.Severity == diag.Info {
 						continue
